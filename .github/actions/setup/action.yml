@@ -1,5 +1,9 @@
 name: setup
-description: Rust toolchain, cached build, prebuilt sqlx, topcoat and cargo-deny CLIs, env file and a migrated dev database
+description: Rust toolchain, cached build, prebuilt sqlx, topcoat and cargo-deny CLIs, env file and (unless turned off) a migrated dev database
+inputs:
+  database:
+    description: Create and migrate the dev database (needs the postgres service)
+    default: "true"
 runs:
   using: composite
   steps:
@@ -12,14 +16,17 @@ runs:
         cache-all-crates: true
         cache-on-failure: true
 
-    - name: Install sqlx-cli, topcoat-cli and cargo-deny (prebuilt)
+    - name: Install sqlx-cli, topcoat-cli, cargo-deny and cargo-machete (prebuilt)
       uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c
       with:
-        tool: sqlx-cli@0.9.0,topcoat-cli@0.12.1,cargo-deny@0.22.2
+        tool: sqlx-cli@0.9.0,topcoat-cli@0.12.1,cargo-deny@0.22.2,cargo-machete@0.10.1
 
-    - name: Env file and dev database
+    - name: Env file
+      shell: bash
+      run: cp .env.example .env
+    - name: Dev database
+      if: inputs.database == 'true'
       shell: bash
       run: |
-        cp .env.example .env
         sqlx database create
         sqlx migrate run

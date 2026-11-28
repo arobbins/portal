@@ -21,3 +21,6 @@ paths:
   recipient's zone. Users choose theirs on Settings (`preferences/`), with a
   "Use this device's time zone" button; never format a date with `time`
   directly.
+- Zones come from jiff's bundled database (`database()`), never the
+  machine's: Ubuntu 24.04 ships without the legacy names (`Japan`, `Zulu`),
+  so the system database gave different answers on CI than on a Mac.

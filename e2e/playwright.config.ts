@@ -20,6 +20,7 @@ export default defineConfig({
   workers: process.env.CI ? undefined : localWorkers(),
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  failOnFlakyTests: !!process.env.CI,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL,

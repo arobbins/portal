@@ -18,19 +18,24 @@ paths:
 - `sqlx-cli` is 0.9.0 locally and in CI, or CI's `.sqlx` check fails on
   regenerated files. Bump either CLI locally and in the `tool:` line of
   `.github/actions/setup` together.
-- CI (`check.yml`) runs `./check.sh --part rust` and `--part e2e` as
-  parallel jobs: Chromium only on push and pull requests, all three
-  browsers nightly (07:00 UTC) and on manual runs. Shared setup lives in
-  `.github/actions/setup`.
-  A new `check.sh` step goes inside the `--part` it belongs to.
-  CI installs both CLIs prebuilt from cargo-quickinstall (if a log shows
-  one compiling, pin it with `cargo install --locked`) and builds without
-  debug info.
+- CI (`check.yml`) runs four jobs in parallel, one per `./check.sh --part`:
+  `lint` (format, conventions, clippy; no database, `SQLX_OFFLINE`), `deps`
+  (`cargo deny`, so a new advisory never hides a test result), `rust` (sqlx
+  query data, Rust tests) and `e2e` (browser tests: Chromium on push and
+  pull requests, all three browsers nightly at 07:00 UTC and on manual
+  runs). Job names say what they check; keep them that way. Shared setup
+  lives in `.github/actions/setup` (`database: "false"` skips Postgres). A
+  new `check.sh` step goes inside the `--part` it belongs to. CI installs
+  the CLIs prebuilt (if a log shows one compiling, pin it with `cargo
+  install --locked`) and builds without debug info. In CI a browser test
+  that passes only on a retry fails the run (`failOnFlakyTests`); locally
+  `check-summary.sh` still reruns once and reports it as flaky.
 - `cargo deny check` (`deny.toml`, a `check.sh` step; `cargo-deny` 0.22.2
   locally and in CI) fails on a security advisory, a yanked crate, a
   license outside the allow list or a crate from an unknown source. Fix an
   advisory by upgrading; ignore one only with a `reason` that says why it
-  can't be reached and when the entry goes away.
+  can't be reached and when the entry goes away. `cargo machete` (0.10.1,
+  same step) fails on a dependency nothing uses.
 - `.cargo/config.toml` sets `global-min-publish-age = "3 days"`: Cargo won't
   pick a crate version newer than that (a hijacked release is usually caught
   within days). `Cargo.lock` versions are unaffected; to take a fresh fix

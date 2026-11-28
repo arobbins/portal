@@ -9,19 +9,23 @@ e2e_args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --changed) changed=1 ;;
-    --part) [[ $# -ge 2 ]] || { echo "--part needs rust or e2e" >&2; exit 2; }; part="$2"; shift ;;
+    --part) [[ $# -ge 2 ]] || { echo "--part needs lint, deps, rust or e2e" >&2; exit 2; }; part="$2"; shift ;;
     --) shift; e2e_args+=("$@"); break ;;
-    *) echo "Unknown argument: $1 (use --changed, --part rust|e2e (not --part=), -- <playwright args>)" >&2; exit 2 ;;
+    *) echo "Unknown argument: $1 (use --changed, --part lint|deps|rust|e2e (not --part=), -- <playwright args>)" >&2; exit 2 ;;
   esac
   shift
 done
 
 case "$part" in
-  all | rust | e2e) ;;
-  *) echo "--part must be rust or e2e" >&2; exit 2 ;;
+  all | lint | deps | rust | e2e) ;;
+  *) echo "--part must be lint, deps, rust or e2e" >&2; exit 2 ;;
 esac
 
-if [[ $changed == 1 && "$part" != rust ]]; then
+runs() {
+  [[ "$part" == all || "$part" == "$1" ]]
+}
+
+if [[ $changed == 1 ]] && runs e2e; then
   specs=$(python3 scripts/changed_specs.py)
   if [[ "$specs" == "ALL" ]]; then
     e2e_args+=(--project=chromium)
@@ -37,7 +41,7 @@ step() {
   printf '\n==> %s\n' "$1"
 }
 
-if [[ "$part" != e2e ]]; then
+if runs lint; then
   step "Formatting (cargo fmt + topcoat fmt)"
   cargo fmt --check
   topcoat fmt --check $(find src -name "*.rs")
@@ -45,24 +49,27 @@ if [[ "$part" != e2e ]]; then
   step "Project conventions (hard-coded paths, limits in messages)"
   python3 scripts/check_conventions.py
 
-  step "Dependencies (advisories, licenses, sources)"
-  cargo deny check
-
   step "Clippy (warnings are errors)"
   cargo clippy --all-targets -- -D warnings
-
-  step "sqlx offline query data (regenerated)"
-  scripts/sqlx-prepare.sh
 fi
 
-if [[ "$part" != rust ]]; then
+if runs deps; then
+  step "Dependencies (advisories, licenses, sources, unused)"
+  cargo deny check
+  cargo machete
+fi
+
+if runs e2e; then
   mkdir -p target
   CARGO_TARGET_DIR=target/e2e topcoat asset bundle >target/e2e-build.log 2>&1 &
   e2e_build=$!
   trap 'kill "$e2e_build" 2>/dev/null || true' EXIT
 fi
 
-if [[ "$part" != e2e ]]; then
+if runs rust; then
+  step "sqlx offline query data (regenerated)"
+  scripts/sqlx-prepare.sh
+
   step "Rust tests"
   topcoat asset bundle
   rm -f target/state-machines/*.json
@@ -72,7 +79,7 @@ if [[ "$part" != e2e ]]; then
   python3 scripts/state_machine_report.py
 fi
 
-if [[ "$part" != rust ]]; then
+if runs e2e; then
   step "Building the e2e server"
   if ! wait "$e2e_build"; then
     cat target/e2e-build.log

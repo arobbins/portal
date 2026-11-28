@@ -1,4 +1,6 @@
-use jiff::tz::TimeZone;
+use std::sync::LazyLock;
+
+use jiff::tz::{TimeZone, TimeZoneDatabase};
 use time::OffsetDateTime;
 
 pub const UTC_NAME: &str = "UTC";
@@ -18,8 +20,13 @@ pub struct Zone {
     zone: TimeZone,
 }
 
+fn database() -> &'static TimeZoneDatabase {
+    static BUNDLED: LazyLock<TimeZoneDatabase> = LazyLock::new(TimeZoneDatabase::bundled);
+    &BUNDLED
+}
+
 fn all_names() -> Vec<String> {
-    let mut names: Vec<String> = jiff::tz::db()
+    let mut names: Vec<String> = database()
         .available()
         .map(|name| name.as_str().to_string())
         .filter(|name| name.contains('/') || name == UTC_NAME)
@@ -61,13 +68,13 @@ impl Zone {
         if name.is_empty() || name.len() > 64 {
             return None;
         }
-        let zone = jiff::tz::db().get(name).ok()?;
+        let zone = database().get(name).ok()?;
         let name = zone.iana_name().unwrap_or(name).to_string();
         Some(Self { name, zone })
     }
 
     pub fn names() -> &'static [String] {
-        static NAMES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(all_names);
+        static NAMES: LazyLock<Vec<String>> = LazyLock::new(all_names);
         &NAMES
     }
 
