@@ -16,16 +16,9 @@ use crate::secret::PublicIdKind;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::name::{MAX_NAME_LENGTH, NameProblem, check_name};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PasskeyNotFound {
-    NotFound,
-}
-
-impl ActionProblem for PasskeyNotFound {
-    fn spec(self) -> ProblemSpec {
-        ProblemSpec::new("passkey_not_found", "That passkey doesn't exist.")
-            .with_status(StatusCode::NOT_FOUND)
-    }
+fn passkey_not_found() -> ProblemSpec {
+    ProblemSpec::new("passkey_not_found", "That passkey doesn't exist.")
+        .with_status(StatusCode::NOT_FOUND)
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -48,7 +41,7 @@ impl ActionProblem for RenamePasskeyProblem {
     fn spec(self) -> ProblemSpec {
         match self {
             Self::Name(problem) => problem.spec(),
-            Self::NotFound => PasskeyNotFound::NotFound.spec(),
+            Self::NotFound => passkey_not_found(),
         }
     }
 }
@@ -75,7 +68,7 @@ pub enum RemovePasskeyProblem {
 impl ActionProblem for RemovePasskeyProblem {
     fn spec(self) -> ProblemSpec {
         match self {
-            Self::NotFound => PasskeyNotFound::NotFound.spec(),
+            Self::NotFound => passkey_not_found(),
             Self::Reauth(problem) => problem.spec(),
         }
     }
@@ -256,5 +249,46 @@ mod tests {
         let with_passkey = remove_passkey(&env, &caller, &remove("", &id), proof).await;
         assert!(with_passkey.unwrap().is_ok());
         assert_eq!(remaining(user.id, &db).await, 0);
+    }
+
+    #[sqlx::test]
+    async fn an_unknown_or_someone_elses_passkey_is_not_renamed_or_removed(db: PgPool) {
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let owner = active_user("owner@example.test", &db).await;
+        let theirs = spare_passkey(owner.id, &db).await;
+        let stranger = Caller::browser(active_user("stranger@example.test", &db).await);
+        let unknown = PublicIdKind::Passkey.generate();
+
+        for id in [theirs.as_str(), unknown.as_str(), "not-an-id"] {
+            let rename = RenamePasskey {
+                id: id.to_string(),
+                name: "Mine now".to_string(),
+            };
+            let remove = RemovePasskey {
+                id: id.to_string(),
+                current_password: TEST_PASSWORD.to_string(),
+            };
+            assert_eq!(
+                rename_passkey(&env, &stranger, &rename).await.unwrap(),
+                Err(ActionError::Problem(RenamePasskeyProblem::NotFound)),
+                "{id}"
+            );
+            assert_eq!(
+                remove_passkey(&env, &stranger, &remove, None)
+                    .await
+                    .unwrap(),
+                Err(ActionError::Problem(RemovePasskeyProblem::NotFound)),
+                "{id}"
+            );
+        }
+        let names = sqlx::query_scalar!(
+            "SELECT name FROM user_passkeys WHERE user_id = $1",
+            owner.id
+        )
+        .fetch_all(&db)
+        .await
+        .unwrap();
+        assert_eq!(names, ["Spare key"]);
     }
 }

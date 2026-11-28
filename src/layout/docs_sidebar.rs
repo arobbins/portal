@@ -4,6 +4,7 @@ use topcoat::{
     view::{View, component, view},
 };
 
+use crate::assets::DOCS_NAV_SCRIPT;
 use crate::components::badge::badge;
 use crate::components::label::{LabelSize, label};
 use crate::components::tone::Tone;
@@ -50,7 +51,7 @@ pub async fn docs_sidebar(
             <p class="l-docs__sidebar-subtitle">(subtitle)</p>
             docs_nav_groups(groups: groups)
         </nav>
-        <script src="/assets/js/docs-nav.js" defer=(true)></script>
+        <script src=(DOCS_NAV_SCRIPT) defer=(true)></script>
         <details class="l-docs__menu">
             <summary class="l-docs__menu-toggle">"On this page"</summary>
             <nav

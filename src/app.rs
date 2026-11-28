@@ -14,6 +14,7 @@ use topcoat::{
 use crate::layout::{footer::footer, header::header};
 use topcoat::metadata::Metadata;
 
+use crate::assets::{PASSKEYS_SCRIPT, STYLESHEET, THEME_SCRIPT, TIME_ZONE_SCRIPT};
 use crate::env::App;
 use crate::pages::not_found::not_found_page;
 use crate::web::globals;
@@ -52,10 +53,10 @@ async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
             <head>
                 topcoat::metadata::tags()
                 <meta name="color-scheme" content=(theme.color_scheme())>
-                <link href="/assets/dist/app.css" rel="stylesheet">
-                <script src="/assets/js/theme.js"></script>
-                <script src="/assets/js/passkeys.js"></script>
-                <script src="/assets/js/time-zone.js" defer=(true)></script>
+                <link href=(STYLESHEET) rel="stylesheet">
+                <script src=(THEME_SCRIPT)></script>
+                <script src=(PASSKEYS_SCRIPT)></script>
+                <script src=(TIME_ZONE_SCRIPT) defer=(true)></script>
                 topcoat::runtime::script()
             </head>
             <body class="l-flex-col">

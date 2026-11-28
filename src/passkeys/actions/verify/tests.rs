@@ -1,34 +1,12 @@
-use std::sync::Arc;
-
 use sqlx::PgPool;
-use tower_sessions::{MemoryStore, Session};
 
 use super::*;
 use crate::action::{ActionError, Denied};
 use crate::api::scope::ApiScope;
 use crate::auth::reauth::take_passkey_proof;
 use crate::env::App;
+use crate::passkeys::testing::{a_credential, session};
 use crate::user::testing::active_user;
-
-fn session() -> Session {
-    Session::new(None, Arc::new(MemoryStore::default()), None)
-}
-
-fn a_credential() -> PublicKeyCredential {
-    serde_json::from_value(json!({
-        "id": "AAAA",
-        "rawId": "AAAA",
-        "type": "public-key",
-        "response": {
-            "authenticatorData": "AAAA",
-            "clientDataJSON": "AAAA",
-            "signature": "AAAA",
-            "userHandle": null
-        },
-        "extensions": {}
-    }))
-    .unwrap()
-}
 
 #[sqlx::test]
 async fn an_api_token_can_never_confirm_with_a_passkey(db: PgPool) {
@@ -82,6 +60,37 @@ async fn finishing_without_a_started_request_grants_nothing(db: PgPool) {
         Err(ActionError::Problem(VerifyPasskeyProblem::Ceremony(
             CeremonyProblem::Expired
         )))
+    );
+    assert_eq!(
+        take_passkey_proof(&session, &user, env.now())
+            .await
+            .unwrap(),
+        None
+    );
+}
+
+#[sqlx::test]
+async fn an_account_locked_out_by_wrong_passwords_cannot_confirm_with_a_passkey(db: PgPool) {
+    let user = active_user("verifier@example.test", &db).await;
+    let app = App::for_tests(db);
+    let env = app.env(None);
+    let caller = Caller::browser(user.clone());
+    let session = session();
+    let limits = env.limits();
+    while !limits.login_blocked(&user.email, env.ip).await.unwrap() {
+        limits
+            .take_login_attempt(&user.email, env.ip)
+            .await
+            .unwrap();
+    }
+
+    let outcome = finish_passkey_verification(&env, &session, &caller, &a_credential())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        outcome,
+        Err(ActionError::Problem(VerifyPasskeyProblem::TooManyAttempts))
     );
     assert_eq!(
         take_passkey_proof(&session, &user, env.now())

@@ -7,7 +7,10 @@ use tower::ServiceExt;
 
 use super::tests::test_app_with;
 
-async fn send(app: &Router, request: Request<Body>) -> (StatusCode, axum::http::HeaderMap, Value) {
+pub(super) async fn send(
+    app: &Router,
+    request: Request<Body>,
+) -> (StatusCode, axum::http::HeaderMap, Value) {
     let response = app.clone().oneshot(request).await.unwrap();
     let status = response.status();
     let headers = response.headers().clone();
@@ -40,7 +43,8 @@ async fn the_approval_screen_is_never_cached_or_framed(db: PgPool) {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(headers["cache-control"], "no-store");
     assert_eq!(headers["x-frame-options"], "DENY");
-    assert_eq!(headers["content-security-policy"], "frame-ancestors 'none'");
+    let policy = headers["content-security-policy"].to_str().unwrap();
+    assert!(policy.contains("frame-ancestors 'none'"), "{policy}");
 }
 
 #[sqlx::test]

@@ -58,7 +58,7 @@ pub async fn run(database_url: &str) {
         let user_id = query_insert_user(&new_user, &db).await.unwrap().unwrap();
 
         if let Some(password) = user.password {
-            let password_hash = hash_password(password).unwrap();
+            let password_hash = hash_password(password).await.unwrap();
             query_set_password_and_verify_user(user_id, &password_hash, &db)
                 .await
                 .unwrap()

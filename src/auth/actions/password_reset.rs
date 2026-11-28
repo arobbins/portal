@@ -84,3 +84,57 @@ impl Job for PasswordResetJob {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use sqlx::PgPool;
+
+    use super::*;
+
+    fn reset_for(email: &str) -> RequestPasswordReset {
+        RequestPasswordReset {
+            email: email.to_string(),
+        }
+    }
+
+    async fn queued(db: &PgPool) -> i64 {
+        sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM jobs"#)
+            .fetch_one(db)
+            .await
+            .unwrap()
+    }
+
+    #[sqlx::test]
+    async fn a_reset_request_needs_a_real_email_address(db: PgPool) {
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+
+        let outcome = request_password_reset(&env, &reset_for("not-an-email"))
+            .await
+            .unwrap();
+
+        assert_eq!(outcome, Err(ResetRequestProblem::InvalidEmail));
+        assert_eq!(queued(&db).await, 0);
+    }
+
+    #[sqlx::test]
+    async fn reset_requests_are_limited_to_five_per_ip_every_ten_minutes(db: PgPool) {
+        let app = App::for_tests(db.clone());
+        let env = app.env("203.0.113.11".parse().ok());
+        for index in 0..5 {
+            let input = reset_for(&format!("person-{index}@example.test"));
+            let accepted = request_password_reset(&env, &input).await.unwrap();
+            assert_eq!(accepted, Ok(()));
+        }
+
+        let refused = request_password_reset(&env, &reset_for("sixth@example.test"))
+            .await
+            .unwrap();
+
+        assert_eq!(refused, Err(ResetRequestProblem::TooManyAttempts));
+        assert_eq!(queued(&db).await, 5);
+        let neighbour = app.env("203.0.113.12".parse().ok());
+        let accepted = request_password_reset(&neighbour, &reset_for("sixth@example.test")).await;
+        assert_eq!(accepted.unwrap(), Ok(()));
+    }
+}

@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { type Cell, type Machine, eachCell, writeResults } from "../support/state-machines";
 import { createAccount } from "../support/flows";
+import { addStyles } from "../support/styles";
 import { expect, test } from "../support/test";
 
 test.skip(({ browserName }) => browserName !== "chromium", "one browser writes the report");
@@ -458,7 +459,7 @@ async function noticeState(page: Page): Promise<NoticeState> {
 
 async function openStyleguide(page: Page) {
   await page.goto("/styleguide");
-  await page.addStyleTag({ content: SLOW_FADE });
+  await addStyles(page, SLOW_FADE);
   await expect(page.getByText(DISMISSIBLE)).toBeVisible();
 }
 
@@ -497,7 +498,7 @@ test("the notice state machine", async ({ page }) => {
         break;
       case "reload":
         await page.reload();
-        await page.addStyleTag({ content: SLOW_FADE });
+        await addStyles(page, SLOW_FADE);
         break;
     }
     const actual = await noticeState(page);

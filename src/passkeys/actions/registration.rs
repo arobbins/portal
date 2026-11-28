@@ -199,3 +199,6 @@ async fn save_passkey(
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

@@ -78,14 +78,14 @@ async fn verified_user(
     env: &Env<'_>,
     email: &str,
     password: &str,
-) -> Result<Option<User>, sqlx::Error> {
+) -> topcoat::Result<Option<User>> {
     let user = query_get_user_by_email(email, env.db()).await?;
     let hash = user.as_ref().and_then(|user| match user.status() {
         AccountStatus::Active { password_hash } => Some(password_hash),
         AccountStatus::Disabled { password_hash } => password_hash,
         AccountStatus::AwaitingPassword => None,
     });
-    let matches = password_matches(hash, password);
+    let matches = password_matches(hash, password).await?;
 
     Ok(user.filter(|_| matches))
 }

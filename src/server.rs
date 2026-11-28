@@ -1,7 +1,11 @@
 mod cleanup;
+pub mod migrations;
 #[cfg(test)]
 mod oauth_tests;
+mod request_log;
 pub mod router;
+mod security_headers;
+mod shutdown;
 #[cfg(test)]
 mod tests;
 pub mod tools;
@@ -35,7 +39,8 @@ pub use router::router;
 
 pub async fn serve() {
     let (app, sessions) = start().await;
-    worker(&app).spawn(app.config.job_workers);
+    let (stop, stopping) = shutdown::listen();
+    let workers = worker(&app).spawn(app.config.job_workers, stopping.clone());
 
     let bind_address = app.config.bind_address.clone();
     let session_layer = session_layer(&app.config, sessions);
@@ -47,17 +52,19 @@ pub async fn serve() {
     let listener = listener(&bind_address).await;
     topcoat::dev::notify_ready(listener.local_addr().ok()).await;
     let service = ServiceExt::<Request>::into_make_service_with_connect_info::<SocketAddr>(http);
-    if let Err(e) = axum::serve(listener, service).await {
-        tracing::error!("server stopped: {e}");
-    }
+    let served = axum::serve(listener, service)
+        .with_graceful_shutdown(shutdown::requested(stopping.clone()));
+    let finished = shutdown::stop_workers_after(served.into_future(), &stop, workers);
+    shutdown::drain(stopping, shutdown::GRACE, finished).await;
 }
 
 pub async fn work() {
     let (app, _) = start().await;
     let count = app.config.job_workers.max(1);
     tracing::info!("running {count} job worker(s) without the web server");
-    worker(&app).spawn(count);
-    std::future::pending::<()>().await;
+    let (_stop, stopping) = shutdown::listen();
+    let workers = worker(&app).spawn(count, stopping.clone());
+    shutdown::drain(stopping, shutdown::GRACE, workers.join_all()).await;
 }
 
 pub fn database_url() -> String {

@@ -24,6 +24,9 @@ for the full suite and the `verify` skill for one spec.
   `test.use({ allowedConsoleErrors: [/…/] })`. Pass exactly one regex
   (`/status of 40[34]/`): a two-element array is read by Playwright as a
   `[value, options]` fixture tuple and breaks every test in the file.
+- The page's Content-Security-Policy blocks `page.addStyleTag` and
+  `addScriptTag`; add test-only CSS with `addStyles(page, css)`
+  (`support/styles.ts`).
 - Shared helpers: `support/flows.ts` (`register`, `logIn`, `uniqueEmail`,
   `createAccount`, `createAccountAtPasskeyPrompt`, `skipPasskeyPrompt`,
   `logOut`, `setPassword`), `support/passkeys.ts` (virtual authenticator), `support/api.ts` (`createToken`,

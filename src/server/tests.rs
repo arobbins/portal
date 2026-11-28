@@ -247,3 +247,98 @@ async fn every_named_path_is_a_real_page(db: PgPool) {
         crate::routes::LOGOUT_PATH
     );
 }
+
+async fn login_post_from(app: &Router, origin: Option<&str>) -> StatusCode {
+    let mut request = Request::post("/login")
+        .header("host", "localhost")
+        .header("content-type", "application/x-www-form-urlencoded");
+    if let Some(origin) = origin {
+        request = request.header("origin", origin);
+    }
+    let request = request
+        .body(Body::from("email=someone%40example.test&password=guess"))
+        .unwrap();
+    app.clone().oneshot(request).await.unwrap().status()
+}
+
+#[sqlx::test]
+async fn a_form_posted_from_another_site_is_refused(db: PgPool) {
+    let app = test_app_with(db);
+
+    assert_eq!(
+        login_post_from(&app, Some("https://attacker.example")).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        login_post_from(&app, Some("null")).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        login_post_from(&app, Some("http://localhost")).await,
+        StatusCode::OK
+    );
+}
+
+#[sqlx::test]
+async fn an_unknown_api_path_is_a_404_problem(db: PgPool) {
+    use crate::action::ActionProblem;
+    use crate::api::problem::ApiFailure;
+
+    let app = test_app_with(db);
+    let request = Request::get("/api/v1/no-such-thing")
+        .header("host", "localhost")
+        .body(Body::empty())
+        .unwrap();
+
+    let (status, headers, body) = super::oauth_tests::send(&app, request).await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(headers["content-type"], "application/problem+json");
+    assert_eq!(body["code"], ApiFailure::NotFound.code());
+    assert_eq!(body["detail"], ApiFailure::NotFound.message());
+}
+
+async fn profile_token(db: &PgPool) -> String {
+    let user = crate::user::testing::active_user("api-body@example.test", db).await;
+    let lifetime = time::Duration::days(1);
+    crate::api_tokens::testing::issue_token(user.id, &["profile:write"], lifetime, db)
+        .await
+        .raw
+}
+
+fn profile_update(token: &str, content_type: &str, body: &'static str) -> Request<Body> {
+    Request::patch("/api/v1/me")
+        .header("host", "localhost")
+        .header("authorization", format!("Bearer {token}"))
+        .header("content-type", content_type)
+        .body(Body::from(body))
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn an_api_body_must_be_json_with_only_the_documented_fields(db: PgPool) {
+    use crate::action::ActionProblem;
+    use crate::api::body::BodyProblem;
+
+    let token = profile_token(&db).await;
+    let app = test_app_with(db.clone());
+    let send = async |content_type, body| {
+        super::oauth_tests::send(&app, profile_update(&token, content_type, body)).await
+    };
+
+    let (form_status, _, form) = send("application/x-www-form-urlencoded", "name=Renamed").await;
+    let (broken_status, _, broken) = send("application/json", "{\"name\": ").await;
+    let (extra_status, _, extra) = send("application/json", "{\"nmae\": \"Renamed\"}").await;
+
+    assert_eq!(form_status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    assert_eq!(form["code"], BodyProblem::NotJson.code());
+    assert_eq!(broken_status, StatusCode::BAD_REQUEST);
+    assert_eq!(broken["code"], BodyProblem::InvalidJson.code());
+    assert_eq!(extra_status, StatusCode::BAD_REQUEST);
+    assert_eq!(extra["code"], BodyProblem::InvalidJson.code());
+    let name = sqlx::query_scalar!("SELECT name FROM users WHERE email = 'api-body@example.test'")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(name, "Test User");
+}

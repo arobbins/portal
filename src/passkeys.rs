@@ -6,4 +6,6 @@ pub mod prompt_grant;
 mod queries;
 mod routes;
 mod session;
+#[cfg(test)]
+mod testing;
 pub mod webauthn;

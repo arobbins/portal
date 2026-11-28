@@ -8,9 +8,36 @@ test("every page tells browsers not to frame it or sniff its content", async ({ 
   const headers = response!.headers();
 
   expect(headers["x-frame-options"]).toBe("DENY");
-  expect(headers["content-security-policy"]).toBe("frame-ancestors 'none'");
+  expect(headers["content-security-policy"]).toBe(
+    "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+  );
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+});
+
+test.describe("scripts that aren't the site's own files", () => {
+  test.use({ allowedConsoleErrors: [/Content.Security.Policy|status of 404/] });
+
+  test("a script written into the page never runs", async ({ page }) => {
+    await page.goto("/");
+
+    const ran = await page.evaluate(() => {
+      const script = document.createElement("script");
+      script.textContent = "window.injectedScriptRan = true";
+      document.head.append(script);
+      const image = document.createElement("img");
+      image.setAttribute("onerror", "window.injectedHandlerRan = true");
+      image.src = "/assets/missing.png";
+      document.body.append(image);
+      return new Promise((resolve) =>
+        image.addEventListener("error", () =>
+          resolve("injectedScriptRan" in window || "injectedHandlerRan" in window),
+        ),
+      );
+    });
+
+    expect(ran).toBe(false);
+  });
 });
 
 test("signed-in pages are never cached, public pages can be", async ({ page }, testInfo) => {
@@ -21,14 +48,6 @@ test("signed-in pages are never cached, public pages can be", async ({ page }, t
   const accountPage = await page.goto("/account");
 
   expect(accountPage!.headers()["cache-control"]).toBe("no-store");
-});
-
-test("scripts and styles are rechecked on every load, so a change is never stale", async ({
-  request,
-}) => {
-  const script = await request.get("/assets/js/passkeys.js");
-
-  expect(script.headers()["cache-control"]).toBe("no-cache");
 });
 
 test("an absurdly long email is rejected before it's used", async ({ page }) => {

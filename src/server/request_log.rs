@@ -1,0 +1,64 @@
+use std::borrow::Cow;
+
+use axum::Router;
+use axum::extract::Request;
+use axum::http::HeaderName;
+use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
+use tower_http::trace::TraceLayer;
+
+use crate::auth::links::TokenPurpose;
+
+const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
+const HIDDEN: &str = "[link]";
+
+pub fn with_request_log(router: Router) -> Router {
+    router
+        .layer(TraceLayer::new_for_http().make_span_with(request_span))
+        .layer(PropagateRequestIdLayer::new(REQUEST_ID))
+        .layer(SetRequestIdLayer::new(REQUEST_ID, MakeRequestUuid))
+}
+
+fn request_span(request: &Request) -> tracing::Span {
+    let request_id = request
+        .headers()
+        .get(REQUEST_ID)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("-");
+    tracing::info_span!(
+        "request",
+        id = %request_id,
+        method = %request.method(),
+        path = %logged_path(request.uri().path()),
+    )
+}
+
+fn logged_path(path: &str) -> Cow<'_, str> {
+    TokenPurpose::ALL
+        .into_iter()
+        .find(|purpose| path.starts_with(&purpose.path("")))
+        .map_or(Cow::Borrowed(path), |purpose| {
+            Cow::Owned(purpose.path(HIDDEN))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_emailed_link_is_logged_without_its_token() {
+        for purpose in TokenPurpose::ALL {
+            let path = purpose.path("secret-token");
+            let logged = logged_path(&path);
+
+            assert!(!logged.contains("secret-token"), "{}", purpose.as_str());
+            assert_eq!(logged, purpose.path(HIDDEN));
+        }
+    }
+
+    #[test]
+    fn other_paths_are_logged_as_they_are() {
+        assert_eq!(logged_path("/account/security"), "/account/security");
+        assert_eq!(logged_path("/"), "/");
+    }
+}

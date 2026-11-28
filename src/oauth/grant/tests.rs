@@ -470,3 +470,41 @@ async fn an_unknown_grant_type_is_unsupported(db: PgPool) {
         Some(TokenProblem::UnsupportedGrantType)
     );
 }
+
+#[sqlx::test]
+async fn a_token_request_missing_a_required_field_is_an_invalid_request(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let client = test_client(&db).await;
+    let incomplete = [
+        TokenRequest {
+            client_id: None,
+            ..code_exchange(&env, &client, "wsc_unused")
+        },
+        TokenRequest {
+            resource: None,
+            ..code_exchange(&env, &client, "wsc_unused")
+        },
+        TokenRequest {
+            code: None,
+            ..code_exchange(&env, &client, "wsc_unused")
+        },
+        TokenRequest {
+            code_verifier: None,
+            ..code_exchange(&env, &client, "wsc_unused")
+        },
+        TokenRequest {
+            refresh_token: None,
+            ..refresh_request(&env, &client, "wsr_unused")
+        },
+    ];
+
+    for request in incomplete {
+        assert_eq!(
+            issue_tokens(&env, &request).await.unwrap().err(),
+            Some(TokenProblem::InvalidRequest),
+            "{request:?}"
+        );
+    }
+    assert_eq!(connections(&db).await, 0);
+}

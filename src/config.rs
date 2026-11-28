@@ -1,3 +1,5 @@
+mod reader;
+
 use std::env;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -7,49 +9,10 @@ use url::{Host, Url};
 use crate::mail::{Mailer, Postmark};
 use crate::rate_limit::RateLimitMode;
 use crate::stripe::{DEFAULT_API_BASE, Stripe};
+use reader::Reader;
 
 const MAIL_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_JOB_WORKERS: usize = 2;
-
-struct Reader<'a> {
-    get: &'a dyn Fn(&str) -> Option<String>,
-    problems: Vec<String>,
-}
-
-impl Reader<'_> {
-    fn optional(&self, key: &str) -> Option<String> {
-        (self.get)(key)
-    }
-
-    fn require(&mut self, key: &str, why: &str) -> String {
-        self.optional(key).unwrap_or_else(|| {
-            self.problems.push(format!("{key} must be set {why}"));
-            String::new()
-        })
-    }
-
-    fn optional_url(&mut self, key: &str) -> Option<String> {
-        let raw = self.optional(key)?;
-        match Url::parse(&raw) {
-            Ok(url) if matches!(url.scheme(), "http" | "https") => Some(raw),
-            _ => {
-                self.problems
-                    .push(format!("{key} must be a full http(s) URL (got `{raw}`)"));
-                None
-            }
-        }
-    }
-
-    fn parse_optional<T: std::str::FromStr>(&mut self, key: &str, what: &str) -> Option<T> {
-        let raw = self.optional(key)?;
-        let parsed = raw.parse::<T>().ok();
-        if parsed.is_none() {
-            self.problems
-                .push(format!("{key} must be {what} (got `{raw}`)"));
-        }
-        parsed
-    }
-}
 
 fn parse_mailer(reader: &mut Reader<'_>) -> Mailer {
     match reader.optional("MAIL_TRANSPORT").as_deref() {
@@ -165,6 +128,20 @@ fn app_base_url(raw: &str) -> Result<Url, String> {
     Ok(url)
 }
 
+fn parse_dev_tools_origin(reader: &mut Reader<'_>, base: Option<&Url>) -> Option<String> {
+    let url = reader.optional_url("TOPCOAT_DEV_URL")?;
+    if base.is_some_and(|base| base.scheme() == "https") {
+        reader.problems.push(
+            "TOPCOAT_DEV_URL is set by `topcoat dev`; unset it when APP_BASE_URL is https"
+                .to_string(),
+        );
+        return None;
+    }
+    Url::parse(&url)
+        .ok()
+        .map(|url| url.origin().ascii_serialization())
+}
+
 fn parse_bind_address(reader: &mut Reader<'_>) -> String {
     let host = reader
         .optional("HOST")
@@ -192,6 +169,7 @@ pub struct Config {
     pub support_url: Option<String>,
     pub status_url: Option<String>,
     pub stripe: Option<Stripe>,
+    pub dev_tools_origin: Option<String>,
     https: bool,
 }
 
@@ -226,6 +204,7 @@ impl Config {
             support_url: reader.optional_url("SUPPORT_URL"),
             status_url: reader.optional_url("STATUS_URL"),
             stripe: parse_stripe(&mut reader),
+            dev_tools_origin: parse_dev_tools_origin(&mut reader, base.as_ref()),
         };
 
         if reader.problems.is_empty() {
@@ -377,6 +356,40 @@ mod tests {
                 .unwrap()
                 .secure_cookies()
         );
+    }
+
+    #[test]
+    fn topcoat_dev_is_known_by_its_origin_and_absent_otherwise() {
+        assert!(
+            with_base_url("http://localhost:3000")
+                .unwrap()
+                .dev_tools_origin
+                .is_none()
+        );
+
+        let under_dev = config(&[
+            ("APP_BASE_URL", "http://localhost:3000"),
+            ("MAIL_TRANSPORT", "log"),
+            ("TOPCOAT_DEV_URL", "http://127.0.0.1:4000/"),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            under_dev.dev_tools_origin.as_deref(),
+            Some("http://127.0.0.1:4000")
+        );
+    }
+
+    #[test]
+    fn a_live_site_refuses_to_start_with_topcoat_dev_switched_on() {
+        let problems = config(&[
+            ("APP_BASE_URL", "https://example.com"),
+            ("MAIL_TRANSPORT", "log"),
+            ("TOPCOAT_DEV_URL", "http://127.0.0.1:4000"),
+        ])
+        .unwrap_err();
+
+        assert!(problems[0].starts_with("TOPCOAT_DEV_URL"), "{problems:?}");
     }
 
     #[test]

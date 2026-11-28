@@ -5,6 +5,7 @@ mod admin;
 mod api;
 mod api_tokens;
 mod app;
+mod assets;
 mod auth;
 mod billing;
 mod components;
@@ -48,6 +49,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 enum Command {
     Serve,
     Work,
+    Migrate,
     Seed,
     Sql,
     Admin,
@@ -57,6 +59,7 @@ impl Command {
     fn from_args() -> Self {
         match std::env::args().nth(1).as_deref() {
             Some("work") => Self::Work,
+            Some("migrate") => Self::Migrate,
             Some("seed") => Self::Seed,
             Some("sql") => Self::Sql,
             Some("admin") => Self::Admin,
@@ -73,6 +76,7 @@ async fn main() {
     match Command::from_args() {
         Command::Serve => server::serve().await,
         Command::Work => server::work().await,
+        Command::Migrate => server::migrations::run(&server::database_url()).await,
         Command::Seed => seed::run(&server::database_url()).await,
         Command::Admin => {
             let args: Vec<String> = std::env::args().skip(2).collect();

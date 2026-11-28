@@ -271,7 +271,9 @@ async fn a_device_left_behind_by_a_reset_cannot_sign_out_the_others(db: PgPool) 
     let stolen = start_device(&env, &user, CHROME, SignInMethod::Password)
         .await
         .unwrap();
-    let hash = crate::auth::password::hash_password("a-new-test-password").unwrap();
+    let hash = crate::auth::password::hash_password("a-new-test-password")
+        .await
+        .unwrap();
     let reset = crate::user::queries::query_update_password(user.id, &hash, &db)
         .await
         .unwrap()

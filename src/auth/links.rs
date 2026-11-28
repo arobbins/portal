@@ -26,7 +26,6 @@ pub enum TokenPurpose {
 }
 
 impl TokenPurpose {
-    #[cfg(test)]
     pub const ALL: [Self; 3] = [
         Self::EmailVerification,
         Self::PasswordReset,

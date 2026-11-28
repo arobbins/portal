@@ -63,7 +63,7 @@ pub async fn change_password(
         return fail(ChangePasswordProblem::NewPassword(problem));
     }
 
-    let password_hash = hash_password(&input.password)?;
+    let password_hash = hash_password(&input.password).await?;
     let mut tx = env.db().begin().await?;
     let from_version = caller.user.session_version;
     let updated = query_change_password(caller.user.id, from_version, &password_hash, &mut *tx)

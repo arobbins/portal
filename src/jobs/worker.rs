@@ -1,6 +1,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::watch;
+use tokio::task::JoinSet;
+
 use super::queue::{
     ClaimedJob, query_claim_job, query_delete_job, query_fail_abandoned_jobs, query_fail_job,
     query_retry_job, query_schedule_if_missing,
@@ -28,25 +31,32 @@ impl Worker {
         }
     }
 
-    pub fn spawn(&self, count: usize) {
+    pub fn spawn(&self, count: usize, stopping: watch::Receiver<bool>) -> JoinSet<()> {
+        let mut workers = JoinSet::new();
         for _ in 0..count {
             let worker = self.clone();
-            tokio::spawn(async move { worker.run_forever().await });
+            let stopping = stopping.clone();
+            workers.spawn(async move { worker.run_until(stopping).await });
         }
+        workers
     }
 
-    async fn run_forever(&self) {
+    async fn run_until(&self, mut stopping: watch::Receiver<bool>) {
         if let Err(e) = self.schedule_repeating_jobs().await {
             tracing::error!("could not schedule repeating jobs: {e}");
         }
-        loop {
-            match self.run_next().await {
-                Ok(true) => {}
-                Ok(false) => tokio::time::sleep(IDLE_POLL).await,
+        while !should_stop(&stopping) {
+            let pause = match self.run_next().await {
+                Ok(true) => continue,
+                Ok(false) => IDLE_POLL,
                 Err(e) => {
                     tracing::error!("job queue unavailable: {e}");
-                    tokio::time::sleep(ERROR_PAUSE).await;
+                    ERROR_PAUSE
                 }
+            };
+            tokio::select! {
+                () = tokio::time::sleep(pause) => {}
+                _ = stopping.changed() => {}
             }
         }
     }
@@ -132,6 +142,10 @@ impl Worker {
         };
         query_schedule_if_missing(kind, self.app.clock.now() + every, &self.app.db).await
     }
+}
+
+fn should_stop(stopping: &watch::Receiver<bool>) -> bool {
+    *stopping.borrow() || stopping.has_changed().is_err()
 }
 
 fn backoff_seconds(attempts: i32) -> f64 {
@@ -224,6 +238,42 @@ mod tests {
         assert_eq!(backoff_seconds(1), 60.0);
         assert_eq!(backoff_seconds(2), 120.0);
         assert_eq!(backoff_seconds(20), MAX_BACKOFF_SECONDS as f64);
+    }
+
+    static STARTED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+    #[derive(Serialize, Deserialize)]
+    struct TakesAWhile {}
+
+    impl Job for TakesAWhile {
+        const KIND: &'static str = "send_email";
+
+        async fn run(self, _app: &App) -> Result<(), JobError> {
+            STARTED.notify_one();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            Ok(())
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_worker_told_to_stop_finishes_its_job_and_takes_no_more(db: PgPool) {
+        enqueue(&TakesAWhile {}, &db).await.unwrap();
+        enqueue(&TakesAWhile {}, &db).await.unwrap();
+        let worker = Worker::new(
+            App::for_tests(db.clone()),
+            vec![Handler::of::<TakesAWhile>()],
+        );
+        let (stop, stopping) = tokio::sync::watch::channel(false);
+
+        let workers = worker.spawn(1, stopping);
+        STARTED.notified().await;
+        stop.send_replace(true);
+        workers.join_all().await;
+
+        assert_eq!(
+            jobs(&db).await,
+            vec![("send_email".to_string(), "queued".to_string(), 0, false)]
+        );
     }
 
     #[sqlx::test]

@@ -81,3 +81,41 @@ pub async fn disconnect_app(
 
     Ok(Ok(()))
 }
+
+#[cfg(test)]
+mod tests {
+    use sqlx::PgPool;
+
+    use super::*;
+    use crate::action::ActionError;
+    use crate::env::App;
+    use crate::oauth::testing::{app_still_works, connect_test_app};
+    use crate::user::testing::active_user;
+
+    #[sqlx::test]
+    async fn disconnecting_an_unknown_or_someone_elses_app_disconnects_nothing(db: PgPool) {
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let owner = active_user("owner@example.test", &db).await;
+        let (_, tokens) = connect_test_app(&app, &owner, &[ApiScope::ProfileRead]).await;
+        let owner = Caller::browser(owner);
+        let connected = list_connected_apps(&env, &owner).await.unwrap().unwrap();
+        let stranger = Caller::browser(active_user("stranger@example.test", &db).await);
+
+        for id in [connected[0].id.as_str(), "app_nope", "not-an-id"] {
+            let input = DisconnectApp { id: id.to_string() };
+            assert_eq!(
+                disconnect_app(&env, &stranger, &input).await.unwrap(),
+                Err(ActionError::Problem(DisconnectProblem::NotFound)),
+                "{id}"
+            );
+        }
+
+        assert!(app_still_works(&app, &tokens).await);
+        let input = DisconnectApp {
+            id: connected[0].id.clone(),
+        };
+        assert_eq!(disconnect_app(&env, &owner, &input).await.unwrap(), Ok(()));
+        assert!(!app_still_works(&app, &tokens).await);
+    }
+}

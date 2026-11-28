@@ -1,0 +1,45 @@
+---
+paths:
+  - "src/server/shutdown.rs"
+  - "src/server/request_log.rs"
+  - "src/server/migrations.rs"
+  - "src/health.rs"
+  - "src/assets.rs"
+  - "src/jobs/worker.rs"
+  - "Dockerfile"
+  - "docs/deploy.md"
+  - "e2e/tests/performance.spec.ts"
+---
+
+# Running the server: health, shutdown, assets, deploys
+
+- **Health and tracing** (`src/health.rs`, `server/request_log.rs`;
+  `init_tracing` in `main.rs`): `/healthz` (the process is up) and `/readyz`
+  (the database answers) sit outside sessions and the canonical-host
+  redirect, so load balancers can call them by IP. Every request gets an
+  `x-request-id` (kept if the client sent one), echoed in the response and
+  recorded on the request's log span.
+- **Background jobs** (`src/jobs.rs`): `JOB_WORKERS` (default 2, `0` to run
+  none) workers start with the web server; `webserver work` runs workers
+  without HTTP for a separate worker process. Jobs are claimed with
+  `FOR UPDATE SKIP LOCKED`, so any number of processes can share the queue.
+- **Shutdown** (`server/shutdown.rs`): on SIGTERM or Ctrl-C the server
+  stops accepting connections, lets requests in progress finish, and each
+  worker finishes its current job and takes no more
+  (`Worker::spawn(count, stopping)` returns the tasks to wait for). After
+  `shutdown::GRACE` (30 s) the process exits anyway. A server that stops
+  by itself stops the workers too (`stop_workers_after`). Anything new that
+  runs for the life of the process takes the `stopping` receiver.
+- **Assets** (`src/assets.rs`): the stylesheet and every script are
+  `asset!` constants, so Topcoat serves them from `/_topcoat/assets/` with
+  a content hash in the name, compressed, `immutable` for a year. Reference
+  them as `<script src=(THEME_SCRIPT)>`, never by path. Only fonts are
+  served from disk (`/assets/fonts`, cached for a day; CSS names them by
+  absolute path). `performance.spec.ts` holds the budgets: 20 KB of HTML
+  and 60 KB of styles and scripts per page, as transferred.
+- **Migrations in production**: `webserver migrate`
+  (`server/migrations.rs`) applies them; a deploy runs it before starting
+  the new version. Locally keep using `sqlx migrate run`.
+- **Deploying**: `Dockerfile` builds the release binary and its asset
+  bundle; `docs/deploy.md` is the release and rollback procedure. Keep it
+  true when a setting, command or shutdown behaviour changes.

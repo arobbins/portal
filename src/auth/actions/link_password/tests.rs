@@ -213,10 +213,8 @@ async fn a_password_change_from_a_session_older_than_a_reset_is_refused(db: PgPo
 
     assert!(outcome.is_err());
     let after = query_get_user_by_id(user.id, &db).await.unwrap().unwrap();
-    assert!(crate::auth::password::password_matches(
-        after.password.as_deref(),
-        NEW_PASSWORD
-    ));
+    let matches = crate::auth::password::password_matches(after.password.as_deref(), NEW_PASSWORD);
+    assert!(matches.await.unwrap());
 }
 
 const EMAILS_SENT: &str = "SELECT COUNT(*) FROM jobs WHERE kind = 'send_email' AND payload->>'to' = (SELECT email FROM users WHERE id = $1)";
@@ -517,4 +515,38 @@ async fn concurrent_wrong_reset_codes_are_checked_at_most_five_times(db: PgPool)
         LinkPasswordProblem::TooManyCodeAttempts
     );
     assert!(reset_is_valid(&env, RAW_TOKEN).await);
+}
+
+#[sqlx::test]
+async fn too_many_password_submissions_from_one_ip_keep_the_link_unused(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(Some(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 6))));
+    let user = active_user("hammered@example.test", &db).await;
+    insert_link(user.id, TokenPurpose::PasswordReset, &db).await;
+    while env
+        .limits()
+        .allow_password_submission(env.ip)
+        .await
+        .unwrap()
+    {}
+
+    let outcome = set_password_from_link(
+        &env,
+        TokenPurpose::PasswordReset,
+        RAW_TOKEN,
+        &chosen(NEW_PASSWORD),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(outcome.unwrap_err(), LinkPasswordProblem::TooManyAttempts);
+    let still_valid = link_is_valid(&env, TokenPurpose::PasswordReset, RAW_TOKEN)
+        .await
+        .unwrap();
+    assert!(still_valid);
+    let password = sqlx::query_scalar!("SELECT password FROM users WHERE id = $1", user.id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(password, user.password);
 }

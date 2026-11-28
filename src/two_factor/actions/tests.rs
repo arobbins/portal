@@ -210,12 +210,14 @@ async fn new_recovery_codes_replace_the_old_ones_and_turning_off_removes_everyth
     );
 }
 
+const AT_ONCE_WITHIN_THE_PASSWORD_LIMIT: usize = 4;
+
 #[sqlx::test]
 async fn concurrent_new_recovery_codes_leave_exactly_ten(db: PgPool) {
     let app = App::for_tests(db.clone());
     let (user, _) = with_two_factor("totp-regen-race@example.test", &db).await;
     let mut replaces = tokio::task::JoinSet::new();
-    for _ in 0..8 {
+    for _ in 0..AT_ONCE_WITHIN_THE_PASSWORD_LIMIT {
         let app = app.clone();
         let user = user.clone();
         replaces.spawn(async move {

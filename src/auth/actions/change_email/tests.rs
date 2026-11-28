@@ -260,7 +260,9 @@ async fn a_queued_link_is_dropped_once_the_session_version_moves_on(db: PgPool) 
         new_email: NEW_EMAIL.to_string(),
         session_version: Some(user.session_version),
     };
-    let hash = crate::auth::password::hash_password("a-reset-password").unwrap();
+    let hash = crate::auth::password::hash_password("a-reset-password")
+        .await
+        .unwrap();
     crate::user::queries::query_update_password(user.id, &hash, &db)
         .await
         .unwrap()
@@ -435,4 +437,29 @@ async fn a_confirmation_waits_for_a_reset_holding_the_account(db: PgPool) {
     let confirmed = confirming.await.unwrap().unwrap();
     assert_eq!(confirmed.err(), Some(ConfirmEmailProblem::ExpiredLink));
     assert_eq!(email_of(user.id, &db).await, "racing-links@example.test");
+}
+
+#[sqlx::test]
+async fn email_changes_share_the_per_ip_limit_on_email_requests(db: PgPool) {
+    let user = active_user("eager@example.test", &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env("203.0.113.4".parse().ok());
+    let caller = Caller::browser(user.clone());
+    let input = change_to(NEW_EMAIL, TEST_PASSWORD);
+    while env.limits().allow_email_request(env.ip).await.unwrap() {}
+
+    let outcome = request_email_change(&env, &caller, &input, None)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        outcome,
+        Err(ActionError::Problem(ChangeEmailProblem::TooManyAttempts))
+    );
+    assert!(jobs(&db).await.is_empty());
+    let elsewhere = app.env("203.0.113.5".parse().ok());
+    let outcome = request_email_change(&elsewhere, &caller, &input, None)
+        .await
+        .unwrap();
+    assert_eq!(outcome, Ok(()));
 }

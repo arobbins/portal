@@ -1,4 +1,5 @@
 import { test as base, expect } from "@playwright/test";
+import { adoptStyles } from "./styles";
 
 type Fixtures = {
   allowedConsoleErrors: RegExp[];
@@ -17,11 +18,7 @@ export const test = base.extend<Fixtures>({
   holdToastsOpen: [
     async ({ page, holdToasts }, use) => {
       if (holdToasts) {
-        await page.addInitScript((css) => {
-          const sheet = new CSSStyleSheet();
-          sheet.replaceSync(css);
-          document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-        }, HELD_TOAST_CSS);
+        await page.addInitScript(adoptStyles, HELD_TOAST_CSS);
       }
       await use();
     },

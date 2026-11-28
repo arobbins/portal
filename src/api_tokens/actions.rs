@@ -159,4 +159,87 @@ mod tests {
                 .is_ok()
         );
     }
+
+    fn a_token_for(access: ApiScope) -> CreateToken {
+        CreateToken {
+            name: "Deploy".to_string(),
+            access,
+            lifetime: TokenLifetime::Year,
+            audience: TokenAudience::Api,
+            current_password: TEST_PASSWORD.to_string(),
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_token_cannot_be_given_access_the_account_does_not_have(db: PgPool) {
+        let user = active_user("subscriber@example.test", &db).await;
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let caller = Caller::browser(user);
+
+        let created = create_api_token(&env, &caller, &a_token_for(ApiScope::TestAdmin), None)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            created,
+            Err(ActionError::Problem(CreateTokenProblem::UnknownAccess))
+        );
+        assert!(
+            list_api_tokens(&env, &caller)
+                .await
+                .unwrap()
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[sqlx::test]
+    async fn an_account_holds_at_most_fifty_unexpired_tokens(db: PgPool) {
+        let user = active_user("full@example.test", &db).await;
+        for _ in 0..50 {
+            issue_token(user.id, &["profile:read"], time::Duration::days(1), &db).await;
+        }
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let caller = Caller::browser(user);
+
+        let created = create_api_token(&env, &caller, &a_token_for(ApiScope::ProfileRead), None)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            created,
+            Err(ActionError::Problem(CreateTokenProblem::TooManyTokens))
+        );
+        assert_eq!(
+            list_api_tokens(&env, &caller).await.unwrap().unwrap().len(),
+            50
+        );
+    }
+
+    #[sqlx::test]
+    async fn revoking_an_unknown_or_someone_elses_token_revokes_nothing(db: PgPool) {
+        use super::manage::RevokeTokenProblem;
+
+        let owner = active_user("owner@example.test", &db).await;
+        let theirs = issue_token(owner.id, &["profile:read"], time::Duration::days(1), &db).await;
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let stranger = Caller::browser(active_user("stranger@example.test", &db).await);
+
+        for id in [theirs.public_id.as_str(), "tok_nope", "not-an-id"] {
+            let input = RevokeToken { id: id.to_string() };
+            assert_eq!(
+                revoke_api_token(&env, &stranger, &input).await.unwrap(),
+                Err(ActionError::Problem(RevokeTokenProblem::NotFound)),
+                "{id}"
+            );
+        }
+        let owner = Caller::browser(owner);
+        assert_eq!(
+            list_api_tokens(&env, &owner).await.unwrap().unwrap().len(),
+            1
+        );
+    }
 }

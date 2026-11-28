@@ -26,7 +26,7 @@ paths:
   session, its session data is cleared first); after a version bump on *this* device use
   `stay_signed_in(app, session, user)`, which moves the device only from the
   version the session holds; sign out with `sign_out`.
-  `inject_globals` loads the user once per request (skipped for `/assets`)
+  `inject_globals` loads the user once per request (not for fonts, bundled assets or health checks)
   into `GlobalState.current_user: Option<Arc<User>>`. Read it with
   `current_user(cx)` / `require_user(cx)` (sync, no extra query), or as a
   `Caller` with `browser_caller(cx)` / `require_browser_caller(cx)`. Never

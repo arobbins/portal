@@ -207,6 +207,23 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn signing_in_replaces_the_session_id_a_visitor_arrived_with(db: PgPool) {
+        let user = active_user("tester@example.test", &db).await;
+        let app = App::for_tests(db.clone());
+        let session = Session::new(None, Arc::new(MemoryStore::default()), None);
+        session.insert("before_sign_in", true).await.unwrap();
+        session.save().await.unwrap();
+        let arrived_with = session.id().unwrap();
+
+        start_session(&app.env(None), &session, &user, "", SignInMethod::Password)
+            .await
+            .unwrap();
+        session.save().await.unwrap();
+
+        assert_ne!(session.id().unwrap(), arrived_with);
+    }
+
+    #[sqlx::test]
     async fn a_password_change_signs_out_existing_sessions(db: PgPool) {
         let user = active_user("tester@example.test", &db).await;
         let app = App::for_tests(db.clone());
@@ -216,7 +233,7 @@ mod tests {
             .unwrap();
         assert!(load_signed_in_user(&session, &app).await.unwrap().is_some());
 
-        let password_hash = hash_password("a-new-test-password").unwrap();
+        let password_hash = hash_password("a-new-test-password").await.unwrap();
         query_update_password(user.id, &password_hash, &db)
             .await
             .unwrap()

@@ -101,7 +101,7 @@ pub async fn set_password_from_link(
         return fail(LinkPasswordProblem::TooManyCodeAttempts);
     }
 
-    let password_hash = hash_password(&input.password)?;
+    let password_hash = hash_password(&input.password).await?;
     let code = needs_code.then_some(input.code.as_str());
     let outcome = use_link(env, purpose, token, &holder, &password_hash, code).await?;
     if needs_code && outcome.is_ok() {

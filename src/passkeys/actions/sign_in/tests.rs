@@ -1,0 +1,184 @@
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use super::*;
+use crate::env::{App, Clock};
+use crate::passkeys::testing::{a_credential, credential_naming, session};
+use crate::user::testing::active_user;
+
+const STARTS_PER_IP_PER_MINUTE: usize = 30;
+
+fn pressing_the_button() -> StartSignIn {
+    StartSignIn { conditional: false }
+}
+
+#[sqlx::test]
+async fn starting_a_sign_in_hands_out_a_challenge_and_remembers_it(db: PgPool) {
+    let app = App::for_tests(db);
+    let env = app.env(None);
+    let session = session();
+    let autofill = StartSignIn { conditional: true };
+
+    let modal = start_passkey_sign_in(&env, &session, &pressing_the_button())
+        .await
+        .unwrap()
+        .unwrap();
+    let conditional = start_passkey_sign_in(&env, &session, &autofill)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(modal["origin"], app.config.origin());
+    assert_eq!(modal["options"]["publicKey"]["rpId"], "localhost");
+    assert!(modal["options"]["publicKey"]["challenge"].is_string());
+    assert!(modal["options"]["mediation"].is_null());
+    assert_eq!(conditional["options"]["mediation"], "conditional");
+    assert!(session.take_sign_in(env.now()).await.unwrap().is_some());
+    assert!(session.take_sign_in(env.now()).await.unwrap().is_none());
+}
+
+#[sqlx::test]
+async fn starting_a_sign_in_is_limited_per_ip(db: PgPool) {
+    let app = App::for_tests(db);
+    let env = app.env("203.0.113.20".parse().ok());
+    let session = session();
+    for _ in 0..STARTS_PER_IP_PER_MINUTE {
+        let started = start_passkey_sign_in(&env, &session, &pressing_the_button()).await;
+        assert!(started.unwrap().is_ok());
+    }
+
+    let refused = start_passkey_sign_in(&env, &session, &pressing_the_button())
+        .await
+        .unwrap();
+
+    assert_eq!(refused, Err(TooManyAttempts));
+    let neighbour = app.env("203.0.113.21".parse().ok());
+    let started = start_passkey_sign_in(&neighbour, &session, &pressing_the_button()).await;
+    assert!(started.unwrap().is_ok());
+}
+
+#[sqlx::test]
+async fn finishing_without_a_started_request_signs_nobody_in(db: PgPool) {
+    let app = App::for_tests(db);
+    let env = app.env(None);
+
+    let outcome = finish_passkey_sign_in(&env, &session(), &a_credential())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        outcome.unwrap_err(),
+        PasskeySignInProblem::Ceremony(CeremonyProblem::Expired)
+    );
+}
+
+#[sqlx::test]
+async fn a_started_request_expires_after_ten_minutes(db: PgPool) {
+    let app = App::for_tests(db);
+    let env = app.env(None);
+    let session = session();
+    start_passkey_sign_in(&env, &session, &pressing_the_button())
+        .await
+        .unwrap()
+        .unwrap();
+    let later = App {
+        clock: Clock::Fixed(env.now() + time::Duration::minutes(11)),
+        ..app.clone()
+    };
+
+    let outcome = finish_passkey_sign_in(&later.env(None), &session, &a_credential())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        outcome.unwrap_err(),
+        PasskeySignInProblem::Ceremony(CeremonyProblem::Expired)
+    );
+}
+
+#[sqlx::test]
+async fn a_response_that_names_no_account_is_not_verified_and_uses_up_the_request(db: PgPool) {
+    let app = App::for_tests(db);
+    let env = app.env(None);
+    let session = session();
+    start_passkey_sign_in(&env, &session, &pressing_the_button())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let first = finish_passkey_sign_in(&env, &session, &a_credential())
+        .await
+        .unwrap();
+    let again = finish_passkey_sign_in(&env, &session, &a_credential())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        first.unwrap_err(),
+        PasskeySignInProblem::Ceremony(CeremonyProblem::NotVerified)
+    );
+    assert_eq!(
+        again.unwrap_err(),
+        PasskeySignInProblem::Ceremony(CeremonyProblem::Expired)
+    );
+}
+
+#[sqlx::test]
+async fn a_passkey_the_site_no_longer_knows_is_reported_as_unknown(db: PgPool) {
+    let user = active_user("holder@example.test", &db).await;
+    let app = App::for_tests(db);
+    let env = app.env(None);
+    let session = session();
+
+    for handle in [Uuid::new_v4(), user.webauthn_id] {
+        start_passkey_sign_in(&env, &session, &pressing_the_button())
+            .await
+            .unwrap()
+            .unwrap();
+        let credential = credential_naming(Some(handle));
+        let outcome = finish_passkey_sign_in(&env, &session, &credential)
+            .await
+            .unwrap();
+        assert_eq!(outcome.unwrap_err(), PasskeySignInProblem::UnknownPasskey);
+    }
+}
+
+#[sqlx::test]
+async fn finishing_shares_the_per_ip_password_limit_and_keeps_the_request(db: PgPool) {
+    let app = App::for_tests(db);
+    let env = app.env("203.0.113.22".parse().ok());
+    let session = session();
+    start_passkey_sign_in(&env, &session, &pressing_the_button())
+        .await
+        .unwrap()
+        .unwrap();
+    while env
+        .limits()
+        .allow_password_submission(env.ip)
+        .await
+        .unwrap()
+    {}
+
+    let outcome = finish_passkey_sign_in(&env, &session, &a_credential())
+        .await
+        .unwrap();
+
+    assert_eq!(outcome.unwrap_err(), PasskeySignInProblem::TooManyAttempts);
+    assert!(session.take_sign_in(env.now()).await.unwrap().is_some());
+}
+
+#[sqlx::test]
+async fn a_verified_passkey_signs_in_an_active_account_but_not_a_disabled_one(db: PgPool) {
+    let user = active_user("holder@example.test", &db).await;
+    assert_eq!(may_sign_in(&user), Ok(()));
+
+    crate::user::queries::query_disable_user(user.id, time::OffsetDateTime::now_utc(), &db)
+        .await
+        .unwrap();
+    let disabled = crate::user::queries::query_get_user_by_id(user.id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(may_sign_in(&disabled), Err(PasskeySignInProblem::Disabled));
+}

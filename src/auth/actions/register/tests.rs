@@ -129,3 +129,45 @@ async fn the_registration_job_creates_or_reminds_by_account_state(db: PgPool) {
     .unwrap();
     assert!(ip.starts_with("203.0.113.9"));
 }
+
+#[sqlx::test]
+async fn a_sign_up_needs_a_name_and_a_real_email_address(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let nameless = Register {
+        name: "  ".to_string(),
+        ..signing_up("someone@example.test", None)
+    };
+
+    let no_name = register(&env, &nameless).await.unwrap();
+    let no_email = register(&env, &signing_up(" ", None)).await.unwrap();
+    let bad_email = register(&env, &signing_up("not-an-email", None))
+        .await
+        .unwrap();
+
+    assert_eq!(no_name, Err(RegisterProblem::MissingDetails));
+    assert_eq!(no_email, Err(RegisterProblem::MissingDetails));
+    assert_eq!(bad_email, Err(RegisterProblem::InvalidEmail));
+    assert!(queued_kinds(&db).await.is_empty());
+}
+
+#[sqlx::test]
+async fn sign_ups_are_limited_to_five_per_ip_every_ten_minutes(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env("203.0.113.9".parse().ok());
+    for index in 0..5 {
+        let email = format!("person-{index}@example.test");
+        let accepted = register(&env, &signing_up(&email, None)).await.unwrap();
+        assert_eq!(accepted, Ok(()));
+    }
+
+    let refused = register(&env, &signing_up("sixth@example.test", None))
+        .await
+        .unwrap();
+
+    assert_eq!(refused, Err(RegisterProblem::TooManyAttempts));
+    assert_eq!(queued_kinds(&db).await.len(), 5);
+    let neighbour = app.env("203.0.113.10".parse().ok());
+    let accepted = register(&neighbour, &signing_up("sixth@example.test", None)).await;
+    assert_eq!(accepted.unwrap(), Ok(()));
+}

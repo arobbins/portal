@@ -186,7 +186,7 @@ mod tests {
         let (status, headers, Json(body)) = denied(Denied::MissingScope(ApiScope::ProfileWrite));
 
         assert_eq!(status, StatusCode::FORBIDDEN);
-        assert_eq!(body["code"], "insufficient_scope");
+        assert_eq!(body["code"], ApiFailure::InsufficientScope.code());
         let challenge = headers[WWW_AUTHENTICATE].to_str().unwrap();
         assert!(challenge.contains("scope=\"profile:write\""), "{challenge}");
     }
@@ -197,5 +197,30 @@ mod tests {
 
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["code"], ApiFailure::BrowserOnly.code());
+    }
+
+    #[test]
+    fn a_role_that_does_not_allow_an_action_is_forbidden() {
+        let not_permitted = Denied::NotPermitted(crate::permission::Permission::AdministerUsers);
+        let failed = action_failed::<std::convert::Infallible>(ActionError::Denied(not_permitted));
+        let (status, headers, Json(body)) = failed;
+
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["code"], ApiFailure::Forbidden.code());
+        assert_eq!(body["detail"], ApiFailure::Forbidden.message());
+        assert!(!headers.contains_key(WWW_AUTHENTICATE));
+    }
+
+    #[test]
+    fn a_server_error_becomes_a_500_that_hides_the_cause() {
+        let failed = or_internal_error(Err(topcoat::Error::msg("connection to db-7 refused")));
+        let (status, headers, Json(body)) = failed;
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body["code"], ApiFailure::Internal.code());
+        assert_eq!(body["detail"], ApiFailure::Internal.message());
+        assert!(!body.to_string().contains("db-7"));
+        assert_eq!(headers[CONTENT_TYPE], "application/problem+json");
+        assert_eq!(headers[CACHE_CONTROL], "no-store");
     }
 }

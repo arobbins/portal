@@ -94,13 +94,20 @@ pub async fn finish_passkey_sign_in(
     else {
         return fail(PasskeySignInProblem::Ceremony(CeremonyProblem::NotVerified));
     };
-    if matches!(user.status(), AccountStatus::Disabled { .. }) {
-        return fail(PasskeySignInProblem::Disabled);
+    if let Err(problem) = may_sign_in(&user) {
+        return fail(problem);
     }
     passkey.update_credential(&result);
     query_record_passkey_use(stored.id, &passkey, result.backup_state(), env.db()).await?;
 
     Ok(Ok(user))
+}
+
+fn may_sign_in(user: &User) -> Result<(), PasskeySignInProblem> {
+    match user.status() {
+        AccountStatus::Disabled { .. } => Err(PasskeySignInProblem::Disabled),
+        AccountStatus::Active { .. } | AccountStatus::AwaitingPassword => Ok(()),
+    }
 }
 
 async fn registered_passkey(
@@ -123,3 +130,6 @@ async fn registered_passkey(
 
     Ok(passkey.map(|passkey| (user, passkey)))
 }
+
+#[cfg(test)]
+mod tests;

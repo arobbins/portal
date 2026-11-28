@@ -351,4 +351,45 @@ mod tests {
             );
         }
     }
+
+    #[sqlx::test]
+    async fn a_request_without_a_token_is_asked_for_one(db: PgPool) {
+        let app = crate::env::App::for_tests(db);
+        let env = app.env(None);
+
+        let outcome = authenticate_header(&env, None, TokenAudience::Api)
+            .await
+            .unwrap();
+
+        assert_eq!(outcome.err(), Some(ApiAuthProblem::MissingToken));
+        let (status, headers, _) = ApiAuthProblem::MissingToken.response();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(headers[WWW_AUTHENTICATE], "Bearer realm=\"api\"");
+        assert!(!env.limits().api_auth_blocked(env.ip).await.unwrap());
+    }
+
+    #[sqlx::test]
+    async fn a_token_calling_too_quickly_is_told_to_slow_down(db: PgPool) {
+        let user = active_user("busy@example.test", &db).await;
+        let (raw, _, _) = issue(&user, &["profile:read"], time::Duration::days(1), &db).await;
+        let (other, _, _) = issue(&user, &["profile:read"], time::Duration::days(1), &db).await;
+        let app = crate::env::App::for_tests(db);
+        let env = app.env(None);
+        let call = async |raw: &str| {
+            let header = HeaderValue::from_str(&format!("Bearer {raw}")).unwrap();
+            authenticate_header(&env, Some(&header), TokenAudience::Api)
+                .await
+                .unwrap()
+        };
+
+        for _ in 0..crate::rate_limit::API_CALLS_PER_MINUTE {
+            assert!(call(&raw).await.is_ok());
+        }
+
+        assert_eq!(call(&raw).await.err(), Some(ApiAuthProblem::RateLimited));
+        assert!(call(&other).await.is_ok());
+        let (status, headers, _) = ApiAuthProblem::RateLimited.response();
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(headers[RETRY_AFTER], RATE_LIMIT_RETRY_SECS);
+    }
 }

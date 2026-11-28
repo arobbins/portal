@@ -104,7 +104,7 @@ pub async fn check_current_password(
         AccountStatus::Active { password_hash } => Some(password_hash),
         AccountStatus::AwaitingPassword | AccountStatus::Disabled { .. } => None,
     };
-    if !password_matches(hash, password) {
+    if !password_matches(hash, password).await? {
         return fail(CurrentPasswordProblem::Wrong);
     }
     limits.clear_failed_logins(&user.email, ip).await?;
@@ -113,9 +113,28 @@ pub async fn check_current_password(
 }
 
 static UNMATCHABLE_HASH: LazyLock<String> =
-    LazyLock::new(|| hash_password(&random_base62(32)).expect("argon2 can hash a random password"));
+    LazyLock::new(|| hash(&random_base62(32)).expect("argon2 can hash a random password"));
 
-pub fn password_matches(password_hash: Option<&str>, password: &str) -> bool {
+pub async fn password_matches(password_hash: Option<&str>, password: &str) -> Result<bool> {
+    let password_hash = password_hash.map(str::to_owned);
+    let password = password.to_owned();
+    off_the_async_threads(move || matches(password_hash.as_deref(), &password)).await
+}
+
+pub async fn hash_password(password: &str) -> Result<String> {
+    let password = password.to_owned();
+    off_the_async_threads(move || hash(&password)).await?
+}
+
+async fn off_the_async_threads<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|e| Error::msg(format!("password hashing stopped: {e}")))
+}
+
+fn matches(password_hash: Option<&str>, password: &str) -> bool {
     let checked_hash = password_hash.unwrap_or(&UNMATCHABLE_HASH);
     let matches = PasswordHash::new(checked_hash).is_ok_and(|parsed| {
         Argon2::default()
@@ -126,7 +145,7 @@ pub fn password_matches(password_hash: Option<&str>, password: &str) -> bool {
     matches && password_hash.is_some()
 }
 
-pub fn hash_password(password: &str) -> Result<String> {
+fn hash(password: &str) -> Result<String> {
     let salt = SaltString::generate(rand::thread_rng());
     Ok(Argon2::default()
         .hash_password(password.as_bytes(), &salt)
@@ -182,13 +201,52 @@ mod tests {
         );
     }
 
-    #[test]
-    fn passwords_match_only_their_own_hash() {
-        let hash = hash_password("correct-password").unwrap();
+    #[tokio::test]
+    async fn passwords_match_only_their_own_hash() {
+        let hash = hash_password("correct-password").await.unwrap();
+        let matches = async |hash, password| password_matches(hash, password).await.unwrap();
 
-        assert!(password_matches(Some(&hash), "correct-password"));
-        assert!(!password_matches(Some(&hash), "wrong-password"));
-        assert!(!password_matches(Some("not-a-hash"), "correct-password"));
-        assert!(!password_matches(None, "correct-password"));
+        assert!(matches(Some(hash.as_str()), "correct-password").await);
+        assert!(!matches(Some(hash.as_str()), "wrong-password").await);
+        assert!(!matches(Some("not-a-hash"), "correct-password").await);
+        assert!(!matches(None, "correct-password").await);
+    }
+
+    #[test]
+    fn checking_an_unknown_account_costs_as_much_as_a_real_one() {
+        let real = hash("a-real-password").unwrap();
+        let cost = |hash: &str| {
+            let parsed = PasswordHash::new(hash).unwrap();
+            (
+                parsed.algorithm.to_string(),
+                parsed.version,
+                parsed.params.to_string(),
+            )
+        };
+
+        assert_eq!(cost(&UNMATCHABLE_HASH), cost(&real));
+    }
+
+    #[sqlx::test]
+    async fn five_wrong_current_passwords_lock_out_even_the_right_one(db: sqlx::PgPool) {
+        use crate::user::testing::{TEST_PASSWORD, active_user};
+
+        let app = crate::env::App::for_tests(db.clone());
+        let env = app.env(None);
+        let user = active_user("owner@example.test", &db).await;
+        let bystander = active_user("bystander@example.test", &db).await;
+        for _ in 0..5 {
+            let wrong = check_current_password(&env, &user, "a-wrong-guess").await;
+            assert_eq!(wrong.unwrap(), Err(CurrentPasswordProblem::Wrong));
+        }
+
+        let locked = check_current_password(&env, &user, TEST_PASSWORD).await;
+        let unaffected = check_current_password(&env, &bystander, TEST_PASSWORD).await;
+
+        assert_eq!(
+            locked.unwrap(),
+            Err(CurrentPasswordProblem::TooManyAttempts)
+        );
+        assert_eq!(unaffected.unwrap(), Ok(()));
     }
 }

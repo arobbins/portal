@@ -603,3 +603,74 @@ async fn deleting_while_another_admin_disables_leaves_no_half_done_account(db: P
     assert!(actions.contains(&"account_deleted".to_string()));
     assert_eq!(actions.len(), if disabled.is_ok() { 2 } else { 1 });
 }
+
+#[sqlx::test]
+async fn a_disabled_account_is_not_sent_a_confirmation_email(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let admin = admin(&db).await;
+    let user = active_user("switched-off@example.test", &db).await;
+    disable_user(&env, &admin, &target(&user))
+        .await
+        .unwrap()
+        .unwrap();
+
+    let resent = resend_verification(&env, &admin, &target(&user))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        resent,
+        Err(ActionError::Problem(AdminUserProblem::Disabled))
+    );
+    let links = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM user_tokens WHERE user_id = $1"#,
+        user.id
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(links, 0);
+}
+
+async fn every_user_action(
+    env: &Env<'_>,
+    caller: &Caller,
+    input: &TargetUser,
+) -> Vec<Result<(), ActionError<AdminUserProblem>>> {
+    vec![
+        get_user(env, caller, input).await.unwrap().map(|_| ()),
+        disable_user(env, caller, input).await.unwrap(),
+        enable_user(env, caller, input).await.unwrap(),
+        sign_out_user(env, caller, input).await.unwrap(),
+        resend_verification(env, caller, input).await.unwrap(),
+        delete_user(env, caller, input).await.unwrap(),
+    ]
+}
+
+#[sqlx::test]
+async fn only_admins_in_a_browser_can_view_or_change_a_user(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let subscriber = Caller::browser(active_user("plain@example.test", &db).await);
+    let admin = admin(&db).await;
+    let admin_token = Caller::api_token(admin.user.clone(), 1, ApiScope::ALL.to_vec());
+    let user = active_user("left-alone@example.test", &db).await;
+    let input = target(&user);
+
+    let by_subscriber = every_user_action(&env, &subscriber, &input).await;
+    let by_token = every_user_action(&env, &admin_token, &input).await;
+
+    let not_permitted = Denied::NotPermitted(Permission::AdministerUsers);
+    assert_eq!(by_subscriber.len(), 6);
+    for outcome in by_subscriber {
+        assert_eq!(outcome, Err(ActionError::Denied(not_permitted)));
+    }
+    for outcome in by_token {
+        assert_eq!(outcome, Err(ActionError::Denied(Denied::BrowserOnly)));
+    }
+    let untouched = query_get_user_by_id(user.id, &db).await.unwrap().unwrap();
+    assert!(untouched.is_active());
+    assert_eq!(untouched.session_version, user.session_version);
+    assert_eq!(logged(&db).await, []);
+}

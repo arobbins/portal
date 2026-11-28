@@ -8,6 +8,7 @@ paths:
   - "src/web/**"
   - "src/health.rs"
   - "src/config.rs"
+  - "src/config/**"
   - "src/app.rs"
   - "src/mail.rs"
   - "src/mail/**"
@@ -28,12 +29,18 @@ paths:
   default port). Cookies are `Secure` when its parsed scheme is `https`. Settings are listed in
   `.env.example`. Optional `SUPPORT_URL` / `STATUS_URL` (full http(s) URLs)
   add Support / System status links to the account sidebar.
-- **Security headers** (`server/router.rs`): every response gets `X-Frame-Options:
-  DENY`, `frame-ancestors 'none'`, `nosniff` and a strict referrer policy;
-  HSTS is added when `APP_BASE_URL` is https. `inject_globals` adds
-  `Cache-Control: no-store` to every response for a signed-in user. `/assets`
-  (`ServeDir`) sends `Cache-Control: no-cache`, so browsers revalidate (cheap
-  304s) and never run a stale script or stylesheet after a change.
+- **Security headers** (`server/security_headers.rs`): every response gets
+  `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and one
+  Content-Security-Policy: only the site's own scripts, styles and
+  connections, `data:` images (QR codes, CSS icons), `frame-ancestors
+  'none'`, no inline script or `<style>`. `'unsafe-eval'` stays because the
+  Topcoat runtime compiles `$(…)` handlers in the browser, and
+  `style-src-attr 'unsafe-inline'` because Safari styles `<select>` with
+  inline attributes of its own (our markup still has none). Under
+  `topcoat dev` (`TOPCOAT_DEV_URL` → `config.dev_tools_origin`; refused at
+  startup on an https site) its script and live-update socket are allowed too. HSTS is added when `APP_BASE_URL`
+  is https. `inject_globals` adds `Cache-Control: no-store` to every
+  response for a signed-in user.
 - **One address**: GET/HEAD requests whose `Host` isn't `APP_BASE_URL`'s
   host get a 308 to the same path there (`redirect_to_canonical_host` in
   `web.rs`), so `127.0.0.1:3000` lands on `localhost:3000` (passkeys only
@@ -45,18 +52,11 @@ paths:
   request could leave a pooled DB connection inside an open transaction
   (sqlx isn't cancellation-safe during `BEGIN`), breaking the next request
   that used it.
-- **Logging** defaults to `info` (debug logs every URL, including link
-  tokens); set `RUST_LOG` to change it.
+- **Logging** defaults to `info`; set `RUST_LOG` to change it. The request
+  span logs emailed-link paths as `/reset-password/[link]`
+  (`server/request_log.rs`, from `TokenPurpose::ALL`), so a token never
+  reaches the logs.
 - **Email**: `MAIL_TRANSPORT` = `postmark` (default; needs
   `POSTMARK_SERVER_TOKEN`, `POSTMARK_BASE_URL`, `POSTMARK_FROM_EMAIL`),
   `log` (prints emails, including links), or `file` (writes JSON to
   `MAIL_DIR`). Unknown values stop the server at startup.
-- **Health and tracing** (`src/health.rs`, `server/router.rs`; `init_tracing` in `main.rs`): `/healthz` (the
-  process is up) and `/readyz` (the database answers) sit outside sessions
-  and the canonical-host redirect, so load balancers can call them by IP.
-  Every request gets an `x-request-id` (kept if the client sent one), echoed
-  in the response and recorded on the request's log span.
-- **Background jobs** (`src/jobs.rs`): `JOB_WORKERS` (default 2, `0` to run
-  none) workers start with the web server; `webserver work` runs workers
-  without HTTP for a separate worker process. Jobs are claimed with
-  `FOR UPDATE SKIP LOCKED`, so any number of processes can share the queue.
