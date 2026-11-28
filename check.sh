@@ -45,6 +45,9 @@ if [[ "$part" != e2e ]]; then
   step "Project conventions (hard-coded paths, limits in messages)"
   python3 scripts/check_conventions.py
 
+  step "Dependencies (advisories, licenses, sources)"
+  cargo deny check
+
   step "Clippy (warnings are errors)"
   cargo clippy --all-targets -- -D warnings
 

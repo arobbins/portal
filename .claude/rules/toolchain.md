@@ -26,6 +26,11 @@ paths:
   CI installs both CLIs prebuilt from cargo-quickinstall (if a log shows
   one compiling, pin it with `cargo install --locked`) and builds without
   debug info.
+- `cargo deny check` (`deny.toml`, a `check.sh` step; `cargo-deny` 0.22.2
+  locally and in CI) fails on a security advisory, a yanked crate, a
+  license outside the allow list or a crate from an unknown source. Fix an
+  advisory by upgrading; ignore one only with a `reason` that says why it
+  can't be reached and when the entry goes away.
 - `.cargo/config.toml` sets `global-min-publish-age = "3 days"`: Cargo won't
   pick a crate version newer than that (a hijacked release is usually caught
   within days). `Cargo.lock` versions are unaffected; to take a fresh fix

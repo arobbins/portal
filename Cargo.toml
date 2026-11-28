@@ -2,6 +2,7 @@
 name = "webserver"
 version = "0.1.0"
 edition = "2024"
+publish = false
 
 [dependencies]
 topcoat = { version = "0.12.1", default-features = false, features = [
@@ -46,7 +47,7 @@ jiff = { version = "0.2.44", features = ["tzdb-bundle-always"] }
 totp-rs = { version = "6.0.0", features = ["otpauth", "gen_secret"] }
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 base64 = "0.22"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 csv = "1"
 
 [features]
@@ -56,6 +57,7 @@ http2 = []
 lightningcss = "1.0.0-alpha.71"
 
 [dev-dependencies]
+tokio = { version = "1.52.3", features = ["test-util"] }
 serde_urlencoded = "0.7.1"
 
 [profile.dev.package."*"]

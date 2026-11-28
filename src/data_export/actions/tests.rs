@@ -42,7 +42,7 @@ fn files_in(zip: &[u8]) -> Vec<(String, String)> {
             let mut file = archive.by_index(index).unwrap();
             let mut contents = String::new();
             file.read_to_string(&mut contents).unwrap();
-            (file.name().to_string(), contents)
+            (file.name().unwrap().to_string(), contents)
         })
         .collect()
 }
