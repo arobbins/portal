@@ -1,0 +1,80 @@
+# Webserver
+
+A Rust starter for SaaS apps. Pages render on the server with
+[Topcoat](https://github.com/tokio-rs/topcoat) on axum; data lives in
+Postgres through sqlx. It comes with accounts (password, passkeys,
+two-factor), sessions and devices, API tokens, a JSON API and MCP endpoint
+generated from the same actions as the pages, OAuth for connected apps,
+Stripe billing, background jobs, data export and an admin area.
+
+## Run it
+
+You need Rust (rustup installs the pinned version from `rust-toolchain.toml`
+on first use), Postgres 17 and Node 22 (for the browser tests only).
+
+```sh
+cargo install sqlx-cli --version 0.9.0 --locked
+cargo install topcoat-cli --version 0.12.1 --locked
+cargo install cargo-deny --version 0.22.2 --locked
+
+cp .env.example .env
+sqlx database create
+sqlx migrate run
+
+topcoat dev
+```
+
+Open <http://localhost:3000>. `.env.example` starts with `MAIL_TRANSPORT=log`,
+so emails (including the link that finishes registration) are printed in
+the server's output instead of being sent. Billing stays off until both
+Stripe keys are set.
+
+To make yourself an admin after registering:
+`cargo run -- admin grant you@example.com`.
+
+## Check it
+
+```sh
+cd e2e && npm ci && npx playwright install && cd ..
+./check.sh
+```
+
+`./check.sh` runs formatting, the project's convention checks, the
+dependency audit (`cargo deny`), clippy, the Rust tests and the Playwright
+tests in three browsers. The browser tests start their own server on port
+3100 with their own database (the one in `DATABASE_URL` with `_test` added,
+or `TEST_DATABASE_URL`), so they never touch your development data. While iterating, `scripts/check-summary.sh --changed`
+runs only what your change touches and prints only what failed.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `topcoat dev` | The app on port 3000, rebuilt on every change |
+| `cargo run -- migrate` | Applies the migrations (what a deploy runs) |
+| `cargo run -- work` | Background job workers without the web server |
+| `cargo run -- admin grant\|revoke <email>` | Gives or takes away the admin role |
+| `scripts/sql.sh "SELECT …"` | A read-only query against the dev database |
+| `cd e2e && npm run ui` | The Playwright dashboard |
+
+## Where things are
+
+- `src/<feature>/`: one folder per feature (`actions.rs`, `queries.rs`,
+  `pages/`). Every feature is one action that the page, `/api/v1` and
+  `/mcp` all call.
+- `src/server.rs` and `src/server/`: how the app is put together (router,
+  security headers, jobs, shutdown).
+- `migrations/`: the schema. Always a new file, never an edit.
+- `e2e/`: browser tests. `specs/`: what each capability must do.
+- `CLAUDE.md` and `.claude/rules/`: the architecture, conventions and
+  security rules, one topic per file. Read `CLAUDE.md` first.
+- `/docs/api` in the running app: the API reference, generated from code.
+
+## More
+
+- [Deploying and rolling back](docs/deploy.md)
+- [Security: reporting a problem and what the app defends against](SECURITY.md)
+
+## License
+
+Proprietary. All rights reserved; see [LICENSE](LICENSE).

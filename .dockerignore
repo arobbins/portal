@@ -1,0 +1,10 @@
+.git
+.env
+.claude
+target
+logs
+e2e
+specs
+docs
+assets/dist
+**/.DS_Store

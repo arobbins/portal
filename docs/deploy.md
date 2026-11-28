@@ -1,0 +1,68 @@
+# Deploying
+
+The app is one binary plus an `assets` folder, built into a container image
+by the `Dockerfile`. It needs Postgres 17 and the settings in `.env.example`.
+
+## Build
+
+```sh
+docker build -t webserver:$(git rev-parse --short HEAD) .
+```
+
+Tag every image with the commit it was built from; a rollback is running an
+older tag. Build only from a commit whose `check` workflow passed.
+
+## Settings
+
+Set these in the host's environment (the image carries no settings file):
+
+| Setting | Value in production |
+|---|---|
+| `DATABASE_URL` | The Postgres connection string |
+| `APP_BASE_URL` | The site's public `https://` origin, with no path |
+| `HOST`, `PORT` | Already `0.0.0.0` and `3000` in the image |
+| `TRUSTED_PROXY_HOPS` | The number of proxies in front of the app (usually `1`). Without it every visitor shares the proxy's IP and rate limits block everyone |
+| `MAIL_TRANSPORT` and `POSTMARK_*` | `postmark` with its token and sender |
+| `STRIPE_*` | Both keys, or neither to turn billing off |
+| `JOB_WORKERS` | `2`, or `0` on web containers when a separate worker runs |
+
+The server refuses to start and lists every problem when a setting is wrong.
+Never set `TOPCOAT_DEV_URL`; it belongs to `topcoat dev`, and an https site
+won't start with it.
+The proxy must forward the original `Host` header and terminate TLS.
+
+## Release
+
+1. **Migrate.** Run the new image once with the `migrate` command before any
+   container of that version starts:
+   `docker run --rm --env-file production.env webserver:<tag> ./webserver migrate`.
+   Migrations only add; write each one so the previous version keeps working
+   against the new schema (add a column first, stop using the old one in a
+   later release).
+2. **Start the new containers.** Send traffic once `GET /readyz` answers
+   `200` (`/healthz` says the process is up; `/readyz` also checks Postgres).
+3. **Stop the old containers** with `SIGTERM`. Each one stops taking new
+   requests and jobs, finishes the ones in progress and exits, within 30
+   seconds. Give the orchestrator a stop timeout of at least 35 seconds.
+
+To run jobs apart from the web server, start the same image with
+`./webserver work` and set `JOB_WORKERS=0` on the web containers.
+
+## Rollback
+
+1. Start containers from the previous tag and move traffic back once
+   `/readyz` is `200`.
+2. Stop the bad version's containers.
+3. Leave the database as it is. Because migrations only add, the previous
+   version runs against the newer schema. Undo a migration only with a new
+   migration in a later release, never by hand.
+
+sqlx runs each migration in a transaction, so one that fails changes
+nothing: fix it and release again.
+
+## After a release
+
+- `GET /readyz` is `200` on every container.
+- Logs show no `ERROR` lines; every line carries the request's
+  `x-request-id`, which the response also returns.
+- Sign in, and if billing is on, open Pricing.
