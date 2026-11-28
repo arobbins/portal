@@ -5,6 +5,7 @@ use topcoat::asset::AssetBundle;
 use super::*;
 use crate::auth::links::TokenPurpose;
 use crate::env::App;
+use crate::ids::UserId;
 use crate::secret::{hash_secret, random_base62};
 use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
@@ -17,7 +18,7 @@ struct Person {
     app: App,
     assets: AssetBundle,
     browser: Browser,
-    user_id: i32,
+    user_id: UserId,
     email: String,
     password: &'static str,
     cell: u8,
@@ -108,7 +109,7 @@ impl Person {
             E::ThirtyDaysPass => {
                 sqlx::query!(
                     "UPDATE users SET passkey_prompt_after = now() - interval '1 second' WHERE id = $1 AND passkey_prompt_after > now() AND passkey_prompt_after <> 'infinity'",
-                    self.user_id
+                    self.user_id.get()
                 )
                 .execute(&self.app.db)
                 .await
@@ -118,7 +119,7 @@ impl Person {
                 sqlx::query!(
                     r#"INSERT INTO user_passkeys (user_id, credential_id, passkey, name, backup_eligible, backed_up, public_id)
                     VALUES ($1, convert_to(random_base62(16), 'UTF8'), '{}', 'Laptop', false, false, 'pk_' || random_base62(20))"#,
-                    self.user_id,
+                    self.user_id.get(),
                 )
                 .execute(&self.app.db)
                 .await
@@ -174,7 +175,7 @@ impl Person {
     async fn remove_passkey(&mut self) {
         let id = sqlx::query_scalar!(
             "SELECT public_id FROM user_passkeys WHERE user_id = $1",
-            self.user_id
+            self.user_id.get()
         )
         .fetch_one(&self.app.db)
         .await
@@ -188,7 +189,7 @@ impl Person {
         let raw = random_base62(32);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
-            self.user_id,
+            self.user_id.get(),
             TokenPurpose::PasswordReset.as_str(),
             hash_secret(&raw),
         )
@@ -211,7 +212,7 @@ impl Person {
     async fn prompt_events(&self) -> i64 {
         sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM account_events WHERE user_id = $1 AND kind IN ('passkey_prompt_snoozed', 'passkey_prompt_declined')"#,
-            self.user_id
+            self.user_id.get()
         )
         .fetch_one(&self.app.db)
         .await
@@ -225,7 +226,7 @@ impl Person {
                 COALESCE(passkey_prompt_after = 'infinity', false) AS "declined!",
                 COALESCE(passkey_prompt_after > now(), false) AS "snoozed!"
             FROM users WHERE id = $1"#,
-            self.user_id
+            self.user_id.get()
         )
         .fetch_one(&self.app.db)
         .await

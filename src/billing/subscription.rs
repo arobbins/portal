@@ -1,5 +1,7 @@
 use time::OffsetDateTime;
 
+use crate::ids::UserId;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum SubscriptionStatus {
@@ -32,7 +34,7 @@ impl SubscriptionStatus {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Subscription {
     pub id: i32,
-    pub user_id: i32,
+    pub user_id: UserId,
     pub stripe_subscription_id: String,
     pub plan_key: String,
     pub plan_name: String,

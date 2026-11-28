@@ -13,6 +13,7 @@ use crate::auth::pages::login::login_page;
 use crate::devices::known::{known_device_cookie, known_device_token, recognize_device};
 use crate::devices::lifecycle::{SignInMethod, end_device, keep_device, load_device, start_device};
 use crate::env::{App, Env};
+use crate::ids::UserId;
 use crate::passkeys::prompt_grant::revoke_passkey_prompt;
 use crate::routes::ACCOUNT_PATH;
 use crate::two_factor::challenge::end_second_factor;
@@ -23,7 +24,7 @@ const SESSION_AUTH: &str = "auth";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct SessionAuth {
-    user_id: i32,
+    user_id: UserId,
     session_version: i32,
     #[serde(default)]
     device: Option<String>,
@@ -251,7 +252,7 @@ mod tests {
         start_session(&app.env(None), &session, &user, "", SignInMethod::Password)
             .await
             .unwrap();
-        sqlx::query!("DELETE FROM users WHERE id = $1", user.id)
+        sqlx::query!("DELETE FROM users WHERE id = $1", user.id.get())
             .execute(&db)
             .await
             .unwrap();

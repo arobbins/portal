@@ -4,6 +4,7 @@ use topcoat::asset::AssetBundle;
 
 use super::*;
 use crate::env::App;
+use crate::ids::UserId;
 use crate::secret::hash_secret;
 use crate::state_machines::testing::{Browser, assets, subjects_to};
 use crate::state_machines::{CellResult, failures, write_results};
@@ -19,7 +20,7 @@ struct Person {
     browser: Browser,
     db: PgPool,
     email: String,
-    user_id: i32,
+    user_id: UserId,
     shown: Vec<String>,
 }
 
@@ -187,7 +188,7 @@ impl Person {
     async fn codes_shown_once(&mut self) -> bool {
         let stored = sqlx::query_scalar!(
             "SELECT code_hash FROM recovery_codes WHERE user_id = $1 AND used_at IS NULL",
-            self.user_id
+            self.user_id.get()
         )
         .fetch_all(&self.db)
         .await
@@ -208,7 +209,7 @@ impl Person {
     async fn rows_kept(&self) -> i64 {
         sqlx::query_scalar!(
             r#"SELECT (SELECT count(*) FROM user_two_factor WHERE user_id = $1) + (SELECT count(*) FROM recovery_codes WHERE user_id = $1) AS "count!""#,
-            self.user_id
+            self.user_id.get()
         )
         .fetch_one(&self.db)
         .await

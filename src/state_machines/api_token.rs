@@ -65,7 +65,7 @@ pub const API_TOKEN: Machine<TokenState, TokenEvent> = Machine {
         writer(
             "src/api_tokens/lifecycle.rs:revoke_all_for_user",
             "query_delete_user_api_tokens",
-            &[E::PasswordReset],
+            &[E::PasswordReset, E::ChangePassword],
         ),
         writer(
             "src/api_tokens/lifecycle.rs:delete_long_expired",
@@ -117,12 +117,12 @@ pub fn expect(from: TokenState, event: TokenEvent) -> Expect<TokenState> {
         (S::New, _) => Unreachable(NO_TOKEN),
 
         (S::Active, E::Use) => Moves(S::Active),
-        (S::Active, E::Revoke | E::PasswordReset | E::AccountDeleted) => Moves(S::Deleted),
+        (S::Active, E::Revoke | E::ChangePassword | E::PasswordReset | E::AccountDeleted) => {
+            Moves(S::Deleted)
+        }
         (S::Active, E::AdminDisables) => Moves(S::Suspended),
         (S::Active, E::Expires) => Moves(S::Expired),
-        (S::Active, E::Create | E::ChangePassword | E::AdminEnables | E::CleanupAWeekLater) => {
-            Refused
-        }
+        (S::Active, E::Create | E::AdminEnables | E::CleanupAWeekLater) => Refused,
 
         (S::Suspended, E::Create | E::Revoke | E::ChangePassword) => Unreachable(NO_SESSION),
         (S::Suspended, E::AdminEnables) => Moves(S::Active),
@@ -132,18 +132,17 @@ pub fn expect(from: TokenState, event: TokenEvent) -> Expect<TokenState> {
             Refused
         }
 
-        (S::Expired, E::Revoke | E::PasswordReset | E::CleanupAWeekLater | E::AccountDeleted) => {
-            Moves(S::Deleted)
-        }
         (
             S::Expired,
-            E::Create
-            | E::Use
+            E::Revoke
             | E::ChangePassword
-            | E::AdminDisables
-            | E::AdminEnables
-            | E::Expires,
-        ) => Refused,
+            | E::PasswordReset
+            | E::CleanupAWeekLater
+            | E::AccountDeleted,
+        ) => Moves(S::Deleted),
+        (S::Expired, E::Create | E::Use | E::AdminDisables | E::AdminEnables | E::Expires) => {
+            Refused
+        }
 
         (S::Deleted, _) => Refused,
     }

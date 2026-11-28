@@ -40,8 +40,7 @@ paths:
 - **Account flows** (each is one action under `auth/actions/`; read the
   action and its `tests.rs` for the details). The invariants:
   - *Change password* (`change_password.rs`): current password required;
-    bumps `session_version` and signs this device back in with the returned
-    user, so only other devices are signed out.
+    bumps `session_version`, revokes tokens and apps, keeps this device.
   - *Password reset* (`password_reset.rs`, `link_password.rs`): the request
     is one job insert whatever the email (same answer and timing); the POST
     checks the link before argon2, bumps `session_version`, deletes every

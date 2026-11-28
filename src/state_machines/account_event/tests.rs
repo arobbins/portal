@@ -7,6 +7,7 @@ use crate::action::Caller;
 use crate::activity::actions::list_recent_activity;
 use crate::auth::actions::{DeleteAccount, delete_account};
 use crate::env::App;
+use crate::ids::UserId;
 use crate::profile::actions::{UpdateProfile, update_profile};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::events::delete_old_events;
@@ -23,7 +24,7 @@ struct Entry {
 
 struct Owner {
     app: App,
-    user_id: i32,
+    user_id: UserId,
     entry: Option<i64>,
     renames: usize,
 }
@@ -113,7 +114,7 @@ impl Owner {
                 if self.entry.is_none() {
                     self.entry = sqlx::query_scalar!(
                         "SELECT id FROM account_events WHERE user_id = $1 AND kind = 'profile_updated' ORDER BY id LIMIT 1",
-                        self.user_id
+                        self.user_id.get()
                     )
                     .fetch_optional(db)
                     .await
@@ -200,7 +201,7 @@ impl Owner {
         let row = sqlx::query!(
             r#"SELECT (SELECT name FROM users WHERE id = $1) AS name,
                 (SELECT count(*) FROM account_events WHERE user_id = $1 AND kind = 'profile_updated') AS "count!""#,
-            self.user_id
+            self.user_id.get()
         )
         .fetch_one(&self.app.db)
         .await

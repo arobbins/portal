@@ -187,7 +187,7 @@ impl Holder {
         let new_email = format!("moved-{}", self.user.email);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, payload, expires_at) VALUES ($1, $2, $3, $4, now() + interval '1 hour')",
-            self.user.id,
+            self.user.id.get(),
             TokenPurpose::EmailChange.as_str(),
             hash_secret(&raw),
             new_email,
@@ -245,7 +245,7 @@ impl Holder {
     async fn live_links(&self) -> i64 {
         sqlx::query_scalar!(
             r#"SELECT count(*) AS "live!" FROM user_tokens WHERE user_id = $1 AND purpose = $2 AND expires_at > now()"#,
-            self.user.id,
+            self.user.id.get(),
             PURPOSE.as_str(),
         )
         .fetch_one(&self.app.db)

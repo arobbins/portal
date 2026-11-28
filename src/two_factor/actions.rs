@@ -17,6 +17,7 @@ use crate::account::tabs::AccountSection;
 use crate::action::{ActionProblem, ActionResult, Caller, ProblemSpec, authorize, fail};
 use crate::auth::reauth::{PasskeyProof, ReauthProblem, check_reauth};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::jobs::enqueue;
 use crate::mail::{Email, SendEmail};
 use crate::permission::Permission;
@@ -30,6 +31,10 @@ pub use sign_in::{
 };
 
 pub const CODE_FIELD: &str = "code";
+
+pub fn wrong_code(message: &'static str) -> ProblemSpec {
+    ProblemSpec::new("wrong_code", message).on_field(CODE_FIELD)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TwoFactorSummary {
@@ -77,19 +82,14 @@ impl ActionProblem for TwoFactorProblem {
     fn spec(self) -> ProblemSpec {
         match self {
             Self::Reauth(problem) => problem.spec(),
-            Self::WrongCode => ProblemSpec::new(
-                "wrong_code",
+            Self::WrongCode => wrong_code(
                 "That code didn't match. Check that your phone's clock is right and enter the newest code.",
-            )
-            .on_field(CODE_FIELD),
+            ),
             Self::AlreadyOn => ProblemSpec::new(
                 "two_factor_on",
                 "Two-factor authentication is already on. If you didn't save your recovery codes, create new ones.",
             ),
-            Self::NotOn => ProblemSpec::new(
-                "two_factor_off",
-                "Two-factor authentication is off.",
-            ),
+            Self::NotOn => ProblemSpec::new("two_factor_off", "Two-factor authentication is off."),
         }
     }
 }
@@ -203,7 +203,7 @@ pub async fn regenerate_recovery_codes(
 }
 
 async fn replace_recovery_codes(
-    user_id: i32,
+    user_id: UserId,
     tx: &mut PgConnection,
 ) -> Result<Vec<String>, sqlx::Error> {
     let codes = new_recovery_codes();

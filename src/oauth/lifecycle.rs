@@ -1,6 +1,7 @@
 use sqlx::PgExecutor;
 
 use crate::env::App;
+use crate::ids::UserId;
 use crate::oauth::queries::{
     query_delete_expired_tokens, query_delete_stale_requests, query_delete_unapproved_clients,
     query_delete_user_connections,
@@ -10,7 +11,7 @@ use crate::oauth::secrets::REQUEST_IDLE_LIMIT;
 const UNAPPROVED_CLIENT_LIFETIME: time::Duration = time::Duration::hours(24);
 
 pub async fn disconnect_all_for_user(
-    user_id: i32,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<u64, sqlx::Error> {
     query_delete_user_connections(user_id, db).await

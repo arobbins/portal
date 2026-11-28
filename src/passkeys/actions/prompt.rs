@@ -4,6 +4,7 @@ use serde_json::json;
 
 use crate::action::{ActionResult, Caller, authorize};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::passkeys::queries::{
     query_decline_passkey_prompt, query_get_passkey_prompt_due, query_snooze_passkey_prompt,
 };
@@ -19,11 +20,14 @@ pub enum PromptAnswer {
     Never,
 }
 
-pub async fn passkey_prompt_due(env: &Env<'_>, user_id: i32) -> Result<bool, sqlx::Error> {
+pub async fn passkey_prompt_due(env: &Env<'_>, user_id: UserId) -> Result<bool, sqlx::Error> {
     query_get_passkey_prompt_due(user_id, env.db()).await
 }
 
-pub async fn never_prompt_for_passkeys(user_id: i32, db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
+pub async fn never_prompt_for_passkeys(
+    user_id: UserId,
+    db: &sqlx::PgPool,
+) -> Result<(), sqlx::Error> {
     query_decline_passkey_prompt(user_id, db).await
 }
 

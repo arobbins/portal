@@ -5,6 +5,7 @@ use super::{
     FEEDBACK_PER_ACCOUNT_PER_DAY, FEEDBACK_PER_CONNECTION_PER_HOUR, FEEDBACK_PER_TOKEN_PER_HOUR,
     PLAN_LISTS_PER_IP_PER_MINUTE, RELAXED_SCALE, RateLimitMode,
     SECURITY_EMAILS_PER_ADDRESS_PER_HOUR, TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE,
+    TOKEN_REQUESTS_PER_IP_PER_MINUTE,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +30,7 @@ pub(super) enum Limit {
     ClientRegistrationsByIp,
     AuthorizationStartsByIp,
     TokenRequestsByClientAndIp,
+    TokenRequestsByIp,
 }
 
 impl Limit {
@@ -54,6 +56,7 @@ impl Limit {
             Self::ClientRegistrationsByIp => "client_registrations_by_ip",
             Self::AuthorizationStartsByIp => "authorization_starts_by_ip",
             Self::TokenRequestsByClientAndIp => "token_requests_by_client_and_ip",
+            Self::TokenRequestsByIp => "token_requests_by_ip",
         }
     }
 
@@ -64,6 +67,7 @@ impl Limit {
             | Self::ApiCallsByToken
             | Self::ApiCallsByApp
             | Self::TokenRequestsByClientAndIp
+            | Self::TokenRequestsByIp
             | Self::PlanListsByIp => 1,
             Self::EmailRequestsByIp => 10,
             Self::FailedLoginsByAccountAndIp | Self::FailedSecondFactorsByAccount => 15,
@@ -103,6 +107,7 @@ impl Limit {
             Self::ClientRegistrationsByIp => CLIENT_REGISTRATIONS_PER_IP_PER_HOUR,
             Self::AuthorizationStartsByIp => AUTHORIZATION_STARTS_PER_IP_PER_HOUR,
             Self::TokenRequestsByClientAndIp => TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE,
+            Self::TokenRequestsByIp => TOKEN_REQUESTS_PER_IP_PER_MINUTE,
         };
         let scales = !matches!(
             self,

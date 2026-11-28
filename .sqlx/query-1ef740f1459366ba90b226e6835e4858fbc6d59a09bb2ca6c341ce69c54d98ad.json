@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO jobs (kind, payload) VALUES ('send_email', '{}'), ('cleanup', '{}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1ef740f1459366ba90b226e6835e4858fbc6d59a09bb2ca6c341ce69c54d98ad"
+}

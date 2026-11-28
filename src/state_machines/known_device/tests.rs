@@ -5,6 +5,7 @@ use topcoat::asset::AssetBundle;
 
 use super::*;
 use crate::action::Caller;
+use crate::auth::actions::{ChangePassword, change_password};
 use crate::devices::known::{KNOWN_DEVICE_COOKIE, forget_unseen_devices};
 use crate::env::{App, Clock};
 use crate::preferences::actions::{UpdateNotifications, update_notifications};
@@ -13,10 +14,12 @@ use crate::secret::hash_secret;
 use crate::state_machines::testing::{Browser, assets, location, reset_link, subjects_to};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::model::User;
+use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
 const ALERT: &str = "New sign-in to your account";
 const NEW_PASSWORD: &str = "another-strong-password";
+const CHANGED_PASSWORD: &str = "a-changed-strong-password";
 
 struct Visitor {
     app: App,
@@ -104,6 +107,7 @@ impl Visitor {
                 self.sign_in().await
             }
             E::ResetFromEmail => self.reset_from_email().await,
+            E::PasswordChanged => self.change_password().await,
             E::ClearCookies => {
                 self.browser.forget_cookie(KNOWN_DEVICE_COOKIE);
                 true
@@ -123,6 +127,22 @@ impl Visitor {
         self.browser.sign_in(&self.user.email, password).await
     }
 
+    async fn change_password(&mut self) -> bool {
+        let user = query_get_user_by_id(self.user.id, &self.app.db)
+            .await
+            .unwrap()
+            .unwrap();
+        let input = ChangePassword {
+            current_password: self.password.to_string(),
+            password: CHANGED_PASSWORD.to_string(),
+            confirm_password: CHANGED_PASSWORD.to_string(),
+        };
+        let changed =
+            change_password(&self.app.env(None), &Caller::browser(user.into()), &input).await;
+        self.password = CHANGED_PASSWORD;
+        changed.unwrap().is_ok()
+    }
+
     async fn reset_from_email(&mut self) -> bool {
         let Some(link) = reset_link(&self.app, &self.user.email).await else {
             return false;
@@ -140,7 +160,7 @@ impl Visitor {
         };
         let known = sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM known_devices WHERE user_id = $1 AND token_hash = $2) AS "known!""#,
-            self.user.id,
+            self.user.id.get(),
             hash_secret(&token),
         )
         .fetch_one(&self.app.db)

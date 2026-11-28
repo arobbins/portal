@@ -8,6 +8,7 @@ use crate::auth::password::{
     CURRENT_PASSWORD_FIELD, CurrentPasswordProblem, check_current_password,
 };
 use crate::env::{Env, is_within};
+use crate::ids::UserId;
 use crate::user::model::User;
 
 pub const PASSKEY_REAUTH: &str = "passkey_reauth";
@@ -15,20 +16,20 @@ const PASSKEY_REAUTH_WINDOW: time::Duration = time::Duration::minutes(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct PasskeyReauth {
-    user_id: i32,
+    user_id: UserId,
     session_version: i32,
     confirmed_at: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PasskeyProof {
-    user_id: i32,
+    user_id: UserId,
     grant: PasskeyReauth,
 }
 
 #[cfg(test)]
 impl PasskeyProof {
-    pub fn for_tests(user_id: i32) -> Self {
+    pub fn for_tests(user_id: UserId) -> Self {
         let grant = PasskeyReauth {
             user_id,
             session_version: 0,

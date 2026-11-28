@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{EMAIL_FIELD, INVALID_EMAIL};
+use super::{EMAIL_FIELD, invalid_email};
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::auth::emails::password_reset_email;
 use crate::auth::links::{NewLink, TokenPurpose, email_user_link, send_verification_link};
@@ -28,9 +28,7 @@ pub enum ResetRequestProblem {
 impl ActionProblem for ResetRequestProblem {
     fn spec(self) -> ProblemSpec {
         match self {
-            Self::InvalidEmail => {
-                ProblemSpec::new("invalid_email", INVALID_EMAIL).on_field(EMAIL_FIELD)
-            }
+            Self::InvalidEmail => invalid_email(EMAIL_FIELD),
             Self::TooManyAttempts => TooManyAttempts.spec(),
         }
     }

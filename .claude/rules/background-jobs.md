@@ -20,3 +20,7 @@ paths:
   it `enqueue`s `SendEmail(email)` (a `Job`, built with `EmailTemplate`) (inside the same transaction as the
   change it reports, where there is one) and a worker sends it with retries
   and backoff. A failed send never fails the request.
+- **Failures**: `JobError::new` is retried with backoff up to
+  `MAX_ATTEMPTS`; `JobError::permanent` (a payload that can't be read, a
+  kind with no handler) fails the job at once. Return `permanent` when
+  trying again can't help.

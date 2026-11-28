@@ -57,7 +57,7 @@ mod tests {
         );
         let events = sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM account_events WHERE user_id = $1"#,
-            user_id
+            user_id.get()
         )
         .fetch_one(&db)
         .await

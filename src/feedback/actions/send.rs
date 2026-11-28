@@ -9,6 +9,7 @@ use crate::api::registry::endpoints;
 use crate::env::Env;
 use crate::feedback::queries::{NewFeedback, query_insert_api_feedback};
 use crate::feedback::redact::redact_secrets;
+use crate::ids::ConnectionId;
 use crate::permission::Permission;
 use crate::secret::PublicIdKind;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
@@ -78,7 +79,7 @@ async fn store_feedback(
     Ok(public_id)
 }
 
-fn connection_id(caller: &Caller) -> Option<i32> {
+fn connection_id(caller: &Caller) -> Option<ConnectionId> {
     caller.app().map(|app| app.connection_id)
 }
 

@@ -12,6 +12,7 @@ use crate::auth::actions::{NewPassword, confirm_email_change, set_password_from_
 use crate::auth::links::TokenPurpose;
 use crate::devices::lifecycle::delete_stale_devices;
 use crate::env::{App, Clock};
+use crate::ids::UserId;
 use crate::secret::{hash_secret, random_base62};
 use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
@@ -239,7 +240,7 @@ impl Pair {
             r#"SELECT
                 (SELECT count(*) FROM user_devices d JOIN users u ON u.id = d.user_id WHERE d.user_id = $1 AND d.session_version = u.session_version) AS "devices!",
                 (SELECT count(*) FROM account_events WHERE user_id = $1 AND kind = 'signed_in') AS "sign_ins!""#,
-            self.user.id,
+            self.user.id.get(),
         )
         .fetch_one(&self.app.db)
         .await
@@ -268,10 +269,10 @@ fn redirected(response: axum::http::Response<axum::body::Body>) -> bool {
     response.status() == StatusCode::SEE_OTHER
 }
 
-async fn devices_of(user_id: i32, db: &PgPool) -> Vec<String> {
+async fn devices_of(user_id: UserId, db: &PgPool) -> Vec<String> {
     sqlx::query_scalar!(
         "SELECT public_id FROM user_devices WHERE user_id = $1 ORDER BY id",
-        user_id
+        user_id.get()
     )
     .fetch_all(db)
     .await
@@ -279,7 +280,7 @@ async fn devices_of(user_id: i32, db: &PgPool) -> Vec<String> {
 }
 
 async fn plant_link(
-    user_id: i32,
+    user_id: UserId,
     purpose: TokenPurpose,
     payload: Option<&str>,
     db: &PgPool,
@@ -287,7 +288,7 @@ async fn plant_link(
     let raw = random_base62(32);
     sqlx::query!(
         "INSERT INTO user_tokens (user_id, purpose, token_hash, payload, expires_at) VALUES ($1, $2, $3, $4, now() + interval '1 hour')",
-        user_id,
+        user_id.get(),
         purpose.as_str(),
         hash_secret(&raw),
         payload,
@@ -302,7 +303,7 @@ async fn admin(db: &PgPool) -> Caller {
     let user = active_user("signed-in-admin@example.test", db).await;
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id
+        user.id.get()
     )
     .execute(db)
     .await

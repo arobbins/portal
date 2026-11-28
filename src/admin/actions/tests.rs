@@ -9,6 +9,7 @@ use crate::api::scope::ApiScope;
 use crate::auth::actions::{SignIn, SignInProblem, sign_in_with_password};
 use crate::devices::lifecycle::{SignInMethod, load_device, start_device};
 use crate::env::App;
+use crate::ids::{ApiTokenId, UserId};
 use crate::listing::SortDirection;
 use crate::oauth::testing::{app_still_works, connect_test_app};
 use crate::user::queries::query_get_user_by_public_id;
@@ -23,7 +24,7 @@ async fn admin_with(email: &str, db: &PgPool) -> Caller {
     let user = active_user(email, db).await;
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id
+        user.id.get()
     )
     .execute(db)
     .await
@@ -41,10 +42,10 @@ fn target(user: &User) -> TargetUser {
     }
 }
 
-async fn event_channels(user_id: i32, db: &PgPool) -> Vec<(String, String)> {
+async fn event_channels(user_id: UserId, db: &PgPool) -> Vec<(String, String)> {
     sqlx::query!(
         "SELECT kind, channel FROM account_events WHERE user_id = $1 AND kind <> 'signed_in' ORDER BY id",
-        user_id
+        user_id.get()
     )
     .fetch_all(db)
     .await
@@ -60,7 +61,11 @@ async fn only_admins_in_a_browser_can_use_the_admin_area(db: PgPool) {
     let env = app.env(None);
     let subscriber = Caller::browser(active_user("plain@example.test", &db).await);
     let admin = admin(&db).await;
-    let admin_token = Caller::api_token(admin.user.clone(), 1, ApiScope::ALL.to_vec());
+    let admin_token = Caller::api_token(
+        admin.user.clone(),
+        ApiTokenId::new(1),
+        ApiScope::ALL.to_vec(),
+    );
     let find = FindUsers::default();
 
     assert_eq!(
@@ -212,7 +217,7 @@ async fn disabling_signs_the_user_out_and_blocks_sign_in_until_enabled(db: PgPoo
         .unwrap();
     assert!(load_device(&app, user.id, &device).await.unwrap().is_none());
     assert_eq!(
-        sign_in_with_password(&env, &sign_in)
+        sign_in_with_password(&env, &sign_in, None)
             .await
             .unwrap()
             .map(|_| ()),
@@ -223,7 +228,12 @@ async fn disabling_signs_the_user_out_and_blocks_sign_in_until_enabled(db: PgPoo
         .await
         .unwrap()
         .unwrap();
-    assert!(sign_in_with_password(&env, &sign_in).await.unwrap().is_ok());
+    assert!(
+        sign_in_with_password(&env, &sign_in, None)
+            .await
+            .unwrap()
+            .is_ok()
+    );
     assert_eq!(
         event_channels(user.id, &db).await,
         [
@@ -241,7 +251,7 @@ async fn admins_cannot_disable_delete_or_sign_out_themselves_or_other_admins(db:
     let other_admin = active_user("deputy@example.test", &db).await;
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        other_admin.id
+        other_admin.id.get()
     )
     .execute(&db)
     .await
@@ -329,7 +339,7 @@ async fn a_confirmation_email_is_resent_only_before_a_password_is_set(db: PgPool
         .unwrap();
     let links = sqlx::query_scalar!(
         "SELECT count(*) AS \"count!\" FROM user_tokens WHERE user_id = $1 AND purpose = 'email_verification'",
-        waiting.id
+        waiting.id.get()
     )
     .fetch_one(&db)
     .await
@@ -536,10 +546,13 @@ async fn an_action_that_changes_nothing_is_not_logged(db: PgPool) {
 
 async fn hold_lock_on(user: &User, db: &PgPool) -> sqlx::Transaction<'static, sqlx::Postgres> {
     let mut holder = db.begin().await.unwrap();
-    sqlx::query!("SELECT id FROM users WHERE id = $1 FOR UPDATE", user.id)
-        .fetch_one(&mut *holder)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "SELECT id FROM users WHERE id = $1 FOR UPDATE",
+        user.id.get()
+    )
+    .fetch_one(&mut *holder)
+    .await
+    .unwrap();
     holder
 }
 
@@ -625,7 +638,7 @@ async fn a_disabled_account_is_not_sent_a_confirmation_email(db: PgPool) {
     );
     let links = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM user_tokens WHERE user_id = $1"#,
-        user.id
+        user.id.get()
     )
     .fetch_one(&db)
     .await
@@ -654,7 +667,11 @@ async fn only_admins_in_a_browser_can_view_or_change_a_user(db: PgPool) {
     let env = app.env(None);
     let subscriber = Caller::browser(active_user("plain@example.test", &db).await);
     let admin = admin(&db).await;
-    let admin_token = Caller::api_token(admin.user.clone(), 1, ApiScope::ALL.to_vec());
+    let admin_token = Caller::api_token(
+        admin.user.clone(),
+        ApiTokenId::new(1),
+        ApiScope::ALL.to_vec(),
+    );
     let user = active_user("left-alone@example.test", &db).await;
     let input = target(&user);
 

@@ -15,7 +15,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /out/ ./
 USER app
-ENV HOST=0.0.0.0 PORT=3000
+ENV HOST=0.0.0.0 PORT=3000 LOG_FORMAT=json
 EXPOSE 3000
 STOPSIGNAL SIGTERM
 CMD ["./webserver"]

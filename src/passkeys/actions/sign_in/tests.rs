@@ -3,8 +3,11 @@ use uuid::Uuid;
 
 use super::*;
 use crate::env::{App, Clock};
-use crate::passkeys::testing::{a_credential, credential_naming, session};
-use crate::user::testing::active_user;
+use crate::passkeys::actions::registration::{
+    StartRegistration, finish_passkey_registration, start_passkey_registration,
+};
+use crate::passkeys::testing::{Authenticator, a_credential, credential_naming, session};
+use crate::user::testing::{TEST_PASSWORD, active_user};
 
 const STARTS_PER_IP_PER_MINUTE: usize = 30;
 
@@ -181,4 +184,37 @@ async fn a_verified_passkey_signs_in_an_active_account_but_not_a_disabled_one(db
         .unwrap();
 
     assert_eq!(may_sign_in(&disabled), Err(PasskeySignInProblem::Disabled));
+}
+
+#[sqlx::test]
+async fn a_registered_passkey_signs_its_owner_in_until_the_account_is_disabled(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("holder@example.test", &db).await;
+    let caller = crate::action::Caller::browser(user.clone());
+    let session = session();
+    let authenticator = Authenticator::new();
+    let with_password = StartRegistration {
+        current_password: Some(TEST_PASSWORD.to_string()),
+    };
+    let adding = start_passkey_registration(&env, &session, &caller, &with_password).await;
+    let created = authenticator.create(&adding.unwrap().unwrap());
+    finish_passkey_registration(&env, &session, &caller, &created)
+        .await
+        .unwrap()
+        .unwrap();
+    let sign_in = async || {
+        let started = start_passkey_sign_in(&env, &session, &pressing_the_button()).await;
+        let assertion = authenticator.assert(&started.unwrap().unwrap(), user.webauthn_id);
+        finish_passkey_sign_in(&env, &session, &assertion)
+            .await
+            .unwrap()
+    };
+
+    assert_eq!(sign_in().await.unwrap().id, user.id);
+
+    crate::user::queries::query_disable_user(user.id, env.now(), &db)
+        .await
+        .unwrap();
+    assert_eq!(sign_in().await.unwrap_err(), PasskeySignInProblem::Disabled);
 }

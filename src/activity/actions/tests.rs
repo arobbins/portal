@@ -6,6 +6,7 @@ use crate::action::{ActionError, Denied};
 use crate::api::scope::ApiScope;
 use crate::devices::lifecycle::{SignInMethod, start_device};
 use crate::env::App;
+use crate::ids::ApiTokenId;
 use crate::user::events::{EventSource, record_event};
 use crate::user::testing::active_user;
 
@@ -101,7 +102,7 @@ async fn recent_activity_shows_only_the_latest_events(db: PgPool) {
 async fn api_tokens_cannot_read_the_activity_log(db: PgPool) {
     let user = active_user("private@example.test", &db).await;
     let app = App::for_tests(db.clone());
-    let token = Caller::api_token(user, 1, ApiScope::ALL.to_vec());
+    let token = Caller::api_token(user, ApiTokenId::new(1), ApiScope::ALL.to_vec());
 
     let outcome = list_recent_activity(&app.env(None), &token).await.unwrap();
 

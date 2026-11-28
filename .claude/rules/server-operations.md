@@ -34,9 +34,15 @@ paths:
   `asset!` constants, so Topcoat serves them from `/_topcoat/assets/` with
   a content hash in the name, compressed, `immutable` for a year. Reference
   them as `<script src=(THEME_SCRIPT)>`, never by path. Only fonts are
-  served from disk (`/assets/fonts`, cached for a day; CSS names them by
-  absolute path). `performance.spec.ts` holds the budgets: 20 KB of HTML
+  served from disk (`/assets/fonts`, `immutable`: `build.rs` adds
+  `?v=<content hash>` to each font URL in the CSS). `performance.spec.ts` holds the budgets: 20 KB of HTML
   and 60 KB of styles and scripts per page, as transferred.
+- **Limits**: a request gets 30 s (`request_deadline` in
+  `server/router.rs`), then a 503; its work still runs to completion, so
+  a client that retries may run it twice (creating POSTs take an
+  `Idempotency-Key`). The
+  pool holds `DATABASE_MAX_CONNECTIONS` (default 10) and waits 5 s for one.
+  `LOG_FORMAT=json` (set in the image) logs one JSON object per line.
 - **Migrations in production**: `webserver migrate`
   (`server/migrations.rs`) applies them; a deploy runs it before starting
   the new version. Locally keep using `sqlx migrate run`.

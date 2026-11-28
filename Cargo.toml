@@ -20,9 +20,9 @@ axum = "0.8.9"
 listenfd = "1.0.2"
 tokio = { version = "1.52.3", features = ["full"] }
 tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 tower = { version = "0.5.3", features = ["util"] }
-tower-http = { version = "0.6.11", features = ["trace", "normalize-path", "fs", "set-header", "request-id", "util"] }
+tower-http = { version = "0.6.11", features = ["trace", "normalize-path", "fs", "set-header", "request-id", "timeout", "util"] }
 sqlx = { version = "0.8.6", features = ["runtime-tokio", "postgres", "macros", "time", "uuid", "json"] }
 dotenvy = "0.15.7"
 argon2 = "0.5.3"
@@ -57,6 +57,7 @@ http2 = []
 lightningcss = "1.0.0-alpha.71"
 
 [dev-dependencies]
+ring = "0.17"
 tokio = { version = "1.52.3", features = ["test-util"] }
 serde_urlencoded = "0.7.1"
 

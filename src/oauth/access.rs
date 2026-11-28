@@ -4,6 +4,7 @@ use sqlx::{PgExecutor, PgPool};
 use time::OffsetDateTime;
 
 use crate::action::{Caller, ConnectedApp};
+use crate::ids::{ConnectionId, UserId};
 use crate::oauth::app_label;
 use crate::oauth::queries::{query_get_access_grant, query_record_connection_use};
 use crate::oauth::secrets::SecretKind;
@@ -42,7 +43,7 @@ pub async fn app_caller(
 }
 
 pub async fn active_owner(
-    user_id: i32,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<Option<User>, sqlx::Error> {
     let user = query_get_user_by_id(user_id, db).await?;
@@ -50,7 +51,7 @@ pub async fn active_owner(
 }
 
 pub async fn record_app_use(
-    connection_id: i32,
+    connection_id: ConnectionId,
     now: OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {

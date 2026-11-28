@@ -7,16 +7,18 @@ use topcoat::router::StatusCode;
 use super::change_password::announce_password_change;
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::api_tokens::lifecycle::revoke_all_for_user;
-use crate::auth::links::TokenPurpose;
+use crate::auth::links::{TokenPurpose, expired_link};
 use crate::auth::password::{
     MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PasswordProblem, check_new_password, hash_password,
 };
 use crate::auth::queries::{query_consume_user_token, query_delete_user_tokens};
+use crate::devices::known::forget_devices_of;
 use crate::devices::lifecycle::end_every_device;
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::oauth::lifecycle::disconnect_all_for_user;
 use crate::secret::hash_secret;
-use crate::two_factor::actions::{CODE_FIELD, second_factor_matches};
+use crate::two_factor::actions::{second_factor_matches, wrong_code};
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::model::User;
 use crate::user::queries::{
@@ -59,17 +61,11 @@ pub enum LinkPasswordProblem {
 impl ActionProblem for LinkPasswordProblem {
     fn spec(self) -> ProblemSpec {
         match self {
-            Self::ExpiredLink => ProblemSpec::new(
-                "link_expired",
-                "This link is invalid or has already been used.",
-            )
-            .with_status(StatusCode::BAD_REQUEST),
+            Self::ExpiredLink => expired_link(),
             Self::Password(problem) => problem.spec(),
-            Self::WrongCode => ProblemSpec::new(
-                "wrong_code",
+            Self::WrongCode => wrong_code(
                 "That code didn't work, so this link has been used up. Request a new link to try again.",
             )
-            .on_field(CODE_FIELD)
             .with_status(StatusCode::BAD_REQUEST),
             Self::TooManyCodeAttempts | Self::TooManyAttempts => TooManyAttempts.spec(),
         }
@@ -122,7 +118,7 @@ async fn use_link(
 ) -> Outcome<User, LinkPasswordProblem> {
     let mut tx = env.db().begin().await?;
     query_lock_user(holder.id, &mut *tx).await?;
-    let Some(user_id) = consume_link(purpose, token, &mut tx).await? else {
+    let Some(user_id) = consume_link(purpose, token, env.now(), &mut tx).await? else {
         return fail(LinkPasswordProblem::ExpiredLink);
     };
     if let Some(code) = code
@@ -142,9 +138,11 @@ async fn use_link(
 async fn consume_link(
     purpose: TokenPurpose,
     token: &str,
+    now: time::OffsetDateTime,
     tx: &mut PgConnection,
-) -> Result<Option<i32>, sqlx::Error> {
-    let Some(user_id) = query_consume_user_token(purpose, &hash_secret(token), &mut *tx).await?
+) -> Result<Option<UserId>, sqlx::Error> {
+    let Some(user_id) =
+        query_consume_user_token(purpose, &hash_secret(token), now, &mut *tx).await?
     else {
         return Ok(None);
     };
@@ -155,7 +153,7 @@ async fn consume_link(
 async fn apply_password(
     env: &Env<'_>,
     purpose: TokenPurpose,
-    user_id: i32,
+    user_id: UserId,
     password_hash: &str,
     tx: &mut PgConnection,
 ) -> topcoat::Result<Option<User>> {
@@ -184,7 +182,7 @@ async fn apply_password(
 
 async fn reset_password(
     env: &Env<'_>,
-    user_id: i32,
+    user_id: UserId,
     password_hash: &str,
     tx: &mut PgConnection,
 ) -> topcoat::Result<Option<User>> {
@@ -192,6 +190,7 @@ async fn reset_password(
         return Ok(None);
     };
     end_every_device(user_id, &mut *tx).await?;
+    forget_devices_of(user_id, &mut *tx).await?;
     let revoked = revoke_access(user_id, &mut *tx).await?;
     let apps = disconnect_all_for_user(user_id, &mut *tx).await?;
     let detail = json!({ "api_tokens_revoked": revoked, "apps_disconnected": apps });
@@ -208,7 +207,10 @@ async fn reset_password(
     Ok(Some(user))
 }
 
-async fn revoke_access(user_id: i32, tx: &mut PgConnection) -> Result<u64, sqlx::Error> {
+pub(super) async fn revoke_access(
+    user_id: UserId,
+    tx: &mut PgConnection,
+) -> Result<u64, sqlx::Error> {
     query_delete_user_tokens(user_id, TokenPurpose::EmailChange, &mut *tx).await?;
     revoke_all_for_user(user_id, &mut *tx).await
 }

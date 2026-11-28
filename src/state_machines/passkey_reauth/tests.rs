@@ -5,6 +5,7 @@ use time::Duration;
 use super::*;
 use crate::auth::reauth::{PASSKEY_REAUTH as PROOF_KEY, grant_passkey_reauth};
 use crate::env::App;
+use crate::ids::UserId;
 use crate::routes::LOGOUT_PATH;
 use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
@@ -165,7 +166,7 @@ impl Holder {
             r#"INSERT INTO user_passkeys (user_id, credential_id, passkey, name, backup_eligible, backed_up, public_id)
             VALUES ($1, convert_to(random_base62(16), 'UTF8'), '{}', 'Spare key', false, false, 'pk_' || random_base62(20))
             RETURNING public_id"#,
-            self.user.id,
+            self.user.id.get(),
         )
         .fetch_one(&self.db)
         .await
@@ -186,14 +187,14 @@ impl Holder {
         };
         let user = fetch(self.user.id, &self.db).await;
         let age = self.browser.now().unix_timestamp() - grant["confirmed_at"].as_i64().unwrap();
-        let fresh = grant["user_id"].as_i64() == Some(i64::from(user.id))
+        let fresh = grant["user_id"].as_i64() == Some(i64::from(user.id.get()))
             && grant["session_version"].as_i64() == Some(i64::from(user.session_version))
             && (0..=WINDOW_SECONDS).contains(&age);
         if fresh { S::Fresh } else { S::Stale }
     }
 }
 
-async fn fetch(user_id: i32, db: &PgPool) -> User {
+async fn fetch(user_id: UserId, db: &PgPool) -> User {
     query_get_user_by_id(user_id, db).await.unwrap().unwrap()
 }
 

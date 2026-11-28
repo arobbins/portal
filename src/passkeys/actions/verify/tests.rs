@@ -5,7 +5,9 @@ use crate::action::{ActionError, Denied};
 use crate::api::scope::ApiScope;
 use crate::auth::reauth::take_passkey_proof;
 use crate::env::App;
+use crate::ids::ApiTokenId;
 use crate::passkeys::testing::{a_credential, session};
+use crate::rate_limit::Browser;
 use crate::user::testing::active_user;
 
 #[sqlx::test]
@@ -13,7 +15,7 @@ async fn an_api_token_can_never_confirm_with_a_passkey(db: PgPool) {
     let user = active_user("verifier@example.test", &db).await;
     let app = App::for_tests(db);
     let env = app.env(None);
-    let caller = Caller::api_token(user, 1, ApiScope::ALL.to_vec());
+    let caller = Caller::api_token(user, ApiTokenId::new(1), ApiScope::ALL.to_vec());
     let session = session();
 
     let started = start_passkey_verification(&env, &session, &caller)
@@ -79,7 +81,7 @@ async fn an_account_locked_out_by_wrong_passwords_cannot_confirm_with_a_passkey(
     let limits = env.limits();
     while !limits.login_blocked(&user.email, env.ip).await.unwrap() {
         limits
-            .take_login_attempt(&user.email, env.ip)
+            .take_login_attempt(&user.email, env.ip, Browser::Unknown)
             .await
             .unwrap();
     }

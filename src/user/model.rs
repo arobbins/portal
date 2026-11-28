@@ -1,3 +1,5 @@
+use crate::ids::UserId;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Role {
@@ -7,7 +9,7 @@ pub enum Role {
 
 #[derive(Debug)]
 pub struct User {
-    pub id: i32,
+    pub id: UserId,
     pub name: String,
     pub email: String,
     pub password: Option<String>,
@@ -57,7 +59,7 @@ impl User {
     pub fn default_for_tests() -> Self {
         let now = time::OffsetDateTime::now_utc();
         Self {
-            id: 1,
+            id: UserId::new(1),
             name: "Tester".to_string(),
             email: "tester@example.test".to_string(),
             password: Some("hash".to_string()),
@@ -80,7 +82,7 @@ mod tests {
     fn user(password: Option<&str>, verified: bool) -> User {
         let now = time::OffsetDateTime::now_utc();
         User {
-            id: 1,
+            id: UserId::new(1),
             name: "Tester".to_string(),
             email: "tester@example.test".to_string(),
             password: password.map(str::to_string),

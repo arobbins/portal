@@ -25,6 +25,8 @@ Set these in the host's environment (the image carries no settings file):
 | `MAIL_TRANSPORT` and `POSTMARK_*` | `postmark` with its token and sender |
 | `STRIPE_*` | Both keys, or neither to turn billing off |
 | `JOB_WORKERS` | `2`, or `0` on web containers when a separate worker runs |
+| `DATABASE_MAX_CONNECTIONS` | Connections each container may hold (default `10`). Keep containers × this below Postgres's `max_connections` |
+| `LOG_FORMAT` | Already `json` in the image: one JSON object per line for a log collector |
 
 The server refuses to start and lists every problem when a setting is wrong.
 Never set `TOPCOAT_DEV_URL`; it belongs to `topcoat dev`, and an https site

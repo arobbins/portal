@@ -12,10 +12,12 @@ pub mod tools;
 
 use std::env;
 use std::net::SocketAddr;
+use std::time::Duration;
 
 use axum::{ServiceExt, extract::Request, middleware};
 use listenfd::ListenFd;
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use topcoat::asset::AssetBundle;
 use tower::Layer;
@@ -35,7 +37,10 @@ use crate::passkeys::webauthn::relying_party;
 use crate::web::run_to_completion;
 use cleanup::CleanupJob;
 
+use router::request_deadline;
 pub use router::router;
+
+const DATABASE_WAIT: Duration = Duration::from_secs(5);
 
 pub async fn serve() {
     let (app, sessions) = start().await;
@@ -46,7 +51,8 @@ pub async fn serve() {
     let session_layer = session_layer(&app.config, sessions);
     let http = router(app, load_assets())
         .layer(session_layer)
-        .layer(middleware::from_fn(run_to_completion));
+        .layer(middleware::from_fn(run_to_completion))
+        .layer(request_deadline());
     let http = NormalizePathLayer::trim_trailing_slash().layer(http);
 
     let listener = listener(&bind_address).await;
@@ -89,7 +95,10 @@ fn worker(app: &App) -> Worker {
 
 async fn start() -> (App, PostgresStore) {
     let config = load_config();
-    let db = PgPool::connect(&database_url())
+    let db = PgPoolOptions::new()
+        .max_connections(config.database_connections)
+        .acquire_timeout(DATABASE_WAIT)
+        .connect(&database_url())
         .await
         .expect("could not connect to DATABASE_URL");
     let sessions = PostgresStore::new(db.clone());

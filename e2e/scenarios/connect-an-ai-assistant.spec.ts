@@ -460,14 +460,14 @@ test("S8 connecting an app emails the account with the scopes and a link", async
   expect(mail.text).toContain(`${origin(testInfo)}${DEVELOPER}#connected-apps`);
 });
 
-test("S9 a password change keeps apps; signing out everywhere or a reset disconnects them", async ({
+test("S9 a password change, signing out everywhere or a reset disconnects every app", async ({
   page,
   browser,
   request,
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Reset Owner");
   const client = await newClient(request);
-  const kept = await connect(page, request, client, "profile:read", testInfo);
+  const first = await connect(page, request, client, "profile:read", testInfo);
 
   await page.goto("/account/settings/authentication");
   await page.getByRole("button", { name: "Change password" }).click();
@@ -477,6 +477,10 @@ test("S9 a password change keeps apps; signing out everywhere or a reset disconn
   await change.getByLabel("Confirm new password").fill("a-changed-password");
   await change.getByLabel("Confirm new password").press("Enter");
   await expect(page.getByText(PASSWORD_CHANGED)).toHaveCSS("opacity", "1");
+  await expectDisconnected(request, client, first, testInfo);
+  await expectNoApps(page, client);
+
+  const kept = await connect(page, request, client, "profile:read", testInfo);
   await expectToolWorks(await callTool(request, kept.access_token, "get_profile"));
 
   const elsewhere = await (await browser.newContext()).newPage();

@@ -1,3 +1,5 @@
+mod authenticator;
+
 use std::sync::Arc;
 
 use base64::Engine;
@@ -6,6 +8,8 @@ use serde_json::json;
 use tower_sessions::{MemoryStore, Session};
 use uuid::Uuid;
 use webauthn_rs::prelude::PublicKeyCredential;
+
+pub use authenticator::Authenticator;
 
 pub fn session() -> Session {
     Session::new(None, Arc::new(MemoryStore::default()), None)

@@ -35,7 +35,7 @@ paths:
   flash or the session** (sessions are stored in Postgres). Max 50 unexpired
   per user (counted after `query_lock_user`, so parallel creates can't pass
   it), expiry required. A password reset deletes all tokens (one `password_reset`
-  event with `api_tokens_revoked`); a routine password change keeps them;
+  event with `api_tokens_revoked`); a password change does the same (`password_changed`);
   `cleanup` deletes them 7 days after expiry.
 - Tests: `api-tokens.spec.ts`, `api-profile.spec.ts` (`support/api.ts`
   helpers: `createToken(page, name, access)`, `bearer`, `getMe`), Rust tests

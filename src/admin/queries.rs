@@ -2,6 +2,7 @@ use sqlx::PgExecutor;
 use time::OffsetDateTime;
 
 use super::log::AdminLogAction;
+use crate::ids::UserId;
 use crate::user::model::Role;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,7 +78,7 @@ pub async fn query_search_users(
 }
 
 pub async fn query_count_user_things(
-    user_id: i32,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<UserCounts, sqlx::Error> {
     sqlx::query_as!(
@@ -87,7 +88,7 @@ pub async fn query_count_user_things(
             (SELECT count(*) FROM user_devices d WHERE d.user_id = u.id AND d.session_version = u.session_version) AS "devices!",
             (SELECT count(*) FROM api_tokens t WHERE t.user_id = u.id AND t.expires_at > now()) AS "api_tokens!"
         FROM users u WHERE u.id = $1"#,
-        user_id,
+        user_id.get(),
     )
     .fetch_one(db)
     .await

@@ -1,5 +1,7 @@
 use sqlx::PgExecutor;
 
+use crate::ids::UserId;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum Newsletter {
@@ -26,7 +28,7 @@ impl Newsletter {
 }
 
 pub async fn subscribed(
-    user_id: i32,
+    user_id: UserId,
     newsletter: Newsletter,
     db: impl PgExecutor<'_>,
 ) -> Result<bool, sqlx::Error> {
@@ -35,7 +37,7 @@ pub async fn subscribed(
 }
 
 pub async fn newsletters_of(
-    user_id: i32,
+    user_id: UserId,
     db: &sqlx::PgPool,
 ) -> Result<Vec<(Newsletter, bool)>, sqlx::Error> {
     let mut choices = Vec::new();

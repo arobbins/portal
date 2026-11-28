@@ -211,11 +211,16 @@ fn pretty(value: &Value) -> String {
 mod tests {
     use super::*;
     use crate::api::scope::ApiScope;
+    use crate::ids::ApiTokenId;
     use crate::user::model::User;
     use std::sync::Arc;
 
     fn caller(scopes: Vec<ApiScope>) -> Caller {
-        Caller::api_token(Arc::new(User::default_for_tests()), 1, scopes)
+        Caller::api_token(
+            Arc::new(User::default_for_tests()),
+            ApiTokenId::new(1),
+            scopes,
+        )
     }
 
     fn body(response: &McpResponse) -> Value {

@@ -26,17 +26,29 @@ pub trait Job: Serialize + DeserializeOwned + Send + Sync + 'static {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobError(String);
+pub enum JobError {
+    Retry(String),
+    Permanent(String),
+}
 
 impl JobError {
     pub fn new(error: impl std::fmt::Display) -> Self {
-        Self(error.to_string())
+        Self::Retry(error.to_string())
+    }
+
+    pub fn permanent(error: impl std::fmt::Display) -> Self {
+        Self::Permanent(error.to_string())
+    }
+
+    pub fn is_permanent(&self) -> bool {
+        matches!(self, Self::Permanent(_))
     }
 }
 
 impl std::fmt::Display for JobError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        let (Self::Retry(message) | Self::Permanent(message)) = self;
+        f.write_str(message)
     }
 }
 
@@ -83,7 +95,7 @@ impl Handler {
 fn run_job<J: Job>(app: &App, payload: Value) -> HandlerFuture<'_> {
     Box::pin(async move {
         let job: J = serde_json::from_value(payload)
-            .map_err(|e| JobError::new(format!("bad `{}` payload: {e}", J::KIND)))?;
+            .map_err(|e| JobError::permanent(format!("bad `{}` payload: {e}", J::KIND)))?;
         job.run(app).await
     })
 }

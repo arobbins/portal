@@ -156,6 +156,7 @@ mod tests {
     use crate::auth::password::CurrentPasswordProblem;
     use crate::auth::reauth::{PasskeyProof, ReauthProblem};
     use crate::env::App;
+    use crate::ids::{ApiTokenId, UserId};
     use crate::user::model::User;
     use crate::user::testing::{TEST_PASSWORD, active_user};
     use sqlx::PgPool;
@@ -167,7 +168,7 @@ mod tests {
         let env = app.env(None);
         let caller = Caller::api_token(
             Arc::new(User::default_for_tests()),
-            1,
+            ApiTokenId::new(1),
             ApiScope::ALL.to_vec(),
         );
         let id = PublicIdKind::Passkey.generate();
@@ -187,22 +188,22 @@ mod tests {
         assert_eq!(removed, Err(ActionError::Denied(Denied::BrowserOnly)));
     }
 
-    async fn spare_passkey(user_id: i32, db: &PgPool) -> String {
+    async fn spare_passkey(user_id: UserId, db: &PgPool) -> String {
         sqlx::query_scalar!(
             r#"INSERT INTO user_passkeys (user_id, credential_id, passkey, name, backup_eligible, backed_up, public_id)
             VALUES ($1, convert_to(random_base62(16), 'UTF8'), '{}', 'Spare key', false, false, 'pk_' || random_base62(20))
             RETURNING public_id"#,
-            user_id,
+            user_id.get(),
         )
         .fetch_one(db)
         .await
         .unwrap()
     }
 
-    async fn remaining(user_id: i32, db: &PgPool) -> i64 {
+    async fn remaining(user_id: UserId, db: &PgPool) -> i64 {
         sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM user_passkeys WHERE user_id = $1"#,
-            user_id
+            user_id.get()
         )
         .fetch_one(db)
         .await
@@ -284,7 +285,7 @@ mod tests {
         }
         let names = sqlx::query_scalar!(
             "SELECT name FROM user_passkeys WHERE user_id = $1",
-            owner.id
+            owner.id.get()
         )
         .fetch_all(&db)
         .await

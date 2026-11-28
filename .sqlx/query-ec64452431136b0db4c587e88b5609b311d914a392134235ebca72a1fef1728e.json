@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH ended AS (DELETE FROM oauth_connections WHERE id = $1 RETURNING user_id, public_id, client_id, return_host) SELECT ended.user_id AS \"user_id: UserId\", ended.public_id, c.name, ended.return_host FROM ended JOIN oauth_clients c ON c.id = ended.client_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id: UserId",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "public_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "return_host",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ec64452431136b0db4c587e88b5609b311d914a392134235ebca72a1fef1728e"
+}

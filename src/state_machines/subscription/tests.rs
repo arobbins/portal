@@ -257,7 +257,7 @@ impl<'a> Subscriber<'a> {
     async fn state(&self) -> PlanState {
         let rows = sqlx::query!(
             "SELECT status, ends_at IS NOT NULL AS \"scheduled!\" FROM subscriptions WHERE user_id = $1 ORDER BY status = 'ended', id DESC",
-            self.user.id
+            self.user.id.get()
         )
         .fetch_all(&self.db)
         .await
@@ -278,7 +278,7 @@ impl<'a> Subscriber<'a> {
     async fn billing_events(&self) -> Vec<(String, String)> {
         sqlx::query!(
             "SELECT kind, channel FROM account_events WHERE user_id = $1 AND kind = ANY($2) ORDER BY id",
-            self.user.id,
+            self.user.id.get(),
             &BILLING_KINDS.map(str::to_string)[..],
         )
         .fetch_all(&self.db)
@@ -323,7 +323,7 @@ impl<'a> Subscriber<'a> {
     async fn one_live_subscription(&self, from: PlanState, event: StripeChange) -> bool {
         let live = sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM subscriptions WHERE user_id = $1 AND status <> 'ended'"#,
-            self.user.id
+            self.user.id.get()
         )
         .fetch_one(&self.db)
         .await
@@ -372,7 +372,7 @@ async fn customer_of(app: &App, user: &Arc<User>) -> String {
         .unwrap();
     sqlx::query_scalar!(
         "SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1",
-        user.id
+        user.id.get()
     )
     .fetch_one(&app.db)
     .await

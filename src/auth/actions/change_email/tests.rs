@@ -8,6 +8,7 @@ use crate::auth::password::CurrentPasswordProblem;
 use crate::auth::queries::{NewUserToken, query_delete_user_tokens, query_insert_user_token};
 use crate::auth::reauth::{PasskeyProof, ReauthProblem};
 use crate::devices::lifecycle::{SignInMethod, keep_device, load_device, start_device};
+use crate::ids::{ApiTokenId, UserId};
 use crate::secret::hash_secret;
 use crate::user::queries::query_lock_user;
 use crate::user::testing::{TEST_PASSWORD, active_user};
@@ -22,7 +23,7 @@ fn change_to(new_email: &str, current_password: &str) -> ChangeEmail {
     }
 }
 
-async fn insert_link(user_id: i32, new_email: &str, db: &PgPool) {
+async fn insert_link(user_id: UserId, new_email: &str, db: &PgPool) {
     let token = NewUserToken {
         user_id,
         purpose: TokenPurpose::EmailChange,
@@ -43,18 +44,18 @@ async fn jobs(db: &PgPool) -> Vec<(String, serde_json::Value)> {
         .collect()
 }
 
-async fn events(user_id: i32, db: &PgPool) -> Vec<String> {
+async fn events(user_id: UserId, db: &PgPool) -> Vec<String> {
     sqlx::query_scalar!(
         "SELECT kind FROM account_events WHERE user_id = $1 ORDER BY id",
-        user_id
+        user_id.get()
     )
     .fetch_all(db)
     .await
     .unwrap()
 }
 
-async fn email_of(user_id: i32, db: &PgPool) -> String {
-    sqlx::query_scalar!("SELECT email FROM users WHERE id = $1", user_id)
+async fn email_of(user_id: UserId, db: &PgPool) -> String {
+    sqlx::query_scalar!("SELECT email FROM users WHERE id = $1", user_id.get())
         .fetch_one(db)
         .await
         .unwrap()
@@ -64,7 +65,7 @@ async fn email_of(user_id: i32, db: &PgPool) -> String {
 async fn an_api_token_can_never_change_the_email(db: PgPool) {
     let user = active_user("token@example.test", &db).await;
     let app = App::for_tests(db.clone());
-    let caller = Caller::api_token(user.clone(), 1, ApiScope::ALL.to_vec());
+    let caller = Caller::api_token(user.clone(), ApiTokenId::new(1), ApiScope::ALL.to_vec());
 
     let outcome = request_email_change(
         &app.env(None),
@@ -151,7 +152,7 @@ async fn the_job_sends_a_link_to_a_free_address(db: PgPool) {
     job.run(&app).await.unwrap();
 
     let link =
-        sqlx::query!("SELECT user_id, payload FROM user_tokens WHERE purpose = 'email_change'")
+        sqlx::query!(r#"SELECT user_id AS "user_id: UserId", payload FROM user_tokens WHERE purpose = 'email_change'"#)
             .fetch_one(&db)
             .await
             .unwrap();
@@ -371,7 +372,7 @@ async fn a_passkey_confirmation_stands_in_for_the_password(db: PgPool) {
     let env = app.env(None);
     let caller = Caller::browser(user.clone());
     let mine = Some(PasskeyProof::for_tests(user.id));
-    let someone_elses = Some(PasskeyProof::for_tests(user.id + 1));
+    let someone_elses = Some(PasskeyProof::for_tests(UserId::new(user.id.get() + 1)));
 
     let refused = request_email_change(&env, &caller, &change_to(NEW_EMAIL, ""), someone_elses)
         .await
@@ -395,7 +396,7 @@ async fn a_disabled_accounts_links_and_queued_jobs_do_nothing(db: PgPool) {
     insert_link(user.id, NEW_EMAIL, &db).await;
     sqlx::query!(
         "UPDATE users SET disabled_at = now() WHERE id = $1",
-        user.id
+        user.id.get()
     )
     .execute(&db)
     .await

@@ -55,3 +55,18 @@ test("styles and scripts are compressed on the way to the browser", async ({ pag
 
   expect(response.headers()["content-encoding"]).toBe("br");
 });
+
+test("fonts carry a version in their address and can be kept for good", async ({ page, request }) => {
+  const downloads = await downloadsFor(page, "/");
+  const stylesheet = downloads.find((download) => download.type === "stylesheet")!;
+  const css = await (await request.get(stylesheet.path)).text();
+  const fonts = [...css.matchAll(/url\((\/assets\/fonts\/[^)]+)\)/g)].map((match) => match[1]);
+
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const font of fonts) {
+    expect(font).toMatch(/\.woff2\?v=[0-9a-f]{16}$/);
+    const response = await request.get(font);
+    expect(response.status(), font).toBe(200);
+    expect(response.headers()["cache-control"], font).toBe("public, max-age=31536000, immutable");
+  }
+});

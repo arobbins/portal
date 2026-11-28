@@ -5,7 +5,7 @@ use topcoat::{
     router::{
         content::Form,
         error::{SeeOther, see_other},
-        href, page, route,
+        href, page, request, route,
     },
     runtime::signal,
     view::{View, attributes, component, view},
@@ -24,6 +24,7 @@ use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::form::{
     Autocomplete, FormVariant, InputType, LabelLink, form, form_actions, form_error, form_field,
 };
+use crate::devices::known::known_device_token;
 use crate::devices::lifecycle::SignInMethod;
 use crate::flash::{Flash, flash_toast, flash_toasts, take_flash};
 use crate::layout::page_heading::page_heading;
@@ -130,7 +131,8 @@ async fn passkey_sign_in(cx: &Cx) -> Result<impl View> {
 
 #[route(POST "/login")]
 pub async fn login_submit(cx: &Cx, Form(input): Form<SignIn>) -> Result<SeeOther> {
-    match sign_in_with_password(&env(cx), &input).await? {
+    let known_device = known_device_token(request::headers(cx));
+    match sign_in_with_password(&env(cx), &input, known_device.as_deref()).await? {
         Ok(user) => {
             let session = session(cx)?;
             let env = env(cx);

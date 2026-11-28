@@ -12,7 +12,9 @@ use crate::oauth::testing::{
     app_still_works, approve, code_exchange, connect_test_app, refresh_request, start_request,
     test_client,
 };
-use crate::rate_limit::TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE;
+use crate::rate_limit::{
+    TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE, TOKEN_REQUESTS_PER_IP_PER_MINUTE,
+};
 use crate::user::model::User;
 use crate::user::testing::active_user;
 
@@ -286,6 +288,27 @@ async fn the_token_endpoint_is_limited_per_client_and_ip(db: PgPool) {
     assert_eq!(TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE, 60);
 }
 
+#[sqlx::test]
+async fn made_up_client_ids_from_one_address_share_a_ceiling(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(Some("203.0.113.6".parse().unwrap()));
+    let made_up =
+        |number: u32| refresh_request(&env, &format!("cli_made_up_{number}"), "wsr_unknown");
+
+    for number in 0..TOKEN_REQUESTS_PER_IP_PER_MINUTE {
+        let answer = issue_tokens(&env, &made_up(number)).await.unwrap().err();
+        assert_ne!(answer, Some(TokenProblem::TooManyRequests), "{number}");
+    }
+
+    assert_eq!(
+        issue_tokens(&env, &made_up(TOKEN_REQUESTS_PER_IP_PER_MINUTE))
+            .await
+            .unwrap()
+            .err(),
+        Some(TokenProblem::TooManyRequests)
+    );
+}
+
 #[test]
 fn pkce_uses_s256_base64url_without_padding() {
     assert_eq!(
@@ -425,7 +448,7 @@ async fn a_refresh_that_fails_part_way_changes_nothing(db: PgPool) {
 async fn set_disabled(db: &PgPool, user: &User, disabled: bool) {
     sqlx::query!(
         "UPDATE users SET disabled_at = CASE WHEN $2 THEN now() END WHERE id = $1",
-        user.id,
+        user.id.get(),
         disabled,
     )
     .execute(db)

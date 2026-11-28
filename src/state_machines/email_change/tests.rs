@@ -158,7 +158,7 @@ impl Mover {
             E::LinkExpires => {
                 sqlx::query!(
                     "UPDATE user_tokens SET expires_at = now() - interval '1 second' WHERE user_id = $1 AND purpose = $2",
-                    self.user.id,
+                    self.user.id.get(),
                     PURPOSE.as_str(),
                 )
                 .execute(&self.app.db)
@@ -220,7 +220,7 @@ impl Mover {
         let raw = random_base62(32);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
-            self.user.id,
+            self.user.id.get(),
             TokenPurpose::PasswordReset.as_str(),
             hash_secret(&raw),
         )
@@ -263,7 +263,7 @@ impl Mover {
     async fn state(&self) -> ChangeState {
         let live = sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM user_tokens WHERE user_id = $1 AND purpose = $2 AND expires_at > now()) AS "live!""#,
-            self.user.id,
+            self.user.id.get(),
             PURPOSE.as_str(),
         )
         .fetch_one(&self.app.db)

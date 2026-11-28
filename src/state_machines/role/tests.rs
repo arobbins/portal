@@ -8,6 +8,7 @@ use crate::admin::console::{Change, RoleOutcome, change_role};
 use crate::api::scope::ApiScope;
 use crate::auth::actions::{Register, finish_registrations, register};
 use crate::env::App;
+use crate::ids::ApiTokenId;
 use crate::permission::Permission;
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::model::{Role, User};
@@ -83,7 +84,7 @@ fn broken_rules(run: &Run, expected: Expect<RoleState>) -> Vec<&'static str> {
 
 fn administers_only_as_admin(user: &Arc<User>) -> bool {
     let in_browser = Caller::browser(user.clone()).require(Permission::AdministerUsers);
-    let with_token = Caller::api_token(user.clone(), 1, ApiScope::ALL.to_vec())
+    let with_token = Caller::api_token(user.clone(), ApiTokenId::new(1), ApiScope::ALL.to_vec())
         .require(Permission::AdministerUsers);
     in_browser.is_ok() == (user.role == Role::Admin) && with_token.is_err()
 }
@@ -130,7 +131,7 @@ async fn arrange(from: RoleState, email: &str, db: &PgPool) {
     if from == S::Admin {
         sqlx::query!(
             "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-            user.id
+            user.id.get()
         )
         .execute(db)
         .await

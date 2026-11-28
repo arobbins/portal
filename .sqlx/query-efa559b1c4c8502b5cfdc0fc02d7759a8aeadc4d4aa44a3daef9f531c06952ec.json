@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.public_id, r.client_id AS \"client_id: OAuthClientId\", c.name AS client_name, r.redirect_uri, r.scopes AS \"scopes: Vec<ApiScope>\", r.state, r.status AS \"status: RequestStatus\", r.acted_at FROM oauth_requests r JOIN oauth_clients c ON c.id = r.client_id WHERE r.public_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "public_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "client_id: OAuthClientId",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "client_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "redirect_uri",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "scopes: Vec<ApiScope>",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "status: RequestStatus",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "acted_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "efa559b1c4c8502b5cfdc0fc02d7759a8aeadc4d4aa44a3daef9f531c06952ec"
+}

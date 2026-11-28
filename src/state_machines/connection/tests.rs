@@ -225,7 +225,7 @@ impl Linked {
     async fn public_id(&self) -> Option<String> {
         sqlx::query_scalar!(
             "SELECT c.public_id FROM oauth_connections c JOIN oauth_clients a ON a.id = c.client_id WHERE c.user_id = $1 AND a.client_id = $2",
-            self.user.id,
+            self.user.id.get(),
             self.client_id,
         )
         .fetch_optional(&self.app.db)
@@ -236,7 +236,7 @@ impl Linked {
     async fn state(&self) -> ConnectionState {
         let disabled = sqlx::query_scalar!(
             r#"SELECT disabled_at IS NOT NULL AS "disabled!" FROM users WHERE id = $1"#,
-            self.user.id
+            self.user.id.get()
         )
         .fetch_optional(&self.app.db)
         .await
@@ -254,7 +254,7 @@ impl Linked {
             r#"SELECT
                 (SELECT count(*) FROM account_events WHERE user_id = $1 AND kind = 'app_connected') AS "connected!",
                 (SELECT count(*) FROM account_events WHERE user_id = $1 AND kind = 'app_disconnected') AS "disconnected!""#,
-            self.user.id,
+            self.user.id.get(),
         )
         .fetch_one(&self.app.db)
         .await

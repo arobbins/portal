@@ -9,6 +9,7 @@ use super::*;
 use crate::action::{ActionError, Denied};
 use crate::api::scope::ApiScope;
 use crate::env::App;
+use crate::ids::{ApiTokenId, UserId};
 use crate::user::queries::{NewUser, query_insert_user};
 use crate::user::testing::active_user;
 
@@ -28,10 +29,10 @@ fn both(general_newsletter: bool, product_updates: bool) -> NewsletterSettings {
     }
 }
 
-async fn events(user_id: i32, db: &PgPool) -> Vec<(String, String, String, Option<i32>)> {
+async fn events(user_id: UserId, db: &PgPool) -> Vec<(String, String, String, Option<ApiTokenId>)> {
     sqlx::query!(
-        "SELECT kind, detail, channel, api_token_id FROM account_events WHERE user_id = $1 AND kind LIKE 'newsletter_%' ORDER BY id",
-        user_id
+        r#"SELECT kind, detail, channel, api_token_id AS "api_token_id: ApiTokenId" FROM account_events WHERE user_id = $1 AND kind LIKE 'newsletter_%' ORDER BY id"#,
+        user_id.get()
     )
     .fetch_all(db)
     .await
@@ -150,9 +151,17 @@ async fn tokens_need_the_profile_scopes(db: PgPool) {
     let app = App::for_tests(db.clone());
     let env = app.env(None);
     let user = active_user("tokens@example.test", &db).await;
-    let reader = Caller::api_token(user.clone(), 3, vec![ApiScope::ProfileRead]);
-    let writer = Caller::api_token(user.clone(), 9, vec![ApiScope::ProfileWrite]);
-    let nothing = Caller::api_token(user.clone(), 4, vec![]);
+    let reader = Caller::api_token(
+        user.clone(),
+        ApiTokenId::new(3),
+        vec![ApiScope::ProfileRead],
+    );
+    let writer = Caller::api_token(
+        user.clone(),
+        ApiTokenId::new(9),
+        vec![ApiScope::ProfileWrite],
+    );
+    let nothing = Caller::api_token(user.clone(), ApiTokenId::new(4), vec![]);
     let off = change(None, Some(false));
 
     assert_eq!(
@@ -183,7 +192,7 @@ async fn tokens_need_the_profile_scopes(db: PgPool) {
             "newsletter_unsubscribed".to_string(),
             "product_updates".to_string(),
             "api_token".to_string(),
-            Some(9)
+            Some(ApiTokenId::new(9))
         )]
     );
 }

@@ -59,7 +59,7 @@ paths:
   accounts. Its events store channel `app` and the app's label in
   `detail.app`, shown as "By Claude (claude.ai)".
 - A password reset, Sign out other devices and an admin's sign out
-  everywhere delete every connection; a password change keeps them;
+  everywhere and a password change delete every connection;
   deleting the account cascades. `oauth/export.rs` exports
   `oauth_connections` as `connected_apps.csv` (no tokens); `oauth_requests`
   stays in the data export's `LEFT_OUT`.

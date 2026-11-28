@@ -1,9 +1,11 @@
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 
+use crate::ids::OAuthClientId;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OAuthClient {
-    pub id: i32,
+    pub id: OAuthClientId,
     pub client_id: String,
     pub name: String,
     pub redirect_uris: Vec<String>,
@@ -20,9 +22,9 @@ pub struct NewClient<'a> {
 pub async fn query_insert_client(
     client: &NewClient<'_>,
     db: impl PgExecutor<'_>,
-) -> Result<i32, sqlx::Error> {
+) -> Result<OAuthClientId, sqlx::Error> {
     sqlx::query_scalar!(
-        "INSERT INTO oauth_clients (client_id, name, redirect_uris, fetched_at) VALUES ($1, $2, $3, $4) ON CONFLICT (client_id) DO UPDATE SET name = EXCLUDED.name, redirect_uris = EXCLUDED.redirect_uris, fetched_at = EXCLUDED.fetched_at RETURNING id",
+        "INSERT INTO oauth_clients (client_id, name, redirect_uris, fetched_at) VALUES ($1, $2, $3, $4) ON CONFLICT (client_id) DO UPDATE SET name = EXCLUDED.name, redirect_uris = EXCLUDED.redirect_uris, fetched_at = EXCLUDED.fetched_at RETURNING id AS \"id: OAuthClientId\"",
         client.client_id,
         client.name,
         client.redirect_uris,
@@ -38,7 +40,7 @@ pub async fn query_get_client(
 ) -> Result<Option<OAuthClient>, sqlx::Error> {
     sqlx::query_as!(
         OAuthClient,
-        "SELECT id, client_id, name, redirect_uris, fetched_at FROM oauth_clients WHERE client_id = $1",
+        r#"SELECT id AS "id: OAuthClientId", client_id, name, redirect_uris, fetched_at FROM oauth_clients WHERE client_id = $1"#,
         client_id,
     )
     .fetch_optional(db)
@@ -46,13 +48,13 @@ pub async fn query_get_client(
 }
 
 pub async fn query_record_client_approval(
-    id: i32,
+    id: OAuthClientId,
     now: OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "UPDATE oauth_clients SET approved_at = $2 WHERE id = $1 AND approved_at IS NULL",
-        id,
+        id.get(),
         now,
     )
     .execute(db)

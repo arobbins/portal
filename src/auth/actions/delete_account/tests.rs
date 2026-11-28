@@ -6,6 +6,7 @@ use crate::api::scope::ApiScope;
 use crate::auth::password::CurrentPasswordProblem;
 use crate::auth::reauth::{PasskeyProof, ReauthProblem};
 use crate::env::App;
+use crate::ids::{ApiTokenId, UserId};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
 fn confirm(confirmation: &str, current_password: &str) -> DeleteAccount {
@@ -15,10 +16,10 @@ fn confirm(confirmation: &str, current_password: &str) -> DeleteAccount {
     }
 }
 
-async fn exists(user_id: i32, db: &PgPool) -> bool {
+async fn exists(user_id: UserId, db: &PgPool) -> bool {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM users WHERE id = $1) AS "exists!""#,
-        user_id
+        user_id.get()
     )
     .fetch_one(db)
     .await
@@ -44,7 +45,7 @@ async fn sent_to(db: &PgPool) -> Vec<(String, String)> {
 async fn an_api_token_can_never_delete_the_account(db: PgPool) {
     let user = active_user("token@example.test", &db).await;
     let app = App::for_tests(db.clone());
-    let caller = Caller::api_token(user.clone(), 1, ApiScope::ALL.to_vec());
+    let caller = Caller::api_token(user.clone(), ApiTokenId::new(1), ApiScope::ALL.to_vec());
 
     let outcome = delete_account(
         &app.env(None),
@@ -120,7 +121,7 @@ async fn deleting_removes_the_account_and_everything_it_owns(db: PgPool) {
     assert!(exists(other.id, &db).await);
     let leftover_tokens = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM api_tokens WHERE user_id = $1"#,
-        user.id
+        user.id.get()
     )
     .fetch_one(&db)
     .await

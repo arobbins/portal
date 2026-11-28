@@ -1,11 +1,12 @@
 use sqlx::PgExecutor;
 
 use crate::api::scope::ApiScope;
+use crate::ids::{ConnectionId, OAuthClientId, UserId};
 use time::OffsetDateTime;
 
 pub struct NewRequest<'a> {
     pub public_id: &'a str,
-    pub client_id: i32,
+    pub client_id: OAuthClientId,
     pub redirect_uri: &'a str,
     pub scopes: &'a [ApiScope],
     pub state: Option<&'a str>,
@@ -24,7 +25,7 @@ pub enum RequestStatus {
 pub struct RequestRow {
     pub id: i32,
     pub public_id: String,
-    pub client_id: i32,
+    pub client_id: OAuthClientId,
     pub client_name: String,
     pub redirect_uri: String,
     pub scopes: Vec<ApiScope>,
@@ -35,8 +36,8 @@ pub struct RequestRow {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IssuedCode {
-    pub connection_id: i32,
-    pub user_id: i32,
+    pub connection_id: ConnectionId,
+    pub user_id: UserId,
     pub client_id: String,
     pub redirect_uri: String,
     pub code_challenge: String,
@@ -50,7 +51,7 @@ pub async fn query_insert_request(
     sqlx::query!(
         "INSERT INTO oauth_requests (public_id, client_id, redirect_uri, scopes, state, code_challenge, acted_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $7)",
         request.public_id,
-        request.client_id,
+        request.client_id.get(),
         request.redirect_uri,
         request.scopes as &[ApiScope],
         request.state,
@@ -68,7 +69,7 @@ pub async fn query_get_request(
 ) -> Result<Option<RequestRow>, sqlx::Error> {
     sqlx::query_as!(
         RequestRow,
-        "SELECT r.id, r.public_id, r.client_id, c.name AS client_name, r.redirect_uri, r.scopes AS \"scopes: Vec<ApiScope>\", r.state, r.status AS \"status: RequestStatus\", r.acted_at FROM oauth_requests r JOIN oauth_clients c ON c.id = r.client_id WHERE r.public_id = $1",
+        "SELECT r.id, r.public_id, r.client_id AS \"client_id: OAuthClientId\", c.name AS client_name, r.redirect_uri, r.scopes AS \"scopes: Vec<ApiScope>\", r.state, r.status AS \"status: RequestStatus\", r.acted_at FROM oauth_requests r JOIN oauth_clients c ON c.id = r.client_id WHERE r.public_id = $1",
         public_id,
     )
     .fetch_optional(db)
@@ -94,8 +95,8 @@ pub async fn query_touch_request(
 
 pub async fn query_approve_request(
     id: i32,
-    user_id: i32,
-    connection_id: i32,
+    user_id: UserId,
+    connection_id: ConnectionId,
     code_hash: &str,
     now: OffsetDateTime,
     db: impl PgExecutor<'_>,
@@ -103,8 +104,8 @@ pub async fn query_approve_request(
     let result = sqlx::query!(
         "UPDATE oauth_requests SET status = 'approved', user_id = $2, connection_id = $3, code_hash = $4, acted_at = $5 WHERE id = $1 AND status = 'pending'",
         id,
-        user_id,
-        connection_id,
+        user_id.get(),
+        connection_id.get(),
         code_hash,
         now,
     )
@@ -114,12 +115,12 @@ pub async fn query_approve_request(
 }
 
 pub async fn query_delete_approved_requests(
-    connection_id: i32,
+    connection_id: ConnectionId,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "DELETE FROM oauth_requests WHERE connection_id = $1 AND status = 'approved'",
-        connection_id
+        connection_id.get()
     )
     .execute(db)
     .await?;
@@ -145,7 +146,7 @@ pub async fn query_consume_code(
 ) -> Result<Option<IssuedCode>, sqlx::Error> {
     sqlx::query_as!(
         IssuedCode,
-        r#"WITH used AS (DELETE FROM oauth_requests WHERE code_hash = $1 AND status = 'approved' RETURNING connection_id, user_id, client_id, redirect_uri, code_challenge, acted_at) SELECT used.connection_id AS "connection_id!", used.user_id AS "user_id!", c.client_id, used.redirect_uri, used.code_challenge, used.acted_at FROM used JOIN oauth_clients c ON c.id = used.client_id"#,
+        r#"WITH used AS (DELETE FROM oauth_requests WHERE code_hash = $1 AND status = 'approved' RETURNING connection_id, user_id, client_id, redirect_uri, code_challenge, acted_at) SELECT used.connection_id AS "connection_id!: ConnectionId", used.user_id AS "user_id!: UserId", c.client_id, used.redirect_uri, used.code_challenge, used.acted_at FROM used JOIN oauth_clients c ON c.id = used.client_id"#,
         code_hash,
     )
     .fetch_optional(db)

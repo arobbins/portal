@@ -274,7 +274,7 @@ impl Holder {
         let raw = random_base62(32);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
-            self.user.id,
+            self.user.id.get(),
             TokenPurpose::PasswordReset.as_str(),
             hash_secret(&raw),
         )
@@ -337,7 +337,7 @@ impl Holder {
                 (SELECT count(*) FROM account_events WHERE user_id = $1 AND kind = 'api_token_created') AS "created!",
                 (SELECT count(*) FROM account_events WHERE user_id = $1 AND kind = 'api_token_revoked') AS "revoked!",
                 (SELECT last_used_at FROM api_tokens WHERE token_hash = $2) AS last_used_at"#,
-            self.user.id,
+            self.user.id.get(),
             hash_secret(&self.raw),
         )
         .fetch_one(&self.app.db)
@@ -368,7 +368,7 @@ async fn admin(db: &PgPool) -> Caller {
     let user = active_user("token-admin@example.test", db).await;
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id
+        user.id.get()
     )
     .execute(db)
     .await

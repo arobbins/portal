@@ -115,7 +115,7 @@ mod tests {
         assert_eq!(grant, RoleOutcome::Changed);
         let role = sqlx::query_scalar!(
             r#"SELECT role AS "role: Role" FROM users WHERE id = $1"#,
-            user.id
+            user.id.get()
         )
         .fetch_one(&db)
         .await
@@ -132,7 +132,7 @@ mod tests {
         assert_eq!(nobody, RoleOutcome::NoAccount);
         let events = sqlx::query!(
             "SELECT kind, channel FROM account_events WHERE user_id = $1 ORDER BY id",
-            user.id
+            user.id.get()
         )
         .fetch_all(&db)
         .await

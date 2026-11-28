@@ -18,11 +18,9 @@ pub enum SecondFactorProblem {
 impl ActionProblem for SecondFactorProblem {
     fn spec(self) -> ProblemSpec {
         match self {
-            Self::Wrong => ProblemSpec::new(
-                "wrong_code",
+            Self::Wrong => super::wrong_code(
                 "That code didn't work. Enter the newest code from your app, or one of your recovery codes.",
-            )
-            .on_field(super::CODE_FIELD),
+            ),
             Self::TooManyAttempts => TooManyAttempts.spec(),
         }
     }

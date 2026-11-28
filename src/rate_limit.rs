@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 mod key;
 mod limit;
@@ -14,6 +14,8 @@ use queries::{
     query_delete_rate_limit_hits,
 };
 
+use crate::ids::{ApiTokenId, ConnectionId, UserId};
+
 const RELAXED_SCALE: u32 = 1000;
 pub const API_CALLS_PER_MINUTE: u32 = 600;
 pub const SECURITY_EMAILS_PER_ADDRESS_PER_HOUR: u32 = 20;
@@ -26,6 +28,7 @@ pub const PLAN_LISTS_PER_IP_PER_MINUTE: u32 = 60;
 pub const CLIENT_REGISTRATIONS_PER_IP_PER_HOUR: u32 = 20;
 pub const AUTHORIZATION_STARTS_PER_IP_PER_HOUR: u32 = 30;
 pub const TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE: u32 = 60;
+pub const TOKEN_REQUESTS_PER_IP_PER_MINUTE: u32 = 300;
 pub const BAD_API_TOKENS_PER_WINDOW: u32 = 20;
 pub const BAD_API_TOKEN_WINDOW_MINUTES: u64 = 10;
 const KEEP_HITS_FOR: time::Duration = time::Duration::days(1);
@@ -34,6 +37,12 @@ const KEEP_HITS_FOR: time::Duration = time::Duration::days(1);
 pub enum RateLimitMode {
     Strict,
     Relaxed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Browser {
+    Known,
+    Unknown,
 }
 
 pub struct RateLimits {
@@ -69,12 +78,12 @@ impl RateLimits {
             .await
     }
 
-    pub async fn allow_api_call(&self, token_id: i32) -> Result<bool, sqlx::Error> {
+    pub async fn allow_api_call(&self, token_id: ApiTokenId) -> Result<bool, sqlx::Error> {
         self.allow(Limit::ApiCallsByToken, &token_id.to_string())
             .await
     }
 
-    pub async fn allow_app_call(&self, connection_id: i32) -> Result<bool, sqlx::Error> {
+    pub async fn allow_app_call(&self, connection_id: ConnectionId) -> Result<bool, sqlx::Error> {
         self.allow(Limit::ApiCallsByApp, &connection_id.to_string())
             .await
     }
@@ -95,22 +104,23 @@ impl RateLimits {
         ip: Option<IpAddr>,
     ) -> Result<bool, sqlx::Error> {
         let key = client_and_ip_key(client_id, ip);
-        self.allow(Limit::TokenRequestsByClientAndIp, &key).await
+        Ok(self.allow(Limit::TokenRequestsByIp, &ip_key(ip)).await?
+            && self.allow(Limit::TokenRequestsByClientAndIp, &key).await?)
     }
 
     pub async fn allow_feedback(
         &self,
-        token_id: Option<i32>,
-        connection_id: Option<i32>,
-        user_id: i32,
+        token_id: Option<ApiTokenId>,
+        connection_id: Option<ConnectionId>,
+        user_id: UserId,
     ) -> Result<bool, sqlx::Error> {
         let senders = [
-            token_id.map(|id| (Limit::FeedbackByToken, id)),
-            connection_id.map(|id| (Limit::FeedbackByConnection, id)),
+            token_id.map(|id| (Limit::FeedbackByToken, id.to_string())),
+            connection_id.map(|id| (Limit::FeedbackByConnection, id.to_string())),
         ];
         let mut tx = self.db.begin().await?;
         for (limit, id) in senders.into_iter().flatten() {
-            if !self.take_slot(limit, &id.to_string(), &mut tx).await? {
+            if !self.take_slot(limit, &id, &mut tx).await? {
                 return Ok(false);
             }
         }
@@ -123,12 +133,12 @@ impl RateLimits {
         Ok(taken)
     }
 
-    pub async fn allow_export(&self, user_id: i32) -> Result<bool, sqlx::Error> {
+    pub async fn allow_export(&self, user_id: UserId) -> Result<bool, sqlx::Error> {
         self.allow(Limit::ExportsByAccount, &user_id.to_string())
             .await
     }
 
-    pub async fn allow_billing_session(&self, user_id: i32) -> Result<bool, sqlx::Error> {
+    pub async fn allow_billing_session(&self, user_id: UserId) -> Result<bool, sqlx::Error> {
         self.allow(Limit::BillingSessionsByAccount, &user_id.to_string())
             .await
     }
@@ -157,6 +167,7 @@ impl RateLimits {
         &self,
         email: &str,
         ip: Option<IpAddr>,
+        browser: Browser,
     ) -> Result<bool, sqlx::Error> {
         let mut tx = self.db.begin().await?;
         let taken = self
@@ -166,13 +177,24 @@ impl RateLimits {
                 &mut tx,
             )
             .await?
-            && self
-                .take_slot(Limit::FailedLoginsByAccount, &account_key(email), &mut tx)
-                .await?;
+            && self.count_against_account(email, browser, &mut tx).await?;
         if taken {
             tx.commit().await?;
         }
         Ok(taken)
+    }
+
+    async fn count_against_account(
+        &self,
+        email: &str,
+        browser: Browser,
+        tx: &mut PgConnection,
+    ) -> Result<bool, sqlx::Error> {
+        let (limit, key) = (Limit::FailedLoginsByAccount, account_key(email));
+        match browser {
+            Browser::Unknown => self.take_slot(limit, &key, tx).await,
+            Browser::Known => self.record_in(limit, &key, tx).await.map(|()| true),
+        }
     }
 
     pub async fn clear_failed_logins(
@@ -317,11 +339,26 @@ mod tests {
     async fn a_refused_account_check_leaves_the_sender_budget_alone(db: PgPool) {
         let limits = RateLimits::new(db.clone(), RateLimitMode::Strict);
         for _ in 0..FEEDBACK_PER_ACCOUNT_PER_DAY {
-            assert!(limits.allow_feedback(None, None, 1).await.unwrap());
+            assert!(
+                limits
+                    .allow_feedback(None, None, UserId::new(1))
+                    .await
+                    .unwrap()
+            );
         }
 
-        assert!(!limits.allow_feedback(Some(5), None, 1).await.unwrap());
-        assert!(!limits.allow_feedback(None, Some(6), 1).await.unwrap());
+        assert!(
+            !limits
+                .allow_feedback(Some(ApiTokenId::new(5)), None, UserId::new(1))
+                .await
+                .unwrap()
+        );
+        assert!(
+            !limits
+                .allow_feedback(None, Some(ConnectionId::new(6)), UserId::new(1))
+                .await
+                .unwrap()
+        );
 
         let sender_hits = sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM rate_limit_hits WHERE bucket IN ('feedback_by_token', 'feedback_by_connection')"#
@@ -344,7 +381,7 @@ mod tests {
                     .unwrap()
             );
             limits
-                .take_login_attempt("owner@example.test", ip(1))
+                .take_login_attempt("owner@example.test", ip(1), Browser::Unknown)
                 .await
                 .unwrap();
         }
@@ -374,7 +411,7 @@ mod tests {
         let limits = RateLimits::new(db, RateLimitMode::Strict);
         for _ in 0..5 {
             limits
-                .take_login_attempt("owner@example.test", ip(1))
+                .take_login_attempt("owner@example.test", ip(1), Browser::Unknown)
                 .await
                 .unwrap();
         }
@@ -397,7 +434,7 @@ mod tests {
         let limits = RateLimits::new(db, RateLimitMode::Strict);
         for attempt in 0..50u8 {
             limits
-                .take_login_attempt("owner@example.test", ip(attempt))
+                .take_login_attempt("owner@example.test", ip(attempt), Browser::Unknown)
                 .await
                 .unwrap();
         }
@@ -415,7 +452,7 @@ mod tests {
         let limits = RateLimits::new(db.clone(), RateLimitMode::Strict);
         for _ in 0..5 {
             limits
-                .take_login_attempt("owner@example.test", ip(1))
+                .take_login_attempt("owner@example.test", ip(1), Browser::Unknown)
                 .await
                 .unwrap();
         }
@@ -450,13 +487,13 @@ mod tests {
 
         assert!(
             allowed_in_a_row(API_CALLS_PER_MINUTE as usize, async || limits
-                .allow_api_call(1)
+                .allow_api_call(ApiTokenId::new(1))
                 .await
                 .unwrap())
             .await
         );
-        assert!(!limits.allow_api_call(1).await.unwrap());
-        assert!(limits.allow_api_call(2).await.unwrap());
+        assert!(!limits.allow_api_call(ApiTokenId::new(1)).await.unwrap());
+        assert!(limits.allow_api_call(ApiTokenId::new(2)).await.unwrap());
     }
 
     #[sqlx::test]
@@ -472,7 +509,7 @@ mod tests {
         );
         for _ in 0..5 {
             limits
-                .take_login_attempt("owner@example.test", ip(1))
+                .take_login_attempt("owner@example.test", ip(1), Browser::Unknown)
                 .await
                 .unwrap();
         }

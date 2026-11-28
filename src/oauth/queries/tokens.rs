@@ -1,11 +1,12 @@
 use sqlx::PgExecutor;
 
 use crate::api::scope::ApiScope;
+use crate::ids::{ConnectionId, UserId};
 use crate::oauth::secrets::SecretKind;
 use time::OffsetDateTime;
 
 pub struct NewToken<'a> {
-    pub connection_id: i32,
+    pub connection_id: ConnectionId,
     pub kind: SecretKind,
     pub token_hash: &'a str,
     pub expires_at: OffsetDateTime,
@@ -13,8 +14,8 @@ pub struct NewToken<'a> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppGrant {
-    pub connection_id: i32,
-    pub user_id: i32,
+    pub connection_id: ConnectionId,
+    pub user_id: UserId,
     pub scopes: Vec<ApiScope>,
     pub name: String,
     pub return_host: String,
@@ -23,8 +24,8 @@ pub struct AppGrant {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefreshRow {
     pub id: i32,
-    pub connection_id: i32,
-    pub user_id: i32,
+    pub connection_id: ConnectionId,
+    pub user_id: UserId,
     pub client_id: String,
     pub replaced_at: Option<OffsetDateTime>,
     pub expires_at: OffsetDateTime,
@@ -32,7 +33,7 @@ pub struct RefreshRow {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TokenOwner {
-    pub connection_id: i32,
+    pub connection_id: ConnectionId,
     pub client_id: String,
 }
 
@@ -42,7 +43,7 @@ pub async fn query_insert_token(
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO oauth_tokens (connection_id, kind, token_hash, expires_at) VALUES ($1, $2, $3, $4)",
-        token.connection_id,
+        token.connection_id.get(),
         token.kind.as_str(),
         token.token_hash,
         token.expires_at,
@@ -59,7 +60,7 @@ pub async fn query_get_access_grant(
 ) -> Result<Option<AppGrant>, sqlx::Error> {
     sqlx::query_as!(
         AppGrant,
-        r#"SELECT o.id AS connection_id, o.user_id, o.scopes AS "scopes: Vec<ApiScope>", c.name, o.return_host FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > $2"#,
+        r#"SELECT o.id AS "connection_id: ConnectionId", o.user_id AS "user_id: UserId", o.scopes AS "scopes: Vec<ApiScope>", c.name, o.return_host FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > $2"#,
         token_hash,
         now,
     )
@@ -73,7 +74,7 @@ pub async fn query_get_refresh_token(
 ) -> Result<Option<RefreshRow>, sqlx::Error> {
     sqlx::query_as!(
         RefreshRow,
-        "SELECT t.id, t.connection_id, o.user_id, c.client_id, t.replaced_at, t.expires_at FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1 AND t.kind = 'refresh'",
+        r#"SELECT t.id, t.connection_id AS "connection_id: ConnectionId", o.user_id AS "user_id: UserId", c.client_id, t.replaced_at, t.expires_at FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1 AND t.kind = 'refresh'"#,
         token_hash,
     )
     .fetch_optional(db)
@@ -96,12 +97,12 @@ pub async fn query_replace_refresh_token(
 }
 
 pub async fn query_delete_access_tokens(
-    connection_id: i32,
+    connection_id: ConnectionId,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "DELETE FROM oauth_tokens WHERE connection_id = $1 AND kind = 'access'",
-        connection_id,
+        connection_id.get(),
     )
     .execute(db)
     .await?;
@@ -109,12 +110,12 @@ pub async fn query_delete_access_tokens(
 }
 
 pub async fn query_delete_connection_tokens(
-    connection_id: i32,
+    connection_id: ConnectionId,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "DELETE FROM oauth_tokens WHERE connection_id = $1",
-        connection_id,
+        connection_id.get(),
     )
     .execute(db)
     .await?;
@@ -127,7 +128,7 @@ pub async fn query_get_token_owner(
 ) -> Result<Option<TokenOwner>, sqlx::Error> {
     sqlx::query_as!(
         TokenOwner,
-        "SELECT t.connection_id, c.client_id FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1",
+        r#"SELECT t.connection_id AS "connection_id: ConnectionId", c.client_id FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1"#,
         token_hash,
     )
     .fetch_optional(db)

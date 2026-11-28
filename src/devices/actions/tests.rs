@@ -5,16 +5,17 @@ use crate::action::{ActionError, Denied};
 use crate::api::scope::ApiScope;
 use crate::devices::lifecycle::{SignInMethod, end_device, keep_device, load_device, start_device};
 use crate::env::App;
+use crate::ids::{ApiTokenId, UserId};
 use crate::oauth::testing::{app_still_works, connect_test_app};
 use crate::user::testing::active_user;
 
 const CHROME: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const FIREFOX: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
 
-async fn event_kinds(user_id: i32, db: &PgPool) -> Vec<String> {
+async fn event_kinds(user_id: UserId, db: &PgPool) -> Vec<String> {
     sqlx::query_scalar!(
         "SELECT kind FROM account_events WHERE user_id = $1 ORDER BY id",
-        user_id
+        user_id.get()
     )
     .fetch_all(db)
     .await
@@ -155,7 +156,7 @@ async fn signing_out_other_devices_keeps_this_one_and_bumps_the_session_version(
     assert!(load_device(&app, user.id, &tablet).await.unwrap().is_none());
     let detail = sqlx::query_scalar!(
         "SELECT detail FROM account_events WHERE user_id = $1 AND kind = 'other_devices_signed_out'",
-        user.id
+        user.id.get()
     )
     .fetch_one(&db)
     .await
@@ -182,7 +183,7 @@ async fn signing_out_other_devices_disconnects_every_app(db: PgPool) {
     assert!(!app_still_works(&app, &tokens).await);
     let detail = sqlx::query_scalar!(
         "SELECT detail FROM account_events WHERE user_id = $1 AND kind = 'other_devices_signed_out'",
-        user.id
+        user.id.get()
     )
     .fetch_one(&db)
     .await
@@ -241,7 +242,7 @@ async fn api_tokens_cannot_see_or_sign_out_devices(db: PgPool) {
     let user = active_user("token@example.test", &db).await;
     let app = App::for_tests(db.clone());
     let env = app.env(None);
-    let token = Caller::api_token(user.clone(), 1, ApiScope::ALL.to_vec());
+    let token = Caller::api_token(user.clone(), ApiTokenId::new(1), ApiScope::ALL.to_vec());
 
     assert_eq!(
         list_devices(&env, &token, None).await.unwrap(),

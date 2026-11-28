@@ -3,16 +3,17 @@ use sqlx::PgPool;
 use super::queries::{NewApiTokenRow, query_delete_api_token, query_insert_api_token};
 use super::token::generate_api_token;
 use crate::api::scope::{ApiScope, TokenAudience};
+use crate::ids::{ApiTokenId, UserId};
 use crate::secret::PublicIdKind;
 
 pub struct IssuedToken {
     pub raw: String,
-    pub id: i32,
+    pub id: ApiTokenId,
     pub public_id: String,
 }
 
 pub async fn issue_token(
-    user_id: i32,
+    user_id: UserId,
     scopes: &[&str],
     expires_in: time::Duration,
     db: &PgPool,
@@ -44,7 +45,7 @@ pub async fn issue_token(
     }
 }
 
-pub async fn delete_token(public_id: &str, user_id: i32, db: &PgPool) -> Option<String> {
+pub async fn delete_token(public_id: &str, user_id: UserId, db: &PgPool) -> Option<String> {
     query_delete_api_token(public_id, user_id, db)
         .await
         .unwrap()

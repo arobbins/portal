@@ -82,13 +82,18 @@ pub async fn update_profile(
 mod tests {
     use super::*;
     use crate::api::scope::ApiScope;
+    use crate::ids::{ApiTokenId, UserId};
     use std::sync::Arc;
 
     #[test]
     fn reading_the_profile_needs_the_read_scope() {
         let user = Arc::new(User::default_for_tests());
-        let reader = Caller::api_token(user.clone(), 1, vec![ApiScope::ProfileRead]);
-        let nothing = Caller::api_token(user.clone(), 2, vec![]);
+        let reader = Caller::api_token(
+            user.clone(),
+            ApiTokenId::new(1),
+            vec![ApiScope::ProfileRead],
+        );
+        let nothing = Caller::api_token(user.clone(), ApiTokenId::new(2), vec![]);
 
         assert_eq!(get_profile(&reader).unwrap().email, user.email);
         assert!(matches!(get_profile(&nothing), Err(ActionError::Denied(_))));
@@ -113,14 +118,17 @@ mod tests {
         )
     }
 
-    async fn state(user_id: i32, db: &sqlx::PgPool) -> (String, Vec<(String, Option<i32>)>) {
-        let name = sqlx::query_scalar!("SELECT name FROM users WHERE id = $1", user_id)
+    async fn state(
+        user_id: UserId,
+        db: &sqlx::PgPool,
+    ) -> (String, Vec<(String, Option<ApiTokenId>)>) {
+        let name = sqlx::query_scalar!("SELECT name FROM users WHERE id = $1", user_id.get())
             .fetch_one(db)
             .await
             .unwrap();
         let events = sqlx::query!(
-            "SELECT channel, api_token_id FROM account_events WHERE user_id = $1 ORDER BY id",
-            user_id,
+            r#"SELECT channel, api_token_id AS "api_token_id: ApiTokenId" FROM account_events WHERE user_id = $1 ORDER BY id"#,
+            user_id.get(),
         )
         .fetch_all(db)
         .await
@@ -152,7 +160,11 @@ mod tests {
                 .name,
             "From Browser"
         );
-        let writer = Caller::api_token(user.clone(), 9, vec![ApiScope::ProfileWrite]);
+        let writer = Caller::api_token(
+            user.clone(),
+            ApiTokenId::new(9),
+            vec![ApiScope::ProfileWrite],
+        );
         update_profile(&env, &writer, &rename("From Token"))
             .await
             .unwrap()
@@ -164,7 +176,7 @@ mod tests {
                 "From Token".to_string(),
                 vec![
                     ("browser".to_string(), None),
-                    ("api_token".to_string(), Some(9))
+                    ("api_token".to_string(), Some(ApiTokenId::new(9)))
                 ]
             )
         );
@@ -175,7 +187,11 @@ mod tests {
         let user = saved_user(&db).await;
         let app = crate::env::App::for_tests(db.clone());
         let env = app.env(None);
-        let reader = Caller::api_token(user.clone(), 3, vec![ApiScope::ProfileRead]);
+        let reader = Caller::api_token(
+            user.clone(),
+            ApiTokenId::new(3),
+            vec![ApiScope::ProfileRead],
+        );
 
         let outcome = update_profile(&env, &reader, &rename("Sneaky"))
             .await

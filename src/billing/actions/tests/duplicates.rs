@@ -87,7 +87,7 @@ async fn the_database_refuses_a_second_live_subscription(db: PgPool) {
     let insert = async |sub: &str| {
         sqlx::query!(
             "INSERT INTO subscriptions (user_id, stripe_subscription_id, plan_key, plan_name, price_id, status, current_period_end, last_event_at) VALUES ($1, $2, 'pro', 'Pro', 'price_pro', 'active', now(), now())",
-            user.id,
+            user.id.get(),
             sub,
         )
         .execute(&db)

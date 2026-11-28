@@ -112,7 +112,7 @@ mod tests {
         assert!(read().await.sign_in_alerts);
         let logged = sqlx::query_scalar!(
             "SELECT count(*) AS \"count!\" FROM account_events WHERE user_id = $1 AND kind = 'notifications_updated'",
-            user.id
+            user.id.get()
         )
         .fetch_one(&db)
         .await

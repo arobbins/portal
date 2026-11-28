@@ -106,7 +106,7 @@ impl Worker {
         self.handlers
             .iter()
             .find(|handler| handler.kind == kind)
-            .ok_or_else(|| JobError::new(format!("no handler for job kind `{kind}`")))
+            .ok_or_else(|| JobError::permanent(format!("no handler for job kind `{kind}`")))
     }
 
     async fn settle(
@@ -120,7 +120,7 @@ impl Worker {
                 query_delete_job(claimed.id, db).await?;
                 self.repeat(&claimed.kind).await
             }
-            Err(error) if claimed.attempts >= claimed.max_attempts => {
+            Err(error) if error.is_permanent() || claimed.attempts >= claimed.max_attempts => {
                 tracing::error!(job = claimed.id, kind = %claimed.kind, "job failed for good: {error}");
                 query_fail_job(claimed.id, &error.to_string(), db).await?;
                 self.repeat(&claimed.kind).await
@@ -308,6 +308,44 @@ mod tests {
             vec![("cleanup".to_string(), "failed".to_string(), 2, false)]
         );
         assert!(!worker.run_next().await.unwrap());
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct NeedsAName {
+        name: String,
+    }
+
+    impl Job for NeedsAName {
+        const KIND: &'static str = "send_email";
+
+        async fn run(self, _app: &App) -> Result<(), JobError> {
+            Err(JobError::new(format!("{} can be tried again", self.name)))
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_job_that_can_never_succeed_fails_at_once_instead_of_being_retried(db: PgPool) {
+        sqlx::query!(
+            "INSERT INTO jobs (kind, payload) VALUES ('send_email', '{}'), ('cleanup', '{}')"
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+        let worker = Worker::new(
+            App::for_tests(db.clone()),
+            vec![Handler::of::<NeedsAName>()],
+        );
+
+        assert!(worker.run_next().await.unwrap());
+        assert!(worker.run_next().await.unwrap());
+
+        assert_eq!(
+            jobs(&db).await,
+            vec![
+                ("send_email".to_string(), "failed".to_string(), 1, false),
+                ("cleanup".to_string(), "failed".to_string(), 1, false),
+            ]
+        );
     }
 
     #[sqlx::test]

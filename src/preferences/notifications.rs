@@ -1,5 +1,7 @@
 use sqlx::PgExecutor;
 
+use crate::ids::UserId;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum NotificationTopic {
@@ -17,7 +19,7 @@ impl NotificationTopic {
 }
 
 pub async fn wants(
-    user_id: i32,
+    user_id: UserId,
     topic: NotificationTopic,
     db: impl PgExecutor<'_>,
 ) -> Result<bool, sqlx::Error> {

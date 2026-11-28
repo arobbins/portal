@@ -203,12 +203,12 @@ pub async fn query_insert_account_event(
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO account_events (user_id, kind, detail, ip, channel, api_token_id) VALUES ($1, $2, $3, $4, $5, $6)",
-        event.source.user_id,
+        event.source.user_id.get(),
         event.kind.as_str(),
         event.detail,
         event.ip.map(|ip| ip.to_string()),
         event.source.channel.as_str(),
-        event.source.channel.api_token_id(),
+        event.source.channel.api_token_id().map(|id| id.get()),
     )
     .execute(db)
     .await?;
@@ -236,6 +236,7 @@ async fn query_delete_old_account_events(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ids::ApiTokenId;
     use crate::user::queries::{NewUser, query_insert_user};
     use serde_json::json;
     use sqlx::PgPool;
@@ -252,7 +253,10 @@ mod tests {
         .await
         .unwrap()
         .unwrap();
-        let channels = [EventChannel::Browser, EventChannel::ApiToken(42)];
+        let channels = [
+            EventChannel::Browser,
+            EventChannel::ApiToken(ApiTokenId::new(42)),
+        ];
         for channel in channels {
             query_insert_account_event(
                 &NewAccountEvent {
@@ -272,13 +276,13 @@ mod tests {
         }
 
         let rows = sqlx::query!(
-            "SELECT channel, api_token_id, detail FROM account_events WHERE user_id = $1 ORDER BY id",
-            user_id,
+            r#"SELECT channel, api_token_id AS "api_token_id: ApiTokenId", detail FROM account_events WHERE user_id = $1 ORDER BY id"#,
+            user_id.get(),
         )
         .fetch_all(&db)
         .await
         .unwrap();
-        let logged: Vec<(String, Option<i32>, Value)> = rows
+        let logged: Vec<(String, Option<ApiTokenId>, Value)> = rows
             .into_iter()
             .map(|row| (row.channel, row.api_token_id, row.detail))
             .collect();
@@ -289,7 +293,7 @@ mod tests {
                 ("browser".to_string(), None, json!({ "fields": ["name"] })),
                 (
                     "api_token".to_string(),
-                    Some(42),
+                    Some(ApiTokenId::new(42)),
                     json!({ "fields": ["name"] })
                 )
             ]

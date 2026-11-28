@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.user_id AS \"user_id: UserId\" FROM billing_customers c JOIN subscriptions s ON s.user_id = c.user_id WHERE s.stripe_subscription_id = $1 FOR UPDATE OF c",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id: UserId",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2fff99208969ac6ee61f0e924435656ceb6e073470afe6bf47d3020d5a51e87c"
+}

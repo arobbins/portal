@@ -25,7 +25,7 @@ async fn a_disabled_accounts_apps_stop_working_until_it_is_enabled(db: PgPool) {
 
     sqlx::query!(
         "UPDATE users SET disabled_at = now() WHERE id = $1",
-        user.id
+        user.id.get()
     )
     .execute(&db)
     .await
@@ -37,10 +37,13 @@ async fn a_disabled_accounts_apps_stop_working_until_it_is_enabled(db: PgPool) {
             .is_none()
     );
 
-    sqlx::query!("UPDATE users SET disabled_at = NULL WHERE id = $1", user.id)
-        .execute(&db)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "UPDATE users SET disabled_at = NULL WHERE id = $1",
+        user.id.get()
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     assert!(
         app_caller(&tokens.access_token, now, &db)
             .await
@@ -56,7 +59,7 @@ async fn deleting_the_account_deletes_its_apps(db: PgPool) {
     connect_test_app(&app, &user, &[ApiScope::ProfileRead]).await;
     assert_eq!(connections(&db).await, 1);
 
-    sqlx::query!("DELETE FROM users WHERE id = $1", user.id)
+    sqlx::query!("DELETE FROM users WHERE id = $1", user.id.get())
         .execute(&db)
         .await
         .unwrap();

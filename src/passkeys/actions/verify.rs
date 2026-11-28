@@ -7,6 +7,7 @@ use crate::action::{
     ActionProblem, ActionResult, Caller, ProblemSpec, TooManyAttempts, authorize, fail,
 };
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::passkeys::queries::{
     query_get_passkey_by_credential, query_list_passkeys, query_record_passkey_use,
     query_user_has_passkey,
@@ -35,7 +36,7 @@ impl ActionProblem for VerifyPasskeyProblem {
     }
 }
 
-pub async fn has_passkey(env: &Env<'_>, user_id: i32) -> Result<bool, sqlx::Error> {
+pub async fn has_passkey(env: &Env<'_>, user_id: UserId) -> Result<bool, sqlx::Error> {
     query_user_has_passkey(user_id, env.db()).await
 }
 

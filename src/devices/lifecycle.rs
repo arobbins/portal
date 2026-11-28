@@ -9,6 +9,7 @@ use super::queries::{
 };
 use super::user_agent::{clip_user_agent, describe_user_agent};
 use crate::env::{App, Env};
+use crate::ids::UserId;
 use crate::secret::PublicIdKind;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::model::User;
@@ -67,7 +68,7 @@ pub async fn start_device(
 
 pub async fn load_device(
     app: &App,
-    user_id: i32,
+    user_id: UserId,
     public_id: &str,
 ) -> Result<Option<User>, sqlx::Error> {
     let Some(device) = query_get_signed_in_device(user_id, public_id, &app.db).await? else {
@@ -90,7 +91,7 @@ pub async fn keep_device(
     query_move_device_to_version(public_id, from_version, user, &app.db).await
 }
 
-pub async fn end_device(app: &App, user_id: i32, public_id: &str) -> Result<(), sqlx::Error> {
+pub async fn end_device(app: &App, user_id: UserId, public_id: &str) -> Result<(), sqlx::Error> {
     query_delete_device(user_id, public_id, &app.db).await?;
     Ok(())
 }
@@ -100,13 +101,16 @@ pub async fn delete_stale_devices(app: &App) -> Result<u64, sqlx::Error> {
 }
 
 pub async fn end_other_devices(
-    user_id: i32,
+    user_id: UserId,
     keep: &str,
     db: impl PgExecutor<'_>,
 ) -> Result<u64, sqlx::Error> {
     query_delete_other_devices(user_id, keep, db).await
 }
 
-pub async fn end_every_device(user_id: i32, db: impl PgExecutor<'_>) -> Result<u64, sqlx::Error> {
+pub async fn end_every_device(
+    user_id: UserId,
+    db: impl PgExecutor<'_>,
+) -> Result<u64, sqlx::Error> {
     query_delete_user_devices(user_id, db).await
 }

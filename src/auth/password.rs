@@ -6,6 +6,7 @@ use topcoat::{Error, Result};
 
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::env::Env;
+use crate::rate_limit::Browser;
 use crate::secret::random_base62;
 use crate::user::model::{AccountStatus, User};
 
@@ -95,7 +96,9 @@ pub async fn check_current_password(
     let limits = env.limits();
     let ip = env.ip;
     if !limits.allow_password_submission(ip).await?
-        || !limits.take_login_attempt(&user.email, ip).await?
+        || !limits
+            .take_login_attempt(&user.email, ip, Browser::Unknown)
+            .await?
     {
         return fail(CurrentPasswordProblem::TooManyAttempts);
     }

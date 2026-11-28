@@ -4,7 +4,7 @@ use topcoat::router::StatusCode;
 
 use crate::action::{ActionProblem, Outcome, ProblemSpec, fail};
 use crate::auth::emails::email_changed_email;
-use crate::auth::links::TokenPurpose;
+use crate::auth::links::{TokenPurpose, expired_link};
 use crate::auth::queries::{
     LinkPayload, query_consume_user_token_payload, query_delete_user_tokens,
     query_get_valid_user_token_payload,
@@ -29,11 +29,7 @@ pub enum ConfirmEmailProblem {
 impl ActionProblem for ConfirmEmailProblem {
     fn spec(self) -> ProblemSpec {
         match self {
-            Self::ExpiredLink => ProblemSpec::new(
-                "link_expired",
-                "This link is invalid or has already been used.",
-            )
-            .with_status(StatusCode::BAD_REQUEST),
+            Self::ExpiredLink => expired_link(),
             Self::EmailTaken => ProblemSpec::new(
                 "email_taken",
                 "This email address now belongs to another account, so your email wasn't changed.",
@@ -44,7 +40,9 @@ impl ActionProblem for ConfirmEmailProblem {
 }
 
 pub async fn pending_email_change(env: &Env<'_>, token: &str) -> topcoat::Result<Option<String>> {
-    let link = query_get_valid_user_token_payload(PURPOSE, &hash_secret(token), env.db()).await?;
+    let link =
+        query_get_valid_user_token_payload(PURPOSE, &hash_secret(token), env.now(), env.db())
+            .await?;
     Ok(link.map(|link| link.payload))
 }
 
@@ -54,13 +52,16 @@ pub async fn confirm_email_change(
     keep_device: Option<&str>,
 ) -> Outcome<User, ConfirmEmailProblem> {
     let token_hash = hash_secret(token);
-    let Some(found) = query_get_valid_user_token_payload(PURPOSE, &token_hash, env.db()).await?
+    let Some(found) =
+        query_get_valid_user_token_payload(PURPOSE, &token_hash, env.now(), env.db()).await?
     else {
         return fail(ConfirmEmailProblem::ExpiredLink);
     };
     let mut tx = env.db().begin().await?;
     query_lock_user(found.user_id, &mut *tx).await?;
-    let Some(link) = query_consume_user_token_payload(PURPOSE, &token_hash, &mut *tx).await? else {
+    let Some(link) =
+        query_consume_user_token_payload(PURPOSE, &token_hash, env.now(), &mut *tx).await?
+    else {
         return fail(ConfirmEmailProblem::ExpiredLink);
     };
     let Some((old_email, user)) = switch_email(&link, &mut tx).await? else {

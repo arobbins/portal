@@ -8,6 +8,8 @@ mod password_reset;
 mod register;
 mod sign_in;
 
+use crate::action::ProblemSpec;
+
 pub use change_email::{
     ChangeEmail, ChangeEmailProblem, EmailChangeJob, NEW_EMAIL_FIELD, request_email_change,
 };
@@ -28,4 +30,6 @@ pub use register::{Register, RegisterProblem, RegistrationJob, register};
 pub use sign_in::{AccountDisabled, SignIn, SignInProblem, sign_in_with_password};
 
 pub const EMAIL_FIELD: &str = "email";
-const INVALID_EMAIL: &str = "Please enter a valid email address.";
+fn invalid_email(field: &'static str) -> ProblemSpec {
+    ProblemSpec::new("invalid_email", "Please enter a valid email address.").on_field(field)
+}

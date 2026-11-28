@@ -227,7 +227,7 @@ pub async fn admin_caller(email: &str, db: &sqlx::PgPool) -> crate::action::Call
     let user = crate::user::testing::active_user(email, db).await;
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id
+        user.id.get()
     )
     .execute(db)
     .await

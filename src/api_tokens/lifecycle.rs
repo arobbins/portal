@@ -7,6 +7,7 @@ use crate::api_tokens::queries::{
 };
 use crate::api_tokens::token::is_well_formed;
 use crate::env::App;
+use crate::ids::{ApiTokenId, UserId};
 use crate::secret::hash_secret;
 
 const EXPIRED_TOKEN_GRACE: time::Duration = time::Duration::days(7);
@@ -26,15 +27,15 @@ pub async fn find_grant(
 }
 
 pub async fn token_name(
-    token_id: i32,
-    user_id: i32,
+    token_id: ApiTokenId,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<Option<String>, sqlx::Error> {
     query_get_api_token_name(token_id, user_id, db).await
 }
 
 pub async fn record_use(
-    token_id: i32,
+    token_id: ApiTokenId,
     now: time::OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
@@ -42,7 +43,7 @@ pub async fn record_use(
 }
 
 pub async fn revoke_all_for_user(
-    user_id: i32,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<u64, sqlx::Error> {
     query_delete_user_api_tokens(user_id, db).await

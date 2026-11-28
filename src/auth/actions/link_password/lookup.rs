@@ -11,7 +11,8 @@ pub async fn link_is_valid(
     purpose: TokenPurpose,
     token: &str,
 ) -> topcoat::Result<bool> {
-    let user_id = query_get_valid_user_token(purpose, &hash_secret(token), env.db()).await?;
+    let user_id =
+        query_get_valid_user_token(purpose, &hash_secret(token), env.now(), env.db()).await?;
     Ok(user_id.is_some())
 }
 
@@ -20,7 +21,9 @@ pub async fn link_payload(
     purpose: TokenPurpose,
     token: &str,
 ) -> topcoat::Result<Option<String>> {
-    let found = query_get_valid_user_token_payload(purpose, &hash_secret(token), env.db()).await?;
+    let found =
+        query_get_valid_user_token_payload(purpose, &hash_secret(token), env.now(), env.db())
+            .await?;
     Ok(found.map(|token| token.payload))
 }
 
@@ -40,7 +43,8 @@ pub(super) async fn link_holder(
     purpose: TokenPurpose,
     token: &str,
 ) -> Result<Option<User>, sqlx::Error> {
-    let user_id = query_get_valid_user_token(purpose, &hash_secret(token), env.db()).await?;
+    let user_id =
+        query_get_valid_user_token(purpose, &hash_secret(token), env.now(), env.db()).await?;
     match user_id {
         Some(user_id) => query_get_user_by_id(user_id, env.db()).await,
         None => Ok(None),

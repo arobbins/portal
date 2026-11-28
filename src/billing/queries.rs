@@ -1,6 +1,8 @@
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 
+use crate::ids::UserId;
+
 mod checkout_requests;
 mod subscriptions;
 
@@ -8,25 +10,25 @@ pub use checkout_requests::*;
 pub use subscriptions::*;
 
 pub async fn query_get_customer_id(
-    user_id: i32,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar!(
         "SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1",
-        user_id,
+        user_id.get(),
     )
     .fetch_optional(db)
     .await
 }
 
 pub async fn query_insert_customer(
-    user_id: i32,
+    user_id: UserId,
     customer_id: &str,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO billing_customers (user_id, stripe_customer_id) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING",
-        user_id,
+        user_id.get(),
         customer_id,
     )
     .execute(db)
@@ -38,9 +40,9 @@ pub async fn query_insert_customer(
 pub async fn query_lock_customer(
     customer_id: &str,
     db: impl PgExecutor<'_>,
-) -> Result<Option<i32>, sqlx::Error> {
+) -> Result<Option<UserId>, sqlx::Error> {
     sqlx::query_scalar!(
-        "SELECT user_id FROM billing_customers WHERE stripe_customer_id = $1 FOR UPDATE",
+        r#"SELECT user_id AS "user_id: UserId" FROM billing_customers WHERE stripe_customer_id = $1 FOR UPDATE"#,
         customer_id,
     )
     .fetch_optional(db)
@@ -48,12 +50,12 @@ pub async fn query_lock_customer(
 }
 
 pub async fn query_lock_customer_of_user(
-    user_id: i32,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar!(
         "SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1 FOR UPDATE",
-        user_id,
+        user_id.get(),
     )
     .fetch_optional(db)
     .await
@@ -74,9 +76,9 @@ pub async fn query_lock_customer_of_public_user(
 pub async fn query_lock_customer_of_subscription(
     stripe_subscription_id: &str,
     db: impl PgExecutor<'_>,
-) -> Result<Option<i32>, sqlx::Error> {
+) -> Result<Option<UserId>, sqlx::Error> {
     sqlx::query_scalar!(
-        "SELECT c.user_id FROM billing_customers c JOIN subscriptions s ON s.user_id = c.user_id WHERE s.stripe_subscription_id = $1 FOR UPDATE OF c",
+        r#"SELECT c.user_id AS "user_id: UserId" FROM billing_customers c JOIN subscriptions s ON s.user_id = c.user_id WHERE s.stripe_subscription_id = $1 FOR UPDATE OF c"#,
         stripe_subscription_id,
     )
     .fetch_optional(db)
@@ -86,9 +88,9 @@ pub async fn query_lock_customer_of_subscription(
 pub async fn query_get_user_of_customer(
     customer_id: &str,
     db: impl PgExecutor<'_>,
-) -> Result<Option<i32>, sqlx::Error> {
+) -> Result<Option<UserId>, sqlx::Error> {
     sqlx::query_scalar!(
-        "SELECT user_id FROM billing_customers WHERE stripe_customer_id = $1",
+        r#"SELECT user_id AS "user_id: UserId" FROM billing_customers WHERE stripe_customer_id = $1"#,
         customer_id,
     )
     .fetch_optional(db)
@@ -125,13 +127,13 @@ pub async fn query_record_stripe_event(
 
 pub async fn query_record_duplicate_subscription(
     stripe_subscription_id: &str,
-    user_id: i32,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<bool, sqlx::Error> {
     let result = sqlx::query!(
         "INSERT INTO duplicate_subscriptions (stripe_subscription_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
         stripe_subscription_id,
-        user_id,
+        user_id.get(),
     )
     .execute(db)
     .await?;

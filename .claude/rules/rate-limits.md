@@ -26,7 +26,13 @@ paths:
   counted per account (only wrong email/password counts, a
   successful login clears it): 5 per 15 min per account+IP, 50 per hour per
   account from any IP — then even the right password gets "Too many
-  attempts". Per-IP blocks show a friendly message with status 429; the
+  attempts", except from a browser that signed in to that account before
+  (`devices::known::browser_for` → `Browser::Known`, the `known_device`
+  cookie): it skips the account-wide cap (its failures still count), so
+  attackers can't lock the owner out of signing in. A password change or
+  reset forgets every known browser (`forget_devices_of`). Re-entering the
+  password while signed in keeps the cap. Per-IP blocks show a friendly
+  message with status 429; the
   per-email limit silently skips the email (same response, so it reveals
   nothing). `RATE_LIMITS=relaxed` (used by the e2e server) multiplies limits
   by 1000. Client IPs come from Topcoat's `client_ip(cx)` (the connection
@@ -42,7 +48,8 @@ paths:
 - OAuth: `/oauth/authorize` 30 starts per hour per IP, client registration
   20 per hour per IP, the token endpoint 60 per minute per client and IP
   (`client_and_ip_key`, so one noisy user of a shared client can't lock
-  out the rest; `connected-apps.md`).
+  out the rest; `connected-apps.md`) under a ceiling of 300 per minute per
+  IP, so made-up client ids can't fill the table.
 - API feedback: 20 per hour per token or connected app and 100 per day per
   account, taken in one transaction so a refused account check gives the
   sender's slot back (`allow_feedback`; see `api-feedback.md`). Data exports: 5 per hour per

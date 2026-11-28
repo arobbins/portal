@@ -4,6 +4,8 @@ use time::OffsetDateTime;
 
 use super::events::{AccountEventKind, EventChannel};
 
+use crate::ids::{ApiTokenId, UserId};
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PastEvent {
     pub kind: AccountEventKind,
@@ -14,13 +16,13 @@ pub struct PastEvent {
 }
 
 pub async fn query_list_recent_account_events(
-    user_id: i32,
+    user_id: UserId,
     limit: i64,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<PastEvent>, sqlx::Error> {
     let rows = sqlx::query!(
-        "SELECT kind, detail, ip, channel, api_token_id, created_at FROM account_events WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2",
-        user_id,
+        "SELECT kind, detail, ip, channel, api_token_id AS \"api_token_id: ApiTokenId\", created_at FROM account_events WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2",
+        user_id.get(),
         limit,
     )
     .fetch_all(db)
@@ -41,14 +43,14 @@ pub async fn query_list_recent_account_events(
 }
 
 pub async fn query_last_account_event_at(
-    user_id: i32,
+    user_id: UserId,
     kinds: &[AccountEventKind],
     db: impl PgExecutor<'_>,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     let kinds: Vec<String> = kinds.iter().map(|kind| kind.as_str().to_string()).collect();
     sqlx::query_scalar!(
         "SELECT max(created_at) FROM account_events WHERE user_id = $1 AND kind = ANY($2)",
-        user_id,
+        user_id.get(),
         &kinds,
     )
     .fetch_one(db)

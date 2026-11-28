@@ -9,6 +9,7 @@ use crate::api::scope::ApiScope;
 use crate::auth::links::TokenPurpose;
 use crate::billing::testing::{FakeStripe, WEBHOOK_SECRET};
 use crate::env::App;
+use crate::ids::UserId;
 use crate::oauth::testing::test_client;
 use crate::routes::{LOGIN_PATH, LOGOUT_PATH, OAUTH_AUTHORIZE_PATH};
 use crate::state_machines::testing::oauth::start_path;
@@ -23,7 +24,7 @@ const CHECKOUT_URL: &str = "https://checkout.test/";
 struct Visitor {
     app: App,
     browser: Browser,
-    user_id: i32,
+    user_id: UserId,
     email: String,
     cell: u8,
     landed: Option<String>,
@@ -170,7 +171,7 @@ impl Visitor {
     async fn subscription_arrives(&mut self) -> bool {
         let customer = sqlx::query_scalar!(
             "SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1",
-            self.user_id
+            self.user_id.get()
         )
         .fetch_optional(&self.app.db)
         .await

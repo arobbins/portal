@@ -1,25 +1,29 @@
 use std::sync::Arc;
 
 use crate::api::scope::{ApiScope, grants};
+use crate::ids::{ApiTokenId, ConnectionId, UserId};
 use crate::permission::{Permission, TokenAccess, WorkspaceRole};
 use crate::user::model::{Role, User};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Channel {
     Browser,
-    ApiToken { id: i32, scopes: Vec<ApiScope> },
+    ApiToken {
+        id: ApiTokenId,
+        scopes: Vec<ApiScope>,
+    },
     App(ConnectedApp),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectedApp {
-    pub connection_id: i32,
+    pub connection_id: ConnectionId,
     pub scopes: Vec<ApiScope>,
     pub label: String,
 }
 
 impl Channel {
-    pub fn api_token_id(&self) -> Option<i32> {
+    pub fn api_token_id(&self) -> Option<ApiTokenId> {
         match self {
             Self::Browser | Self::App(_) => None,
             Self::ApiToken { id, .. } => Some(*id),
@@ -62,7 +66,7 @@ impl Caller {
         }
     }
 
-    pub fn api_token(user: Arc<User>, id: i32, scopes: Vec<ApiScope>) -> Self {
+    pub fn api_token(user: Arc<User>, id: ApiTokenId, scopes: Vec<ApiScope>) -> Self {
         Self {
             user,
             via: Channel::ApiToken { id, scopes },
@@ -78,7 +82,7 @@ impl Caller {
         }
     }
 
-    pub fn owner_id(&self) -> i32 {
+    pub fn owner_id(&self) -> UserId {
         match self.workspace {
             Workspace::Personal => self.user.id,
         }
@@ -108,7 +112,7 @@ impl Caller {
         }
     }
 
-    pub fn api_token_id(&self) -> Option<i32> {
+    pub fn api_token_id(&self) -> Option<ApiTokenId> {
         self.via.api_token_id()
     }
 
@@ -145,11 +149,11 @@ mod tests {
     #[test]
     fn a_token_has_only_its_scopes_and_never_browser_only_actions() {
         let reader = caller(Channel::ApiToken {
-            id: 7,
+            id: ApiTokenId::new(7),
             scopes: vec![ApiScope::ProfileRead],
         });
         let writer = caller(Channel::ApiToken {
-            id: 8,
+            id: ApiTokenId::new(8),
             scopes: vec![ApiScope::ProfileWrite],
         });
 
@@ -163,13 +167,13 @@ mod tests {
             writer.require(Permission::ManageApiTokens),
             Err(Denied::BrowserOnly)
         );
-        assert_eq!(writer.api_token_id(), Some(8));
+        assert_eq!(writer.api_token_id(), Some(ApiTokenId::new(8)));
     }
 
     #[test]
     fn a_token_without_scopes_can_still_send_api_feedback() {
         let bare = caller(Channel::ApiToken {
-            id: 9,
+            id: ApiTokenId::new(9),
             scopes: Vec::new(),
         });
 
@@ -189,7 +193,7 @@ mod tests {
         }));
         let admin_token = Caller {
             via: Channel::ApiToken {
-                id: 1,
+                id: ApiTokenId::new(1),
                 scopes: ApiScope::ALL.to_vec(),
             },
             ..admin.clone()

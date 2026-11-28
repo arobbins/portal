@@ -3,6 +3,7 @@ use sqlx::PgConnection;
 
 use crate::billing::subscription::{Subscription, SubscriptionState};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::user::events::{AccountEventKind, BillingEventKind, EventSource, record_event};
 use crate::user::queries::query_get_user_by_id;
 
@@ -35,7 +36,7 @@ impl<'a> EventDetail<'a> {
 
 pub(super) async fn log(
     env: &Env<'_>,
-    user_id: i32,
+    user_id: UserId,
     kind: AccountEventKind,
     event: EventDetail<'_>,
     tx: &mut PgConnection,

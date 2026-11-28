@@ -5,6 +5,7 @@ use time::OffsetDateTime;
 
 use crate::action::{ActionResult, Caller, authorize};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::permission::Permission;
 use crate::user::event_history::{PastEvent, query_list_recent_account_events};
 use crate::user::events::{APP_DETAIL, AccountEventKind, BillingEventKind, EventChannel};
@@ -29,7 +30,7 @@ pub async fn list_recent_activity(
     Ok(Ok(activity_of(env, caller.owner_id()).await?))
 }
 
-pub async fn activity_of(env: &Env<'_>, user_id: i32) -> Result<Vec<ActivityView>, sqlx::Error> {
+pub async fn activity_of(env: &Env<'_>, user_id: UserId) -> Result<Vec<ActivityView>, sqlx::Error> {
     let events = query_list_recent_account_events(user_id, RECENT_ACTIVITY_LIMIT, env.db()).await?;
 
     Ok(events.into_iter().map(ActivityView::of).collect())
@@ -37,7 +38,7 @@ pub async fn activity_of(env: &Env<'_>, user_id: i32) -> Result<Vec<ActivityView
 
 pub async fn activity_history(
     env: &Env<'_>,
-    user_id: i32,
+    user_id: UserId,
 ) -> Result<Vec<ActivityView>, sqlx::Error> {
     let events = query_list_recent_account_events(user_id, i64::MAX, env.db()).await?;
 

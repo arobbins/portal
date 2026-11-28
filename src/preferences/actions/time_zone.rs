@@ -92,14 +92,15 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(saved, "Europe/Paris");
-        let stored = sqlx::query_scalar!("SELECT time_zone FROM users WHERE id = $1", user.id)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+        let stored =
+            sqlx::query_scalar!("SELECT time_zone FROM users WHERE id = $1", user.id.get())
+                .fetch_one(&db)
+                .await
+                .unwrap();
         assert_eq!(stored.as_deref(), Some("Europe/Paris"));
         let kinds = sqlx::query_scalar!(
             "SELECT kind FROM account_events WHERE user_id = $1 AND kind = 'time_zone_changed'",
-            user.id
+            user.id.get()
         )
         .fetch_all(&db)
         .await
@@ -148,10 +149,11 @@ mod tests {
             result,
             Err(ActionError::Problem(TimeZoneProblem::Unknown))
         ));
-        let stored = sqlx::query_scalar!("SELECT time_zone FROM users WHERE id = $1", user.id)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+        let stored =
+            sqlx::query_scalar!("SELECT time_zone FROM users WHERE id = $1", user.id.get())
+                .fetch_one(&db)
+                .await
+                .unwrap();
         assert_eq!(stored, None);
     }
 }

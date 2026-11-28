@@ -44,6 +44,11 @@ pub const RATE_LIMIT: Machine<LockState, LockEvent> = Machine {
             &[],
         ),
         writer(
+            "src/rate_limit/window.rs:record_in",
+            "query_insert_rate_limit_hit",
+            &[],
+        ),
+        writer(
             "src/rate_limit/window.rs:take_slot",
             "query_take_rate_limit_slot",
             &[E::WrongPassword, E::RightPassword],

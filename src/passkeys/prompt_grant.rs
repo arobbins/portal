@@ -4,6 +4,7 @@ use topcoat::Result;
 use tower_sessions::Session;
 
 use crate::env::is_within;
+use crate::ids::UserId;
 use crate::user::model::User;
 
 pub const PASSKEY_PROMPT_GRANT: &str = "passkey_prompt_grant";
@@ -11,7 +12,7 @@ pub const PASSKEY_PROMPT_WINDOW: time::Duration = time::Duration::minutes(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct PasskeyPromptGrant {
-    user_id: i32,
+    user_id: UserId,
     granted_at: i64,
 }
 

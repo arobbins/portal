@@ -2,6 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
 
+use super::link_password::revoke_access;
 use crate::action::{ActionProblem, ActionResult, Caller, ProblemSpec, authorize, fail};
 use crate::auth::emails::password_changed_email;
 use crate::auth::links::TokenPurpose;
@@ -10,9 +11,11 @@ use crate::auth::password::{
     check_current_password, check_new_password, hash_password,
 };
 use crate::auth::queries::query_delete_user_tokens;
+use crate::devices::known::forget_devices_of;
 use crate::env::Env;
 use crate::jobs::enqueue;
 use crate::mail::SendEmail;
+use crate::oauth::lifecycle::disconnect_all_for_user;
 use crate::permission::Permission;
 use crate::routes::RESET_PASSWORD_PATH;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
@@ -69,14 +72,17 @@ pub async fn change_password(
     let updated = query_change_password(caller.user.id, from_version, &password_hash, &mut *tx)
         .await?
         .ok_or_else(|| topcoat::Error::msg("this session is no longer signed in"))?;
-    query_delete_user_tokens(caller.user.id, TokenPurpose::EmailChange, &mut *tx).await?;
     query_delete_user_tokens(caller.user.id, TokenPurpose::PasswordReset, &mut *tx).await?;
+    forget_devices_of(caller.user.id, &mut tx).await?;
+    let revoked = revoke_access(caller.user.id, &mut tx).await?;
+    let apps = disconnect_all_for_user(caller.user.id, &mut *tx).await?;
+    let detail = json!({ "api_tokens_revoked": revoked, "apps_disconnected": apps });
     let source = EventSource::of(caller);
     record_event(
         env,
         &source,
         AccountEventKind::PasswordChanged,
-        json!({}),
+        detail,
         &mut *tx,
     )
     .await?;
@@ -105,6 +111,7 @@ mod tests {
     use crate::action::{ActionError, Denied};
     use crate::api::scope::ApiScope;
     use crate::env::App;
+    use crate::ids::ApiTokenId;
     use sqlx::PgPool;
     use std::sync::Arc;
 
@@ -113,7 +120,7 @@ mod tests {
         let app = App::for_tests(db);
         let caller = Caller::api_token(
             Arc::new(User::default_for_tests()),
-            1,
+            ApiTokenId::new(1),
             ApiScope::ALL.to_vec(),
         );
         let input = ChangePassword {

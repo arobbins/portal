@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::INVALID_EMAIL;
+use super::invalid_email;
 use crate::action::{
     ActionProblem, ActionResult, Caller, Outcome, ProblemSpec, TooManyAttempts, authorize, fail,
 };
@@ -10,6 +10,7 @@ use crate::auth::emails::{email_change_email, email_in_use_email};
 use crate::auth::links::{NewLink, TokenPurpose, email_user_link};
 use crate::auth::reauth::{PasskeyProof, ReauthProblem, check_reauth};
 use crate::env::{App, Env};
+use crate::ids::UserId;
 use crate::jobs::{Job, JobError, enqueue};
 use crate::mail::SendEmail;
 use crate::permission::Permission;
@@ -45,9 +46,7 @@ pub enum ChangeEmailProblem {
 impl ActionProblem for ChangeEmailProblem {
     fn spec(self) -> ProblemSpec {
         match self {
-            Self::InvalidEmail => {
-                ProblemSpec::new("invalid_email", INVALID_EMAIL).on_field(NEW_EMAIL_FIELD)
-            }
+            Self::InvalidEmail => invalid_email(NEW_EMAIL_FIELD),
             Self::SameEmail => ProblemSpec::new("same_email", "That's already your email address.")
                 .on_field(NEW_EMAIL_FIELD),
             Self::TooManyAttempts => TooManyAttempts.spec(),
@@ -112,7 +111,7 @@ async fn check_request(
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EmailChangeJob {
-    pub user_id: i32,
+    pub user_id: UserId,
     pub new_email: String,
     #[serde(default)]
     pub session_version: Option<i32>,

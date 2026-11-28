@@ -1,3 +1,4 @@
+mod log_format;
 mod reader;
 
 use std::env;
@@ -9,10 +10,12 @@ use url::{Host, Url};
 use crate::mail::{Mailer, Postmark};
 use crate::rate_limit::RateLimitMode;
 use crate::stripe::{DEFAULT_API_BASE, Stripe};
+pub use log_format::LogFormat;
 use reader::Reader;
 
 const MAIL_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_JOB_WORKERS: usize = 2;
+const DEFAULT_DATABASE_CONNECTIONS: u32 = 10;
 
 fn parse_mailer(reader: &mut Reader<'_>) -> Mailer {
     match reader.optional("MAIL_TRANSPORT").as_deref() {
@@ -142,6 +145,24 @@ fn parse_dev_tools_origin(reader: &mut Reader<'_>, base: Option<&Url>) -> Option
         .map(|url| url.origin().ascii_serialization())
 }
 
+fn parse_database_connections(reader: &mut Reader<'_>) -> u32 {
+    let connections = reader
+        .parse_optional("DATABASE_MAX_CONNECTIONS", "a whole number, 1 or more")
+        .unwrap_or(DEFAULT_DATABASE_CONNECTIONS);
+    if connections == 0 {
+        reader
+            .problems
+            .push("DATABASE_MAX_CONNECTIONS must be 1 or more".to_string());
+    }
+    connections
+}
+
+fn check_log_format(reader: &mut Reader<'_>) {
+    if let Err(problem) = LogFormat::parse(reader.optional(LogFormat::KEY).as_deref()) {
+        reader.problems.push(problem);
+    }
+}
+
 fn parse_bind_address(reader: &mut Reader<'_>) -> String {
     let host = reader
         .optional("HOST")
@@ -166,6 +187,7 @@ pub struct Config {
     pub rate_limit_mode: RateLimitMode,
     pub trusted_proxy_hops: Option<usize>,
     pub job_workers: usize,
+    pub database_connections: u32,
     pub support_url: Option<String>,
     pub status_url: Option<String>,
     pub stripe: Option<Stripe>,
@@ -184,6 +206,7 @@ impl Config {
             problems: Vec::new(),
         };
         let base = parse_app_base_url(&mut reader);
+        check_log_format(&mut reader);
         let config = Self {
             passkey_domain: base
                 .as_ref()
@@ -201,6 +224,7 @@ impl Config {
             job_workers: reader
                 .parse_optional("JOB_WORKERS", "a whole number")
                 .unwrap_or(DEFAULT_JOB_WORKERS),
+            database_connections: parse_database_connections(&mut reader),
             support_url: reader.optional_url("SUPPORT_URL"),
             status_url: reader.optional_url("STATUS_URL"),
             stripe: parse_stripe(&mut reader),
@@ -390,6 +414,32 @@ mod tests {
         .unwrap_err();
 
         assert!(problems[0].starts_with("TOPCOAT_DEV_URL"), "{problems:?}");
+    }
+
+    #[test]
+    fn the_pool_size_and_log_format_have_defaults_and_reject_nonsense() {
+        let defaults = with_base_url("http://localhost:3000").unwrap();
+        assert_eq!(defaults.database_connections, 10);
+        assert_eq!(LogFormat::parse(None), Ok(LogFormat::Text));
+
+        let set = config(&[
+            ("APP_BASE_URL", "http://localhost:3000"),
+            ("MAIL_TRANSPORT", "log"),
+            ("DATABASE_MAX_CONNECTIONS", "25"),
+            ("LOG_FORMAT", "json"),
+        ])
+        .unwrap();
+        assert_eq!(set.database_connections, 25);
+        assert_eq!(LogFormat::parse(Some("json")), Ok(LogFormat::Json));
+
+        let problems = config(&[
+            ("APP_BASE_URL", "http://localhost:3000"),
+            ("MAIL_TRANSPORT", "log"),
+            ("DATABASE_MAX_CONNECTIONS", "0"),
+            ("LOG_FORMAT", "xml"),
+        ])
+        .unwrap_err();
+        assert_eq!(problems.len(), 2, "{problems:?}");
     }
 
     #[test]

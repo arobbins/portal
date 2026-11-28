@@ -6,15 +6,16 @@ use super::*;
 use crate::action::{ActionError, ConnectedApp, Denied};
 use crate::auth::password::CurrentPasswordProblem;
 use crate::env::App;
+use crate::ids::{ApiTokenId, ConnectionId, UserId};
 use crate::oauth::testing::{approve, start_request, test_client};
 use crate::user::model::Role;
 use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::active_user;
 
-async fn granted(db: &PgPool, user_id: i32) -> Vec<Vec<String>> {
+async fn granted(db: &PgPool, user_id: UserId) -> Vec<Vec<String>> {
     sqlx::query_scalar!(
         "SELECT scopes FROM oauth_connections WHERE user_id = $1",
-        user_id
+        user_id.get()
     )
     .fetch_all(db)
     .await
@@ -37,7 +38,7 @@ async fn only_a_browser_can_connect_apps(db: PgPool) {
     let client = test_client(&db).await;
     let request = start_request(&env, &client, "profile:read").await;
     let connected = ConnectedApp {
-        connection_id: 1,
+        connection_id: ConnectionId::new(1),
         scopes: ApiScope::ALL.to_vec(),
         label: "Claude (claude.ai)".to_string(),
     };
@@ -45,7 +46,7 @@ async fn only_a_browser_can_connect_apps(db: PgPool) {
 
     for caller in [
         Caller::connected_app(user.clone(), connected),
-        Caller::api_token(user.clone(), 1, ApiScope::ALL.to_vec()),
+        Caller::api_token(user.clone(), ApiTokenId::new(1), ApiScope::ALL.to_vec()),
     ] {
         assert_eq!(
             connect_app(&env, &caller, &input, None).await.unwrap(),
@@ -101,7 +102,7 @@ async fn admin_scopes_and_unrequested_scopes_are_never_granted(db: PgPool) {
     let user = active_user("boss@example.test", &db).await;
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id
+        user.id.get()
     )
     .execute(&db)
     .await

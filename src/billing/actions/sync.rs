@@ -11,6 +11,7 @@ use crate::billing::queries::{
 use crate::billing::subscription::{Subscription, SubscriptionState, SubscriptionStatus};
 use crate::billing::webhook::{Change, Snapshot, SubscriptionChange};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::jobs::enqueue;
 use crate::user::events::{AccountEventKind, BillingEventKind};
 use crate::user::queries::query_get_user_by_public_id;
@@ -100,7 +101,7 @@ fn is_revival(before: &Subscription, change: &SubscriptionChange) -> bool {
 
 async fn revive_subscription(
     env: &Env<'_>,
-    user_id: i32,
+    user_id: UserId,
     before: &Subscription,
     change: &SubscriptionChange,
     at: OffsetDateTime,
@@ -122,7 +123,7 @@ async fn revive_subscription(
 
 async fn start_subscription(
     env: &Env<'_>,
-    user_id: i32,
+    user_id: UserId,
     change: &SubscriptionChange,
     at: OffsetDateTime,
     tx: &mut PgConnection,
@@ -147,7 +148,7 @@ async fn start_subscription(
 
 async fn refund_duplicate(
     env: &Env<'_>,
-    user_id: i32,
+    user_id: UserId,
     state: &SubscriptionState,
     tx: &mut PgConnection,
 ) -> topcoat::Result<Applied> {
@@ -155,7 +156,7 @@ async fn refund_duplicate(
     if !query_record_duplicate_subscription(subscription, user_id, &mut *tx).await? {
         return Ok(Applied::Duplicate);
     }
-    tracing::warn!(user_id, subscription = %subscription, "second subscription for one account: cancelling and refunding it at Stripe");
+    tracing::warn!(user_id = user_id.get(), subscription = %subscription, "second subscription for one account: cancelling and refunding it at Stripe");
     let job = CancelStripeSubscription {
         subscription: subscription.clone(),
         refund: true,
@@ -279,7 +280,7 @@ mod tests {
     fn stored(status: SubscriptionStatus, ends_at: Option<OffsetDateTime>) -> Subscription {
         Subscription {
             id: 1,
-            user_id: 1,
+            user_id: UserId::new(1),
             stripe_subscription_id: "sub_1".to_string(),
             plan_key: "pro".to_string(),
             plan_name: "Pro".to_string(),

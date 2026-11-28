@@ -1,3 +1,6 @@
+use std::time::Duration;
+
+use axum::http::StatusCode;
 use axum::http::header::{CACHE_CONTROL, HeaderValue};
 use axum::{Router, middleware};
 use topcoat::asset::AssetBundle;
@@ -5,6 +8,7 @@ use topcoat::router::tower::TowerService;
 use tower::Layer;
 use tower_http::services::ServeDir;
 use tower_http::set_header::{SetResponseHeader, SetResponseHeaderLayer};
+use tower_http::timeout::TimeoutLayer;
 
 use crate::env::App;
 use crate::health;
@@ -12,8 +16,9 @@ use crate::server::request_log::with_request_log;
 use crate::server::security_headers::with_security_headers;
 use crate::web::{CanonicalHost, attach_remote_addr, inject_globals, redirect_to_canonical_host};
 
+const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
 const FONTS_PATH: &str = "/assets/fonts";
-const FONT_CACHE: &str = "public, max-age=86400";
+const FONT_CACHE: &str = "public, max-age=31536000, immutable";
 
 pub fn router(app: App, assets: AssetBundle) -> Router {
     let config = app.config.clone();
@@ -38,4 +43,8 @@ pub fn router(app: App, assets: AssetBundle) -> Router {
 fn fonts() -> SetResponseHeader<ServeDir, HeaderValue> {
     SetResponseHeaderLayer::if_not_present(CACHE_CONTROL, HeaderValue::from_static(FONT_CACHE))
         .layer(ServeDir::new("assets/fonts"))
+}
+
+pub fn request_deadline() -> TimeoutLayer {
+    TimeoutLayer::with_status_code(StatusCode::SERVICE_UNAVAILABLE, REQUEST_DEADLINE)
 }

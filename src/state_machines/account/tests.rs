@@ -11,6 +11,7 @@ use crate::auth::actions::{
 };
 use crate::auth::links::{TokenPurpose, delete_stale_sign_ups};
 use crate::env::{App, Env};
+use crate::ids::UserId;
 use crate::secret::{hash_secret, random_base62};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::model::{AccountStatus, User};
@@ -143,10 +144,13 @@ impl Bench<'_> {
 
     async fn run_registration(&self, event: AccountEvent, email: &str) -> Run {
         let accepted = self.register(email).await;
-        let user_id = sqlx::query_scalar!("SELECT id FROM users WHERE email = $1", email)
-            .fetch_optional(self.db)
-            .await
-            .unwrap();
+        let user_id = sqlx::query_scalar!(
+            r#"SELECT id AS "id: UserId" FROM users WHERE email = $1"#,
+            email
+        )
+        .fetch_optional(self.db)
+        .await
+        .unwrap();
         let (state, after) = match user_id {
             Some(user_id) => (self.state_of(user_id).await, self.snapshot(user_id).await),
             None => (S::New, Snapshot::default()),
@@ -286,7 +290,7 @@ impl Bench<'_> {
     async fn give_device(&self, user: &User) {
         sqlx::query!(
             "INSERT INTO user_devices (public_id, user_id, session_version, user_agent) VALUES ('dev_' || random_base62(20), $1, $2, 'State machine test')",
-            user.id,
+            user.id.get(),
             user.session_version,
         )
         .execute(self.db)
@@ -294,11 +298,11 @@ impl Bench<'_> {
         .unwrap();
     }
 
-    async fn plant_link(&self, purpose: TokenPurpose, user_id: i32) -> String {
+    async fn plant_link(&self, purpose: TokenPurpose, user_id: UserId) -> String {
         let raw = random_base62(32);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
-            user_id,
+            user_id.get(),
             purpose.as_str(),
             hash_secret(&raw),
         )
@@ -308,24 +312,24 @@ impl Bench<'_> {
         raw
     }
 
-    async fn a_week_later(&self, user_id: i32) {
+    async fn a_week_later(&self, user_id: UserId) {
         sqlx::query!(
             "UPDATE users SET created_at = created_at - interval '8 days' WHERE id = $1",
-            user_id
+            user_id.get()
         )
         .execute(self.db)
         .await
         .unwrap();
         sqlx::query!(
             "UPDATE user_tokens SET expires_at = now() - interval '1 second' WHERE user_id = $1",
-            user_id
+            user_id.get()
         )
         .execute(self.db)
         .await
         .unwrap();
     }
 
-    async fn snapshot(&self, user_id: i32) -> Snapshot {
+    async fn snapshot(&self, user_id: UserId) -> Snapshot {
         sqlx::query_as!(
             Snapshot,
             r#"SELECT
@@ -335,18 +339,18 @@ impl Bench<'_> {
                 (SELECT count(*) FROM user_tokens WHERE user_id = $1 AND expires_at > now()) AS "live_links!",
                 (SELECT count(*) FROM user_passkeys WHERE user_id = $1)
                     + (SELECT count(*) FROM api_tokens WHERE user_id = $1) AS "credentials!""#,
-            user_id,
+            user_id.get(),
         )
         .fetch_one(self.db)
         .await
         .unwrap()
     }
 
-    async fn user(&self, user_id: i32) -> Option<User> {
+    async fn user(&self, user_id: UserId) -> Option<User> {
         query_get_user_by_id(user_id, self.db).await.unwrap()
     }
 
-    async fn state_of(&self, user_id: i32) -> AccountState {
+    async fn state_of(&self, user_id: UserId) -> AccountState {
         self.user(user_id).await.as_ref().map_or(S::Deleted, state)
     }
 }
@@ -374,7 +378,7 @@ async fn admin(db: &PgPool) -> Caller {
     let user = active_user("cell-admin@example.test", db).await;
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id
+        user.id.get()
     )
     .execute(db)
     .await

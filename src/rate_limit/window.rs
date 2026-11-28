@@ -42,4 +42,13 @@ impl RateLimits {
     pub(super) async fn record(&self, limit: Limit, key: &str) -> Result<(), sqlx::Error> {
         query_insert_rate_limit_hit(limit.bucket(), key, &self.db).await
     }
+
+    pub(super) async fn record_in(
+        &self,
+        limit: Limit,
+        key: &str,
+        tx: &mut PgConnection,
+    ) -> Result<(), sqlx::Error> {
+        query_insert_rate_limit_hit(limit.bucket(), key, &mut *tx).await
+    }
 }

@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: ApiTokenId\", user_id AS \"user_id: UserId\", scopes AS \"scopes: Vec<ApiScope>\", audience AS \"audience: TokenAudience\" FROM api_tokens WHERE token_hash = $1 AND expires_at > $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ApiTokenId",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id: UserId",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "scopes: Vec<ApiScope>",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "audience: TokenAudience",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bfbf617fe850f9da7c0f10bf064436e0143a683c1b0975823fa12f275a11a8eb"
+}

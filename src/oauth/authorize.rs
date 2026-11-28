@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 use crate::api::scope::ApiScope;
 use crate::env::Env;
+use crate::ids::OAuthClientId;
 use crate::oauth::client::find_client;
 use crate::oauth::queries::{
     NewRequest, RequestRow, RequestStatus, query_get_request, query_insert_request,
@@ -94,7 +95,7 @@ pub async fn start_authorization(
 
 async fn store_request(
     env: &Env<'_>,
-    client_id: i32,
+    client_id: OAuthClientId,
     redirect_uri: &str,
     params: &AuthorizeParams,
 ) -> Result<String, sqlx::Error> {

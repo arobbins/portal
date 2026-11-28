@@ -17,6 +17,7 @@ use sqlx::PgConnection;
 
 use crate::action::{Caller, ForPage};
 use crate::env::{App, Env};
+use crate::ids::UserId;
 use crate::jobs::enqueue;
 use crate::user::queries::query_get_user_by_id;
 use actions::{BillingStatus, StartCheckout, get_billing, start_checkout};
@@ -50,7 +51,7 @@ pub async fn lock_before_deleting(
 }
 
 pub async fn cancel_before_deleting(
-    user_id: i32,
+    user_id: UserId,
     tx: &mut PgConnection,
 ) -> Result<(), sqlx::Error> {
     query_lock_customer_of_user(user_id, &mut *tx).await?;
@@ -65,7 +66,10 @@ pub async fn cancel_before_deleting(
     enqueue(&job, &mut *tx).await
 }
 
-pub async fn follow_email_change(user_id: i32, tx: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub async fn follow_email_change(
+    user_id: UserId,
+    tx: &mut PgConnection,
+) -> Result<(), sqlx::Error> {
     let Some(customer) = query_get_customer_id(user_id, &mut *tx).await? else {
         return Ok(());
     };
@@ -83,7 +87,7 @@ pub async fn subscription_to_cancel(
 
 pub async fn checkout_for_price(
     env: &Env<'_>,
-    user_id: i32,
+    user_id: UserId,
     price: String,
 ) -> topcoat::Result<Option<String>> {
     let Some(user) = query_get_user_by_id(user_id, env.db()).await? else {

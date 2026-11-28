@@ -4,6 +4,7 @@ use topcoat::router::StatusCode;
 
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::auth::password::password_matches;
+use crate::devices::known::browser_for;
 use crate::env::Env;
 use crate::user::model::{AccountStatus, User};
 use crate::user::queries::query_get_user_by_email;
@@ -51,14 +52,23 @@ impl ActionProblem for SignInProblem {
     }
 }
 
-pub async fn sign_in_with_password(env: &Env<'_>, input: &SignIn) -> Outcome<User, SignInProblem> {
+pub async fn sign_in_with_password(
+    env: &Env<'_>,
+    input: &SignIn,
+    known_device: Option<&str>,
+) -> Outcome<User, SignInProblem> {
     if !env.limits().allow_password_submission(env.ip).await? {
         return fail(SignInProblem::TooManyAttempts);
     }
     let Some(email) = parse_email(&input.email) else {
         return fail(SignInProblem::InvalidCredentials);
     };
-    if !env.limits().take_login_attempt(&email, env.ip).await? {
+    let browser = browser_for(env, &email, known_device).await?;
+    if !env
+        .limits()
+        .take_login_attempt(&email, env.ip, browser)
+        .await?
+    {
         return fail(SignInProblem::TooManyAttempts);
     }
 

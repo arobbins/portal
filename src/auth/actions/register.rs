@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::{EMAIL_FIELD, INVALID_EMAIL};
+use super::{EMAIL_FIELD, invalid_email};
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::auth::emails::account_exists_email;
 use crate::auth::handoff::Handoff;
@@ -72,9 +72,7 @@ impl ActionProblem for RegisterProblem {
                 ProblemSpec::new("details_missing", "Please enter your name and email.")
             }
             Self::Name(problem) => problem.spec(),
-            Self::InvalidEmail => {
-                ProblemSpec::new("invalid_email", INVALID_EMAIL).on_field(EMAIL_FIELD)
-            }
+            Self::InvalidEmail => invalid_email(EMAIL_FIELD),
             Self::TooManyAttempts => TooManyAttempts.spec(),
         }
     }

@@ -4,6 +4,7 @@ use sqlx::PgPool;
 use super::*;
 use crate::auth::links::TokenPurpose;
 use crate::env::App;
+use crate::ids::UserId;
 use crate::passkeys::prompt_grant::{PASSKEY_PROMPT_GRANT as GRANT_KEY, PASSKEY_PROMPT_WINDOW};
 use crate::routes::LOGOUT_PATH;
 use crate::secret::{hash_secret, random_base62};
@@ -18,7 +19,7 @@ const WINDOW_SECONDS: i64 = 5 * 60;
 struct Visitor {
     db: PgPool,
     browser: Browser,
-    user_id: i32,
+    user_id: UserId,
     email: String,
     other_email: String,
     password: &'static str,
@@ -38,7 +39,7 @@ async fn every_passkey_prompt_grant_state_and_event_behaves_as_declared(db: PgPo
             let other = active_user(&other_email, &db).await;
             sqlx::query!(
                 "UPDATE users SET passkey_prompt_after = 'infinity' WHERE id = $1",
-                other.id
+                other.id.get()
             )
             .execute(&db)
             .await
@@ -126,11 +127,13 @@ impl Visitor {
                     self.other_email.replace('@', "%40")
                 );
                 let signed_in = redirected(self.browser.post("/login", &form).await);
-                let other_id =
-                    sqlx::query_scalar!("SELECT id FROM users WHERE email = $1", self.other_email)
-                        .fetch_one(&self.db)
-                        .await
-                        .unwrap();
+                let other_id = sqlx::query_scalar!(
+                    r#"SELECT id AS "id: UserId" FROM users WHERE email = $1"#,
+                    self.other_email
+                )
+                .fetch_one(&self.db)
+                .await
+                .unwrap();
                 self.user_id = other_id;
                 signed_in
             }
@@ -152,7 +155,7 @@ impl Visitor {
         let raw = random_base62(32);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
-            self.user_id,
+            self.user_id.get(),
             TokenPurpose::PasswordReset.as_str(),
             hash_secret(&raw),
         )
@@ -177,7 +180,7 @@ impl Visitor {
         let after = if due { None } else { Some("infinity") };
         sqlx::query!(
             "UPDATE users SET passkey_prompt_after = $2::text::timestamptz WHERE id = $1",
-            self.user_id,
+            self.user_id.get(),
             after,
         )
         .execute(&self.db)
@@ -188,7 +191,7 @@ impl Visitor {
     async fn due(&self) -> bool {
         sqlx::query_scalar!(
             r#"SELECT (passkey_prompt_after IS NULL OR passkey_prompt_after <= now()) AS "due!" FROM users WHERE id = $1"#,
-            self.user_id
+            self.user_id.get()
         )
         .fetch_one(&self.db)
         .await
@@ -200,7 +203,7 @@ impl Visitor {
             return S::None;
         };
         let age = self.browser.now().unix_timestamp() - grant["granted_at"].as_i64().unwrap();
-        let fresh = grant["user_id"].as_i64() == Some(i64::from(self.user_id))
+        let fresh = grant["user_id"].as_i64() == Some(i64::from(self.user_id.get()))
             && (0..=WINDOW_SECONDS).contains(&age);
         if fresh { S::Fresh } else { S::Stale }
     }

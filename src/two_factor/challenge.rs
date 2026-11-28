@@ -4,6 +4,7 @@ use tower_sessions::Session;
 
 use crate::devices::lifecycle::SignInMethod;
 use crate::env::{Env, is_within};
+use crate::ids::UserId;
 use crate::user::model::User;
 use crate::user::queries::query_get_user_by_id;
 
@@ -12,7 +13,7 @@ pub const PENDING_WINDOW: time::Duration = time::Duration::minutes(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct PendingSecondFactor {
-    user_id: i32,
+    user_id: UserId,
     session_version: i32,
     started_at: i64,
     method: SignInMethod,

@@ -15,6 +15,7 @@ use super::admin_confirm::admin_confirm_page;
 use super::users_page::admin_users_page;
 use crate::action::{Caller, browser_caller};
 use crate::env::is_within;
+use crate::ids::UserId;
 use crate::permission::Permission;
 use crate::user::model::User;
 use crate::web::{app, session};
@@ -26,7 +27,7 @@ pub const ADMIN_IDLE_LIMIT: Duration = Duration::minutes(15);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct AdminUnlock {
-    user_id: i32,
+    user_id: UserId,
     session_version: i32,
     #[serde(default)]
     admin_since: Option<i64>,

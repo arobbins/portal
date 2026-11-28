@@ -77,9 +77,8 @@ on. They can see and disconnect connected assistants at any time.
   ("by Claude (claude.ai)") where a token's name would appear (server-tested).
 - R12 Connecting an app emails the account "Claude was connected to your account", with
   the granted scopes and a link to `/account/developer#connected-apps`.
-- R13 A password reset or signing out everywhere (the person's own "Sign out other
-  devices", or an admin's) disconnects every app; a routine
-  password change keeps them. A disabled account's apps stop working; deleting the
+- R13 A password change, a password reset or signing out everywhere (the person's
+  own "Sign out other devices", or an admin's) disconnects every app. A disabled account's apps stop working; deleting the
   account deletes them (server-tested for disabled and deleted).
 - R14 Hand-made API and MCP tokens keep working exactly as today.
 
@@ -143,9 +142,9 @@ approvals; social sign-in; device-code flow for assistants without a browser.
   password, then they land on the approval screen and connecting works. (covers R8)
 - S8 Given a person connects an app, then they receive "<name> was connected to your
   account" listing the scopes and linking to Connected apps. (covers R12)
-- S9 Given a connected app, when the person changes their password, then it still
-  works; when they sign out everywhere, or reset their password, then its tokens stop
-  working and Connected apps says "No apps connected." (covers R13)
+- S9 Given a connected app, when the person changes their password, signs out
+  everywhere, or resets their password, then its tokens stop working and Connected
+  apps says "No apps connected." (covers R13)
 - S10 Given a token from sign-in, when it's used on `/api/v1`, then it's refused; a
   hand-made MCP token still works on `/mcp`. (covers R9, R14)
 - S11 Given a signed-out person with an account, when a client sends them to authorize,

@@ -1,6 +1,7 @@
 use sqlx::{PgPool, Postgres, migrate::MigrateDatabase};
 
 use crate::auth::password::hash_password;
+use crate::ids::UserId;
 use crate::passkeys::actions::never_prompt_for_passkeys;
 use crate::user::queries::{NewUser, query_insert_user, query_set_password_and_verify_user};
 
@@ -78,10 +79,10 @@ fn database_name(database_url: &str) -> &str {
     path.split('?').next().unwrap_or_default()
 }
 
-async fn query_make_admin(user_id: i32, db: &PgPool) -> Result<(), sqlx::Error> {
+async fn query_make_admin(user_id: UserId, db: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user_id
+        user_id.get()
     )
     .execute(db)
     .await?;

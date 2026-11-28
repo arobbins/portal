@@ -11,6 +11,7 @@ use crate::billing::queries::{
 };
 use crate::billing::subscription::{Subscription, SubscriptionStatus};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::permission::Permission;
 use crate::time_zone::Zone;
 
@@ -125,7 +126,7 @@ pub struct AdminBilling {
 pub async fn admin_billing(
     env: &Env<'_>,
     caller: &Caller,
-    user_id: i32,
+    user_id: UserId,
 ) -> ActionResult<AdminBilling, Infallible> {
     authorize!(caller.require(Permission::AdministerUsers));
     let current = query_get_current_subscription(user_id, env.db()).await?;

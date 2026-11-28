@@ -1,18 +1,22 @@
 use axum::http::HeaderMap;
 use axum::http::header::COOKIE;
+use sqlx::PgConnection;
 use time::Duration;
 
 use super::emails::{SignInNotice, new_sign_in_email};
 use super::lifecycle::SignInMethod;
 use super::queries::{
-    query_delete_stale_known_devices, query_insert_known_device, query_touch_known_device,
+    query_delete_known_devices, query_delete_stale_known_devices, query_insert_known_device,
+    query_is_known_device, query_touch_known_device,
 };
 use super::user_agent::describe_user_agent;
 use crate::account::tabs::AccountSection;
 use crate::env::{App, Env};
+use crate::ids::UserId;
 use crate::jobs::enqueue;
 use crate::mail::SendEmail;
 use crate::preferences::notifications::{NotificationTopic, wants};
+use crate::rate_limit::Browser;
 use crate::secret::{hash_secret, random_base62};
 use crate::user::model::User;
 
@@ -49,6 +53,22 @@ fn alerts_for(method: SignInMethod) -> bool {
         SignInMethod::Password | SignInMethod::Passkey => true,
         SignInMethod::PasswordReset | SignInMethod::NewAccount => false,
     }
+}
+
+pub async fn browser_for(
+    env: &Env<'_>,
+    email: &str,
+    token: Option<&str>,
+) -> Result<Browser, sqlx::Error> {
+    let Some(token) = token.filter(|token| is_well_formed(token)) else {
+        return Ok(Browser::Unknown);
+    };
+    let known = query_is_known_device(email, &hash_secret(token), env.db()).await?;
+    Ok(if known {
+        Browser::Known
+    } else {
+        Browser::Unknown
+    })
 }
 
 pub async fn recognize_device(
@@ -89,6 +109,10 @@ pub async fn recognize_device(
     tx.commit().await?;
 
     Ok(token)
+}
+
+pub async fn forget_devices_of(user_id: UserId, tx: &mut PgConnection) -> Result<u64, sqlx::Error> {
+    query_delete_known_devices(user_id, &mut *tx).await
 }
 
 pub async fn forget_unseen_devices(app: &App) -> Result<u64, sqlx::Error> {

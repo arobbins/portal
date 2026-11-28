@@ -200,6 +200,7 @@ mod tests {
     use super::*;
     use crate::action::{Channel, Denied};
     use crate::api_tokens::testing::{delete_token, issue_token};
+    use crate::ids::ApiTokenId;
     use crate::rate_limit::BAD_API_TOKEN_WINDOW_MINUTES;
 
     use crate::user::model::User;
@@ -210,7 +211,7 @@ mod tests {
         scopes: &[&str],
         expires_in: time::Duration,
         db: &PgPool,
-    ) -> (String, i32, String) {
+    ) -> (String, ApiTokenId, String) {
         let token = issue_token(user.id, scopes, expires_in, db).await;
         (token.raw, token.id, token.public_id)
     }
@@ -308,7 +309,7 @@ mod tests {
         let (raw, _, _) = issue(&user, &["profile:read"], time::Duration::days(1), &db).await;
         sqlx::query!(
             "UPDATE users SET disabled_at = now() WHERE id = $1",
-            user.id
+            user.id.get()
         )
         .execute(&db)
         .await
@@ -327,7 +328,7 @@ mod tests {
             issue(&user, &["profile:read"], time::Duration::days(1), &db).await;
         sqlx::query!(
             "UPDATE api_tokens SET created_at = now() - interval '2 days', expires_at = now() - interval '1 second' WHERE id = $1",
-            expired_id,
+            expired_id.get(),
         )
         .execute(&db)
         .await

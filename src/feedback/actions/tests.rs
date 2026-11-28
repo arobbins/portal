@@ -6,6 +6,7 @@ use super::*;
 use crate::action::{ActionError, Caller, Denied};
 use crate::env::App;
 use crate::feedback::queries::query_list_recent_api_feedback;
+use crate::ids::{ApiTokenId, UserId};
 use crate::rate_limit::FEEDBACK_PER_TOKEN_PER_HOUR;
 use crate::secret::PublicIdKind;
 use crate::user::model::User;
@@ -22,13 +23,13 @@ fn feedback(message: &str) -> SendApiFeedback {
 }
 
 fn bare_token(user: &Arc<User>) -> Caller {
-    Caller::api_token(user.clone(), 1, Vec::new())
+    Caller::api_token(user.clone(), ApiTokenId::new(1), Vec::new())
 }
 
-async fn event_kinds(user_id: i32, db: &PgPool) -> Vec<String> {
+async fn event_kinds(user_id: UserId, db: &PgPool) -> Vec<String> {
     sqlx::query_scalar!(
         "SELECT kind FROM account_events WHERE user_id = $1 ORDER BY id",
-        user_id
+        user_id.get()
     )
     .fetch_all(db)
     .await

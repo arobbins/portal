@@ -12,6 +12,7 @@ use crate::auth::actions::{ChangePassword, change_password};
 use crate::auth::queries::{NewUserToken, query_insert_user_token};
 use crate::devices::lifecycle::{SignInMethod, keep_device, start_device};
 use crate::env::App;
+use crate::ids::UserId;
 use crate::oauth::testing::{app_still_works, connect_test_app};
 use crate::two_factor::actions::{
     EnableTwoFactor, SecondFactorProblem, enable_two_factor, verify_second_factor,
@@ -48,7 +49,7 @@ async fn a_password_reset_disconnects_every_app(db: PgPool) {
     assert!(!app_still_works(&app, &tokens).await);
     let detail = sqlx::query_scalar!(
         "SELECT detail FROM account_events WHERE user_id = $1 AND kind = 'password_reset'",
-        user.id
+        user.id.get()
     )
     .fetch_one(&db)
     .await
@@ -57,26 +58,36 @@ async fn a_password_reset_disconnects_every_app(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_routine_password_change_keeps_every_app(db: PgPool) {
+async fn a_password_change_disconnects_every_app_and_revokes_every_token(db: PgPool) {
     let app = App::for_tests(db.clone());
     let env = app.env(None);
     let user = active_user("routine@example.test", &db).await;
     let (_, tokens) = connect_test_app(&app, &user, &[ApiScope::ProfileRead]).await;
+    issue_token(user.id, &["profile:read"], time::Duration::days(1), &db).await;
     let input = ChangePassword {
         current_password: TEST_PASSWORD.to_string(),
         password: NEW_PASSWORD.to_string(),
         confirm_password: NEW_PASSWORD.to_string(),
     };
 
-    change_password(&env, &Caller::browser(user), &input)
+    change_password(&env, &Caller::browser(user.clone()), &input)
         .await
         .unwrap()
         .unwrap();
 
-    assert!(app_still_works(&app, &tokens).await);
+    assert!(!app_still_works(&app, &tokens).await);
+    let detail = sqlx::query_scalar!(
+        "SELECT detail FROM account_events WHERE user_id = $1 AND kind = 'password_changed'",
+        user.id.get()
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(detail["api_tokens_revoked"], json!(1));
+    assert_eq!(detail["apps_disconnected"], json!(1));
 }
 
-async fn insert_link(user_id: i32, purpose: TokenPurpose, db: &PgPool) {
+async fn insert_link(user_id: UserId, purpose: TokenPurpose, db: &PgPool) {
     let link = NewUserToken {
         user_id,
         purpose,
@@ -112,7 +123,7 @@ async fn a_verification_link_cannot_set_an_active_users_password(db: PgPool) {
     .unwrap();
 
     assert_eq!(outcome.unwrap_err(), LinkPasswordProblem::ExpiredLink);
-    let password = sqlx::query_scalar!("SELECT password FROM users WHERE id = $1", user.id)
+    let password = sqlx::query_scalar!("SELECT password FROM users WHERE id = $1", user.id.get())
         .fetch_one(&db)
         .await
         .unwrap();
@@ -151,10 +162,10 @@ async fn a_password_change_refuses_earlier_reset_links(db: PgPool) {
     assert_eq!(outcome.unwrap_err(), LinkPasswordProblem::ExpiredLink);
 }
 
-async fn device_count(user_id: i32, db: &PgPool) -> i64 {
+async fn device_count(user_id: UserId, db: &PgPool) -> i64 {
     sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM user_devices WHERE user_id = $1"#,
-        user_id
+        user_id.get()
     )
     .fetch_one(db)
     .await
@@ -256,7 +267,7 @@ fn from(last: u8) -> Option<IpAddr> {
     Some(IpAddr::V4(Ipv4Addr::new(203, 0, 113, last)))
 }
 
-async fn insert_reset_link(user_id: i32, raw: &str, db: &PgPool) {
+async fn insert_reset_link(user_id: UserId, raw: &str, db: &PgPool) {
     let link = NewUserToken {
         user_id,
         purpose: TokenPurpose::PasswordReset,
@@ -279,7 +290,7 @@ async fn reset_is_valid(env: &Env<'_>, raw: &str) -> bool {
         .unwrap()
 }
 
-async fn count(sql: &str, user_id: i32, db: &PgPool) -> i64 {
+async fn count(sql: &str, user_id: UserId, db: &PgPool) -> i64 {
     sqlx::query_scalar(sql)
         .bind(user_id)
         .fetch_one(db)
@@ -544,9 +555,35 @@ async fn too_many_password_submissions_from_one_ip_keep_the_link_unused(db: PgPo
         .await
         .unwrap();
     assert!(still_valid);
-    let password = sqlx::query_scalar!("SELECT password FROM users WHERE id = $1", user.id)
+    let password = sqlx::query_scalar!("SELECT password FROM users WHERE id = $1", user.id.get())
         .fetch_one(&db)
         .await
         .unwrap();
     assert_eq!(password, user.password);
+}
+
+#[sqlx::test]
+async fn a_link_expires_by_the_apps_clock(db: PgPool) {
+    let issued = time::OffsetDateTime::now_utc();
+    let user = active_user("clock@example.test", &db).await;
+    let reset = NewUserToken {
+        user_id: user.id,
+        purpose: TokenPurpose::PasswordReset,
+        token_hash: &hash_secret(RAW_TOKEN),
+        payload: None,
+        expires_at: issued + TokenPurpose::PasswordReset.lifetime(),
+    };
+    query_insert_user_token(&reset, &db).await.unwrap();
+    let at = |after: time::Duration| App {
+        clock: crate::env::Clock::Fixed(issued + after),
+        ..App::for_tests(db.clone())
+    };
+    let valid = async |app: App| {
+        link_is_valid(&app.env(None), TokenPurpose::PasswordReset, RAW_TOKEN)
+            .await
+            .unwrap()
+    };
+
+    assert!(valid(at(time::Duration::minutes(59))).await);
+    assert!(!valid(at(time::Duration::minutes(61))).await);
 }

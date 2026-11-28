@@ -11,6 +11,7 @@ pub enum KnownEvent {
     SignIn,
     SignInWithAlertsOff,
     ResetFromEmail,
+    PasswordChanged,
     ClearCookies,
     UnusedFor400Days,
 }
@@ -29,6 +30,7 @@ pub const KNOWN_DEVICE: Machine<KnownState, KnownEvent> = Machine {
         E::SignIn,
         E::SignInWithAlertsOff,
         E::ResetFromEmail,
+        E::PasswordChanged,
         E::ClearCookies,
         E::UnusedFor400Days,
     ],
@@ -44,6 +46,11 @@ pub const KNOWN_DEVICE: Machine<KnownState, KnownEvent> = Machine {
             caller: RECOGNIZE,
             query: "query_insert_known_device",
             events: &[E::SignIn, E::SignInWithAlertsOff, E::ResetFromEmail],
+        },
+        Writer {
+            caller: "src/devices/known.rs:forget_devices_of",
+            query: "query_delete_known_devices",
+            events: &[E::PasswordChanged, E::ResetFromEmail],
         },
         Writer {
             caller: "src/devices/known.rs:forget_unseen_devices",
@@ -63,8 +70,8 @@ pub fn expect(from: KnownState, event: KnownEvent) -> Expect<KnownState> {
     use Expect::{Moves, Refused};
     match (from, event) {
         (_, E::SignIn | E::SignInWithAlertsOff | E::ResetFromEmail) => Moves(S::Known),
-        (S::Unknown, E::ClearCookies | E::UnusedFor400Days) => Refused,
-        (S::Known, E::ClearCookies | E::UnusedFor400Days) => Moves(S::Unknown),
+        (S::Unknown, E::PasswordChanged | E::ClearCookies | E::UnusedFor400Days) => Refused,
+        (S::Known, E::PasswordChanged | E::ClearCookies | E::UnusedFor400Days) => Moves(S::Unknown),
     }
 }
 
@@ -90,6 +97,7 @@ impl Labeled for KnownEvent {
             E::SignIn => "sign_in",
             E::SignInWithAlertsOff => "sign_in_with_alerts_off",
             E::ResetFromEmail => "reset_from_email",
+            E::PasswordChanged => "password_changed",
             E::ClearCookies => "clear_cookies",
             E::UnusedFor400Days => "unused_for_400_days",
         }
@@ -100,6 +108,7 @@ impl Labeled for KnownEvent {
             E::SignIn => "Signs in with the password",
             E::SignInWithAlertsOff => "Turns sign-in alerts off, then signs in",
             E::ResetFromEmail => "Resets the password from an emailed link",
+            E::PasswordChanged => "The password is changed from a signed-in device",
             E::ClearCookies => "Clears the browser's cookies",
             E::UnusedFor400Days => "Not seen for 401 days, then cleanup runs",
         }

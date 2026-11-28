@@ -65,7 +65,7 @@ pub async fn delete_account(
         return Err(topcoat::Error::msg("signed-in user no longer exists"));
     }
     tx.commit().await?;
-    tracing::info!(user_id = user.id, "account deleted");
+    tracing::info!(user_id = user.id.get(), "account deleted");
 
     Ok(Ok(()))
 }

@@ -106,6 +106,7 @@ test("an admin sorts the users table by a column and keeps the sort while search
     await expect(
       page.getByText("Check your inbox"),
     ).toBeVisible();
+    await waitForEmails(email);
   }
   await openAdmin(page);
   const listed = () =>

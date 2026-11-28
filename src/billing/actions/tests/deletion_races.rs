@@ -1,5 +1,6 @@
 use sqlx::{PgPool, Postgres, Transaction};
 
+use crate::ids::UserId;
 use crate::jobs::Job;
 
 use super::deletion::{confirmed, queued_cancellations};
@@ -21,11 +22,11 @@ async fn webhook_holding_customer(db: &PgPool) -> Transaction<'static, Postgres>
     webhook
 }
 
-async fn record_subscription(mut webhook: Transaction<'_, Postgres>, user_id: i32, id: &str) {
+async fn record_subscription(mut webhook: Transaction<'_, Postgres>, user_id: UserId, id: &str) {
     sqlx::query!(
         "INSERT INTO subscriptions (user_id, stripe_subscription_id, plan_key, plan_name, price_id, status, current_period_end, last_event_at)
         VALUES ($1, $2, 'pro', 'Pro', 'price_pro', 'active', now(), now())",
-        user_id,
+        user_id.get(),
         id,
     )
     .execute(&mut *webhook)
@@ -38,7 +39,7 @@ async fn admin_caller(db: &PgPool) -> Caller {
     let boss = active_user("boss@example.test", db).await;
     sqlx::query!(
         "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        boss.id
+        boss.id.get()
     )
     .execute(db)
     .await

@@ -16,6 +16,7 @@ on first use), Postgres 17 and Node 22 (for the browser tests only).
 cargo install sqlx-cli --version 0.9.0 --locked
 cargo install topcoat-cli --version 0.12.1 --locked
 cargo install cargo-deny --version 0.22.2 --locked
+cargo install cargo-machete --version 0.10.1 --locked
 
 cp .env.example .env
 sqlx database create

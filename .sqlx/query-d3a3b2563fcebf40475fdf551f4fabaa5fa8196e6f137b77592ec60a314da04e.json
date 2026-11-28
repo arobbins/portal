@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT channel, api_token_id AS \"api_token_id: ApiTokenId\", detail FROM account_events WHERE user_id = $1 ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "channel",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "api_token_id: ApiTokenId",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "detail",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "d3a3b2563fcebf40475fdf551f4fabaa5fa8196e6f137b77592ec60a314da04e"
+}

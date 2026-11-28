@@ -5,6 +5,7 @@ use sqlx::PgPool;
 use super::*;
 use crate::action::{Caller, Denied};
 use crate::api::scope::ApiScope;
+use crate::ids::ApiTokenId;
 use crate::permission::TokenAccess;
 use crate::server::tools::tools;
 use crate::state_machines::testing::admin_caller;
@@ -64,9 +65,21 @@ fn caller_of(kind: CallerState, subscriber: &Arc<User>, admin: &Arc<User>) -> Ca
     match kind {
         C::SubscriberBrowser => Caller::browser(subscriber.clone()),
         C::AdminBrowser => Caller::browser(admin.clone()),
-        C::ReadToken => Caller::api_token(subscriber.clone(), 1, vec![ApiScope::ProfileRead]),
-        C::WriteToken => Caller::api_token(subscriber.clone(), 2, vec![ApiScope::ProfileWrite]),
-        C::AdminWriteToken => Caller::api_token(admin.clone(), 3, vec![ApiScope::ProfileWrite]),
+        C::ReadToken => Caller::api_token(
+            subscriber.clone(),
+            ApiTokenId::new(1),
+            vec![ApiScope::ProfileRead],
+        ),
+        C::WriteToken => Caller::api_token(
+            subscriber.clone(),
+            ApiTokenId::new(2),
+            vec![ApiScope::ProfileWrite],
+        ),
+        C::AdminWriteToken => Caller::api_token(
+            admin.clone(),
+            ApiTokenId::new(3),
+            vec![ApiScope::ProfileWrite],
+        ),
         other => panic!("{other:?} isn't a caller"),
     }
 }

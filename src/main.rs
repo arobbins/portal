@@ -16,6 +16,7 @@ mod env;
 mod feedback;
 mod flash;
 mod health;
+mod ids;
 mod jobs;
 mod layout;
 mod listing;
@@ -46,6 +47,8 @@ mod web;
 
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
+use config::LogFormat;
+
 enum Command {
     Serve,
     Work,
@@ -70,8 +73,8 @@ impl Command {
 
 #[tokio::main]
 async fn main() {
-    init_tracing();
     dotenvy::dotenv().ok();
+    init_tracing(LogFormat::from_env());
 
     match Command::from_args() {
         Command::Serve => server::serve().await,
@@ -86,11 +89,14 @@ async fn main() {
     }
 }
 
-fn init_tracing() {
+fn init_tracing(format: LogFormat) {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| format!("{}=info,tower_http=info", env!("CARGO_CRATE_NAME")).into());
-    tracing_subscriber::registry()
-        .with(filter)
-        .with(tracing_subscriber::fmt::layer())
-        .init();
+    let registry = tracing_subscriber::registry().with(filter);
+    match format {
+        LogFormat::Text => registry.with(tracing_subscriber::fmt::layer()).init(),
+        LogFormat::Json => registry
+            .with(tracing_subscriber::fmt::layer().json())
+            .init(),
+    }
 }

@@ -55,7 +55,7 @@ async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                 <meta name="color-scheme" content=(theme.color_scheme())>
                 <link href=(STYLESHEET) rel="stylesheet">
                 <script src=(THEME_SCRIPT)></script>
-                <script src=(PASSKEYS_SCRIPT)></script>
+                <script src=(PASSKEYS_SCRIPT) defer=(true)></script>
                 <script src=(TIME_ZONE_SCRIPT) defer=(true)></script>
                 topcoat::runtime::script()
             </head>

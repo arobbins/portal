@@ -1,11 +1,15 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 use lightningcss::bundler::{Bundler, FileProvider};
 use lightningcss::stylesheet::{MinifyOptions, ParserFlags, ParserOptions, PrinterOptions};
 use lightningcss::targets::{Browsers, Targets};
 
+const FONTS_DIR: &str = "assets/fonts";
+
 fn main() {
     println!("cargo:rerun-if-changed=assets/css");
+    println!("cargo:rerun-if-changed={FONTS_DIR}");
     println!("cargo:rerun-if-changed=migrations");
 
     let targets = Targets::from(Browsers {
@@ -39,5 +43,21 @@ fn main() {
         .expect("failed to serialize css");
 
     std::fs::create_dir_all("assets/dist").expect("failed to create assets/dist");
-    std::fs::write("assets/dist/app.css", output.code).expect("failed to write bundle");
+    std::fs::write("assets/dist/app.css", with_font_versions(output.code))
+        .expect("failed to write bundle");
+}
+
+fn with_font_versions(mut css: String) -> String {
+    let fonts = std::fs::read_dir(FONTS_DIR).expect("failed to list fonts");
+    for font in fonts {
+        let font = font.expect("failed to read a font entry");
+        let name = font.file_name().to_string_lossy().into_owned();
+        let bytes = std::fs::read(font.path()).expect("failed to read a font");
+        let mut hasher = DefaultHasher::new();
+        bytes.hash(&mut hasher);
+        let address = format!("url(/{FONTS_DIR}/{name}");
+        let versioned = format!("{address}?v={:016x}", hasher.finish());
+        css = css.replace(&format!("{address})"), &format!("{versioned})"));
+    }
+    css
 }

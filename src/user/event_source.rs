@@ -1,9 +1,10 @@
 use crate::action::{Caller, Channel};
+use crate::ids::{ApiTokenId, UserId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventChannel {
     Browser,
-    ApiToken(i32),
+    ApiToken(ApiTokenId),
     App,
     Admin,
     Console,
@@ -22,14 +23,14 @@ impl EventChannel {
         }
     }
 
-    pub fn api_token_id(self) -> Option<i32> {
+    pub fn api_token_id(self) -> Option<ApiTokenId> {
         match self {
             Self::ApiToken(id) => Some(id),
             _ => None,
         }
     }
 
-    pub fn parse(channel: &str, api_token_id: Option<i32>) -> Option<Self> {
+    pub fn parse(channel: &str, api_token_id: Option<ApiTokenId>) -> Option<Self> {
         match (channel, api_token_id) {
             ("api_token", Some(id)) => Some(Self::ApiToken(id)),
             ("browser", None) => Some(Self::Browser),
@@ -43,7 +44,7 @@ impl EventChannel {
 }
 
 pub struct EventSource {
-    pub user_id: i32,
+    pub user_id: UserId,
     pub channel: EventChannel,
     pub app: Option<String>,
 }
@@ -62,7 +63,7 @@ impl EventSource {
         }
     }
 
-    pub fn browser(user_id: i32) -> Self {
+    pub fn browser(user_id: UserId) -> Self {
         Self {
             user_id,
             channel: EventChannel::Browser,
@@ -70,7 +71,7 @@ impl EventSource {
         }
     }
 
-    pub fn app(user_id: i32, label: String) -> Self {
+    pub fn app(user_id: UserId, label: String) -> Self {
         Self {
             user_id,
             channel: EventChannel::App,
@@ -78,7 +79,7 @@ impl EventSource {
         }
     }
 
-    pub fn admin(user_id: i32) -> Self {
+    pub fn admin(user_id: UserId) -> Self {
         Self {
             user_id,
             channel: EventChannel::Admin,
@@ -86,7 +87,7 @@ impl EventSource {
         }
     }
 
-    pub fn stripe(user_id: i32) -> Self {
+    pub fn stripe(user_id: UserId) -> Self {
         Self {
             user_id,
             channel: EventChannel::Stripe,
@@ -94,7 +95,7 @@ impl EventSource {
         }
     }
 
-    pub fn console(user_id: i32) -> Self {
+    pub fn console(user_id: UserId) -> Self {
         Self {
             user_id,
             channel: EventChannel::Console,

@@ -1,6 +1,8 @@
 use sqlx::PgConnection;
 use time::{Duration, OffsetDateTime};
+use topcoat::router::StatusCode;
 
+use crate::action::ProblemSpec;
 use crate::auth::emails::register_verification_email;
 use crate::auth::queries::{
     NewUserToken, query_delete_all_user_tokens, query_delete_expired_user_tokens,
@@ -8,6 +10,7 @@ use crate::auth::queries::{
 };
 use crate::config::Config;
 use crate::env::App;
+use crate::ids::UserId;
 use crate::jobs::enqueue;
 use crate::mail::{Email, SendEmail};
 use crate::secret::{hash_secret, random_base62};
@@ -67,8 +70,16 @@ impl TokenPurpose {
     }
 }
 
+pub fn expired_link() -> ProblemSpec {
+    ProblemSpec::new(
+        "link_expired",
+        "This link is invalid or has already been used.",
+    )
+    .with_status(StatusCode::BAD_REQUEST)
+}
+
 pub struct NewLink<'a> {
-    pub user_id: i32,
+    pub user_id: UserId,
     pub purpose: TokenPurpose,
     pub payload: Option<&'a str>,
     pub email: &'a (dyn Fn(&str) -> Email + Sync),
@@ -92,7 +103,7 @@ async fn email_user_link_in(
 
 pub async fn queue_verification_link(
     app: &App,
-    user_id: i32,
+    user_id: UserId,
     email: &str,
     tx: &mut PgConnection,
 ) -> Result<(), sqlx::Error> {
@@ -107,7 +118,7 @@ pub async fn queue_verification_link(
 
 pub async fn send_verification_link(
     app: &App,
-    user_id: i32,
+    user_id: UserId,
     email: &str,
 ) -> Result<(), sqlx::Error> {
     send_verification_link_for(app, user_id, email, None).await
@@ -115,7 +126,7 @@ pub async fn send_verification_link(
 
 pub async fn send_verification_link_for(
     app: &App,
-    user_id: i32,
+    user_id: UserId,
     email: &str,
     chosen_price: Option<&str>,
 ) -> Result<(), sqlx::Error> {
@@ -131,16 +142,16 @@ pub async fn send_verification_link_for(
     .await
 }
 
-pub async fn delete_every_link(user_id: i32, tx: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub async fn delete_every_link(user_id: UserId, tx: &mut PgConnection) -> Result<(), sqlx::Error> {
     query_delete_all_user_tokens(user_id, &mut *tx).await
 }
 
 pub async fn delete_stale_sign_ups(app: &App) -> Result<(u64, u64), sqlx::Error> {
-    let links = query_delete_expired_user_tokens(&app.db).await?;
+    let links = query_delete_expired_user_tokens(app.clock.now(), &app.db).await?;
     let cutoff = app.clock.now() - ABANDONED_SIGN_UP_AGE;
     let mut tx = app.db.begin().await?;
-    let candidates = query_lock_abandoned_signups(cutoff, &mut *tx).await?;
-    let sign_ups = query_delete_abandoned_signups(&candidates, &mut *tx).await?;
+    let candidates = query_lock_abandoned_signups(cutoff, app.clock.now(), &mut *tx).await?;
+    let sign_ups = query_delete_abandoned_signups(&candidates, app.clock.now(), &mut *tx).await?;
     tx.commit().await?;
     Ok((links, sign_ups))
 }
@@ -172,7 +183,7 @@ mod tests {
     use crate::user::testing::activate;
     use sqlx::PgPool;
 
-    async fn insert_user(email: &str, days_old: i64, db: &PgPool) -> i32 {
+    async fn insert_user(email: &str, days_old: i64, db: &PgPool) -> UserId {
         let new_user = NewUser {
             name: "Tester",
             email,
@@ -181,7 +192,7 @@ mod tests {
         sqlx::query!(
             "UPDATE users SET created_at = now() - make_interval(days => $1) WHERE id = $2",
             days_old as i32,
-            user_id,
+            user_id.get(),
         )
         .execute(db)
         .await
@@ -189,7 +200,7 @@ mod tests {
         user_id
     }
 
-    async fn insert_token(user_id: i32, hash: &str, expired: bool, db: &PgPool) {
+    async fn insert_token(user_id: UserId, hash: &str, expired: bool, db: &PgPool) {
         let token = NewUserToken {
             user_id,
             purpose: TokenPurpose::EmailVerification,
@@ -209,7 +220,7 @@ mod tests {
         }
     }
 
-    async fn exists(user_id: i32, db: &PgPool) -> bool {
+    async fn exists(user_id: UserId, db: &PgPool) -> bool {
         query_get_user_by_id(user_id, db).await.unwrap().is_some()
     }
 

@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 
 use crate::action::{ActionResult, Caller, authorize};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::permission::Permission;
 use crate::preferences::newsletters::{Newsletter, subscribed};
 use crate::preferences::queries::{
@@ -105,7 +106,7 @@ pub async fn update_newsletters(
 }
 
 async fn read_settings(
-    user_id: i32,
+    user_id: UserId,
     conn: &mut PgConnection,
 ) -> Result<NewsletterSettings, sqlx::Error> {
     Ok(NewsletterSettings {

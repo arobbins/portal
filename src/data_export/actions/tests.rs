@@ -8,6 +8,7 @@ use crate::api::scope::ApiScope;
 use crate::api_tokens::testing::issue_token;
 use crate::auth::password::CurrentPasswordProblem;
 use crate::env::{App, Clock};
+use crate::ids::{ApiTokenId, UserId};
 use crate::oauth::testing::{connect_named_app, connect_test_app};
 use crate::rate_limit::EXPORTS_PER_ACCOUNT_PER_HOUR;
 use crate::user::testing::{TEST_PASSWORD, active_user};
@@ -18,10 +19,10 @@ fn with_password(password: &str) -> ExportData {
     }
 }
 
-async fn recorded(user_id: i32, db: &PgPool) -> (i64, i64) {
+async fn recorded(user_id: UserId, db: &PgPool) -> (i64, i64) {
     let events = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM account_events WHERE user_id = $1 AND kind = 'data_exported'"#,
-        user_id
+        user_id.get()
     )
     .fetch_one(db)
     .await
@@ -94,7 +95,7 @@ async fn a_confirmed_export_is_recorded_and_emailed(db: PgPool) {
 async fn an_api_token_can_never_export(db: PgPool) {
     let user = active_user("token@example.test", &db).await;
     let app = App::for_tests(db.clone());
-    let caller = Caller::api_token(user.clone(), 1, ApiScope::ALL.to_vec());
+    let caller = Caller::api_token(user.clone(), ApiTokenId::new(1), ApiScope::ALL.to_vec());
 
     let outcome = export_data(&app.env(None), &caller, &with_password(TEST_PASSWORD), None)
         .await
@@ -158,15 +159,17 @@ async fn an_account_exports_at_most_five_times_an_hour(db: PgPool) {
 async fn no_secret_ever_reaches_the_export(db: PgPool) {
     let user = active_user("secrets@example.test", &db).await;
     let token = issue_token(user.id, &["profile:read"], time::Duration::days(30), &db).await;
-    let token_hash =
-        sqlx::query_scalar!("SELECT token_hash FROM api_tokens WHERE id = $1", token.id)
-            .fetch_one(&db)
-            .await
-            .unwrap();
+    let token_hash = sqlx::query_scalar!(
+        "SELECT token_hash FROM api_tokens WHERE id = $1",
+        token.id.get()
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
     let two_factor_secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
     sqlx::query!(
         "INSERT INTO user_two_factor (user_id, secret) VALUES ($1, $2)",
-        user.id,
+        user.id.get(),
         two_factor_secret
     )
     .execute(&db)

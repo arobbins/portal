@@ -2,6 +2,7 @@ use serde_json::json;
 use sqlx::PgConnection;
 
 use crate::env::Env;
+use crate::ids::ConnectionId;
 use crate::oauth::app_label;
 use crate::oauth::queries::{
     EndedConnection, query_delete_connection_by_id, query_get_token_owner,
@@ -9,7 +10,7 @@ use crate::oauth::queries::{
 use crate::oauth::secrets::SecretKind;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 
-pub async fn end_connection(env: &Env<'_>, connection_id: i32) -> topcoat::Result<()> {
+pub async fn end_connection(env: &Env<'_>, connection_id: ConnectionId) -> topcoat::Result<()> {
     let mut tx = env.db().begin().await?;
     if let Some(ended) = query_delete_connection_by_id(connection_id, &mut *tx).await? {
         let label = app_label(&ended.name, &ended.return_host);

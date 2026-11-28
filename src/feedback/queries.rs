@@ -3,11 +3,13 @@ use time::OffsetDateTime;
 
 use super::actions::FeedbackCategory;
 
+use crate::ids::{ApiTokenId, ConnectionId, UserId};
+
 pub struct NewFeedback<'a> {
     pub public_id: &'a str,
-    pub user_id: i32,
-    pub api_token_id: Option<i32>,
-    pub connection_id: Option<i32>,
+    pub user_id: UserId,
+    pub api_token_id: Option<ApiTokenId>,
+    pub connection_id: Option<ConnectionId>,
     pub category: FeedbackCategory,
     pub endpoint: Option<&'a str>,
     pub problem_code: Option<&'a str>,
@@ -23,14 +25,14 @@ pub async fn query_insert_api_feedback(
         "INSERT INTO api_feedback (public_id, user_id, token_public_id, connection_public_id, category, endpoint, problem_code, request_id, message)
          VALUES ($1, $2, (SELECT public_id FROM api_tokens WHERE id = $3 AND user_id = $2), (SELECT public_id FROM oauth_connections WHERE id = $9 AND user_id = $2), $4, $5, $6, $7, $8)",
         feedback.public_id,
-        feedback.user_id,
-        feedback.api_token_id,
+        feedback.user_id.get(),
+        feedback.api_token_id.map(|id| id.get()),
         feedback.category.as_str(),
         feedback.endpoint,
         feedback.problem_code,
         feedback.request_id,
         feedback.message,
-        feedback.connection_id,
+        feedback.connection_id.map(|id| id.get()),
     )
     .execute(db)
     .await?;
@@ -70,7 +72,7 @@ pub async fn query_list_recent_api_feedback(
 }
 
 pub async fn query_list_user_api_feedback(
-    user_id: i32,
+    user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<FeedbackRow>, sqlx::Error> {
     sqlx::query_as!(
@@ -80,7 +82,7 @@ pub async fn query_list_user_api_feedback(
            FROM api_feedback f JOIN users u ON u.id = f.user_id
            WHERE f.user_id = $1
            ORDER BY f.created_at DESC, f.id DESC"#,
-        user_id,
+        user_id.get(),
     )
     .fetch_all(db)
     .await

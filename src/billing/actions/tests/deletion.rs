@@ -58,7 +58,7 @@ async fn deleting_a_subscribed_account_queues_the_cancellation_and_still_deletes
     assert_eq!(outcome, Ok(()));
     let left = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM users WHERE id = $1"#,
-        user.id
+        user.id.get()
     )
     .fetch_one(&db)
     .await

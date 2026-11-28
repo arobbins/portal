@@ -7,6 +7,7 @@ use topcoat::router::StatusCode;
 use crate::action::{ActionProblem, Outcome, ProblemSpec, fail};
 use crate::api::scope::scope_names;
 use crate::env::Env;
+use crate::ids::ConnectionId;
 use crate::oauth::access::active_owner;
 use crate::oauth::authorize::mcp_resource;
 use crate::oauth::queries::{
@@ -113,10 +114,10 @@ enum GrantType {
 }
 
 enum Granted {
-    Connection(i32),
+    Connection(ConnectionId),
     Refused(TokenProblem),
     CodeSpent,
-    Reused(i32),
+    Reused(ConnectionId),
 }
 
 async fn refuse(
@@ -208,7 +209,7 @@ async fn refresh(
 
 async fn store_tokens(
     env: &Env<'_>,
-    connection_id: i32,
+    connection_id: ConnectionId,
     tx: &mut PgConnection,
 ) -> Result<Option<TokenResponse>, sqlx::Error> {
     query_delete_access_tokens(connection_id, &mut *tx).await?;

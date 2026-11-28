@@ -342,3 +342,28 @@ async fn an_api_body_must_be_json_with_only_the_documented_fields(db: PgPool) {
         .unwrap();
     assert_eq!(name, "Test User");
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_request_that_takes_too_long_gets_a_503_while_its_work_runs_on() {
+    let work_done = std::sync::Arc::new(tokio::sync::Notify::new());
+    let finished = work_done.clone();
+    let slow = move || {
+        let finished = finished.clone();
+        async move {
+            tokio::time::sleep(std::time::Duration::from_secs(45)).await;
+            finished.notify_one();
+        }
+    };
+    let app = Router::new()
+        .route("/slow", axum::routing::get(slow))
+        .layer(axum::middleware::from_fn(crate::web::run_to_completion))
+        .layer(super::router::request_deadline());
+
+    let response = app
+        .oneshot(Request::get("/slow").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    work_done.notified().await;
+}
