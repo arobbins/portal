@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE api_tokens SET created_at = now() - interval '3 days', expires_at = now() - interval '1 day'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "957d38cc4c0aafdd43c2481fc7f6f460e3e4827afc3526b1e70d16c60c913797"
+}

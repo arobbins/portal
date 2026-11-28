@@ -114,6 +114,12 @@ async fn turning_on_needs_the_password_and_a_code_from_the_app(db: PgPool) {
     .await
     .unwrap();
     assert_eq!(again.unwrap_err(), TwoFactorProblem::AlreadyOn.into());
+    assert!(
+        TwoFactorProblem::AlreadyOn
+            .spec()
+            .message
+            .contains("create new ones")
+    );
 }
 
 #[sqlx::test]
@@ -202,6 +208,32 @@ async fn new_recovery_codes_replace_the_old_ones_and_turning_off_removes_everyth
         subjects(&user.email, &db).await.last().map(String::as_str),
         Some("Two-factor authentication is off")
     );
+}
+
+#[sqlx::test]
+async fn concurrent_new_recovery_codes_leave_exactly_ten(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let (user, _) = with_two_factor("totp-regen-race@example.test", &db).await;
+    let mut replaces = tokio::task::JoinSet::new();
+    for _ in 0..8 {
+        let app = app.clone();
+        let user = user.clone();
+        replaces.spawn(async move {
+            regenerate_recovery_codes(&app.env(None), &Caller::browser(user), &confirm(), None)
+                .await
+                .unwrap()
+                .unwrap()
+        });
+    }
+
+    replaces.join_all().await;
+
+    let env = app.env(None);
+    let summary = get_two_factor(&env, &Caller::browser(user))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(summary.recovery_codes_left, 10);
 }
 
 #[sqlx::test]

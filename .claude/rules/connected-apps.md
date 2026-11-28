@@ -45,11 +45,12 @@ paths:
   `wsr_` refresh tokens (30 idle days), all checksummed like `wsk_` and
   stored only as SHA-256 hashes in `oauth_tokens`. Each exchange or refresh
   is one transaction. Approving again deletes the connection's tokens and
-  unused codes. A refresh replaces both (refused, unchanged, while the account is disabled);
+  unused codes. A refresh replaces both (refused, unchanged, while the account is disabled;
+  a code exchange for a disabled account spends the code, `invalid_grant`);
   a replaced refresh token used again ends the connection
   (`end_connection`, `app_disconnected` with channel `app`). `/oauth/revoke`
   (either token, own client only) ends it too. The token endpoint allows 60
-  requests per minute per client; errors are `{error, error_description}`.
+  requests per minute per client and IP; errors are `{error, error_description}`.
 - `/mcp` without a token answers `initialize`, `ping`, `tools/list` (only
   tools with `run_public`) and public tools; anything else is 401 with
   `WWW-Authenticate: Bearer resource_metadata="…"`. A `wsa_` token becomes

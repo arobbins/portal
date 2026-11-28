@@ -162,6 +162,39 @@ async fn a_subscription_paid_after_the_account_is_gone_is_cancelled_and_refunded
 }
 
 #[sqlx::test]
+async fn a_webhook_before_the_deletions_cancel_never_refunds_it(db: PgPool) {
+    let stripe = FakeStripe::start().await;
+    let app = stripe.app(&db);
+    let user = subscribe("deleted-then-webhook@example.test", &db).await;
+    delete_account(
+        &app.env(None),
+        &Caller::browser(user.clone()),
+        &confirmed(),
+        None,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let mut late = subscription(
+        "customer.subscription.updated",
+        "evt_after_deletion",
+        1_800_000_100,
+        "active",
+        false,
+    );
+    late["data"]["object"]["customer"] = tagged(&user.public_id, app.config.origin());
+    stripe.set_subscription("sub_1", late["data"]["object"].clone());
+
+    let reply = deliver(&app, &late).await;
+
+    assert_eq!(reply.status().as_u16(), 200);
+    assert_eq!(
+        queued_refunds(&db).await,
+        [json!({ "subscription": "sub_1", "refund": false })]
+    );
+}
+
+#[sqlx::test]
 async fn subscriptions_of_customers_this_app_did_not_create_are_left_alone(db: PgPool) {
     let stripe = FakeStripe::start().await;
     let app = stripe.app(&db);

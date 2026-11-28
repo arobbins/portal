@@ -6,7 +6,7 @@ use super::*;
 use crate::action::Caller;
 use crate::admin::console::{Change, RoleOutcome, change_role};
 use crate::api::scope::ApiScope;
-use crate::auth::actions::{Register, register};
+use crate::auth::actions::{Register, finish_registrations, register};
 use crate::env::App;
 use crate::permission::Permission;
 use crate::state_machines::{CellResult, failures, write_results};
@@ -101,7 +101,9 @@ async fn run(app: &App, from: RoleState, event: RoleEvent, email: &str) -> Run {
                 email: email.to_string(),
                 time_zone: None,
             };
-            register(&app.env(None), &input).await.unwrap().is_ok()
+            let accepted = register(&app.env(None), &input).await.unwrap().is_ok();
+            finish_registrations(app).await;
+            accepted
         }
         E::Grant => change_role(db, Change::Grant, email).await.unwrap() == RoleOutcome::Changed,
         E::Revoke => change_role(db, Change::Revoke, email).await.unwrap() == RoleOutcome::Changed,

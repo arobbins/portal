@@ -7,7 +7,7 @@ mod limit;
 mod queries;
 mod window;
 
-use key::{account_key, client_key, failed_login_key, ip_key};
+use key::{account_key, client_and_ip_key, failed_login_key, ip_key};
 use limit::Limit;
 use queries::{
     query_delete_newest_rate_limit_hit, query_delete_old_rate_limit_hits,
@@ -16,14 +16,16 @@ use queries::{
 
 const RELAXED_SCALE: u32 = 1000;
 pub const API_CALLS_PER_MINUTE: u32 = 600;
+pub const SECURITY_EMAILS_PER_ADDRESS_PER_HOUR: u32 = 20;
 pub const FEEDBACK_PER_TOKEN_PER_HOUR: u32 = 20;
+pub const FEEDBACK_PER_CONNECTION_PER_HOUR: u32 = 20;
 pub const FEEDBACK_PER_ACCOUNT_PER_DAY: u32 = 100;
 pub const EXPORTS_PER_ACCOUNT_PER_HOUR: u32 = 5;
 pub const BILLING_SESSIONS_PER_ACCOUNT_PER_HOUR: u32 = 10;
 pub const PLAN_LISTS_PER_IP_PER_MINUTE: u32 = 60;
 pub const CLIENT_REGISTRATIONS_PER_IP_PER_HOUR: u32 = 20;
 pub const AUTHORIZATION_STARTS_PER_IP_PER_HOUR: u32 = 30;
-pub const TOKEN_REQUESTS_PER_CLIENT_PER_MINUTE: u32 = 60;
+pub const TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE: u32 = 60;
 pub const BAD_API_TOKENS_PER_WINDOW: u32 = 20;
 pub const BAD_API_TOKEN_WINDOW_MINUTES: u64 = 10;
 const KEEP_HITS_FOR: time::Duration = time::Duration::days(1);
@@ -62,6 +64,11 @@ impl RateLimits {
             .await
     }
 
+    pub async fn allow_security_email_to(&self, address: &str) -> Result<bool, sqlx::Error> {
+        self.allow(Limit::SecurityEmailsToAddress, &account_key(address))
+            .await
+    }
+
     pub async fn allow_api_call(&self, token_id: i32) -> Result<bool, sqlx::Error> {
         self.allow(Limit::ApiCallsByToken, &token_id.to_string())
             .await
@@ -82,25 +89,38 @@ impl RateLimits {
             .await
     }
 
-    pub async fn allow_token_request(&self, client_id: &str) -> Result<bool, sqlx::Error> {
-        self.allow(Limit::TokenRequestsByClient, &client_key(client_id))
-            .await
+    pub async fn allow_token_request(
+        &self,
+        client_id: &str,
+        ip: Option<IpAddr>,
+    ) -> Result<bool, sqlx::Error> {
+        let key = client_and_ip_key(client_id, ip);
+        self.allow(Limit::TokenRequestsByClientAndIp, &key).await
     }
 
     pub async fn allow_feedback(
         &self,
         token_id: Option<i32>,
+        connection_id: Option<i32>,
         user_id: i32,
     ) -> Result<bool, sqlx::Error> {
-        if let Some(token_id) = token_id
-            && !self
-                .allow(Limit::FeedbackByToken, &token_id.to_string())
-                .await?
-        {
-            return Ok(false);
+        let senders = [
+            token_id.map(|id| (Limit::FeedbackByToken, id)),
+            connection_id.map(|id| (Limit::FeedbackByConnection, id)),
+        ];
+        let mut tx = self.db.begin().await?;
+        for (limit, id) in senders.into_iter().flatten() {
+            if !self.take_slot(limit, &id.to_string(), &mut tx).await? {
+                return Ok(false);
+            }
         }
-        self.allow(Limit::FeedbackByAccount, &user_id.to_string())
-            .await
+        let taken = self
+            .take_slot(Limit::FeedbackByAccount, &user_id.to_string(), &mut tx)
+            .await?;
+        if taken {
+            tx.commit().await?;
+        }
+        Ok(taken)
     }
 
     pub async fn allow_export(&self, user_id: i32) -> Result<bool, sqlx::Error> {
@@ -268,6 +288,48 @@ mod tests {
                 .await
                 .unwrap()
         );
+    }
+
+    #[sqlx::test]
+    async fn security_emails_have_their_own_budget_per_address(db: PgPool) {
+        let limits = RateLimits::new(db, RateLimitMode::Strict);
+        while limits.allow_email_to("owner@example.test").await.unwrap() {}
+
+        assert!(
+            allowed_in_a_row(SECURITY_EMAILS_PER_ADDRESS_PER_HOUR as usize, async || {
+                limits
+                    .allow_security_email_to("Owner@example.test")
+                    .await
+                    .unwrap()
+            })
+            .await
+        );
+        assert!(
+            !limits
+                .allow_security_email_to("owner@example.test")
+                .await
+                .unwrap()
+        );
+        assert_eq!(SECURITY_EMAILS_PER_ADDRESS_PER_HOUR, 20);
+    }
+
+    #[sqlx::test]
+    async fn a_refused_account_check_leaves_the_sender_budget_alone(db: PgPool) {
+        let limits = RateLimits::new(db.clone(), RateLimitMode::Strict);
+        for _ in 0..FEEDBACK_PER_ACCOUNT_PER_DAY {
+            assert!(limits.allow_feedback(None, None, 1).await.unwrap());
+        }
+
+        assert!(!limits.allow_feedback(Some(5), None, 1).await.unwrap());
+        assert!(!limits.allow_feedback(None, Some(6), 1).await.unwrap());
+
+        let sender_hits = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!" FROM rate_limit_hits WHERE bucket IN ('feedback_by_token', 'feedback_by_connection')"#
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(sender_hits, 0);
     }
 
     #[sqlx::test]

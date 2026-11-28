@@ -140,6 +140,7 @@ async fn signing_out_other_devices_keeps_this_one_and_bumps_the_session_version(
     let updated = sign_out_other_devices(&env, &Caller::browser(user.clone()), &here)
         .await
         .unwrap()
+        .unwrap()
         .unwrap();
 
     assert_eq!(updated.session_version, user.session_version + 1);
@@ -201,7 +202,10 @@ async fn a_session_version_bump_hides_devices_until_one_is_kept(db: PgPool) {
         .await
         .unwrap();
 
-    let bumped = query_bump_session_version(user.id, &db).await.unwrap();
+    let bumped = query_bump_session_version(user.id, user.session_version, &db)
+        .await
+        .unwrap()
+        .unwrap();
     let caller = Caller::browser(std::sync::Arc::new(bumped));
     assert!(
         list_devices(&env, &caller, Some(&here))
@@ -211,7 +215,17 @@ async fn a_session_version_bump_hides_devices_until_one_is_kept(db: PgPool) {
             .is_empty()
     );
 
-    assert!(keep_device(&app, &here, &caller.user).await.unwrap());
+    let wrong_version = caller.user.session_version;
+    assert!(
+        !keep_device(&app, &here, wrong_version, &caller.user)
+            .await
+            .unwrap()
+    );
+    assert!(
+        keep_device(&app, &here, user.session_version, &caller.user)
+            .await
+            .unwrap()
+    );
     let listed = list_devices(&env, &caller, Some(&here))
         .await
         .unwrap()
@@ -247,4 +261,37 @@ async fn api_tokens_cannot_see_or_sign_out_devices(db: PgPool) {
         Err(ActionError::Denied(Denied::BrowserOnly))
     );
     assert!(event_kinds(user.id, &db).await.is_empty());
+}
+
+#[sqlx::test]
+async fn a_device_left_behind_by_a_reset_cannot_sign_out_the_others(db: PgPool) {
+    let user = active_user("stale@example.test", &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let stolen = start_device(&env, &user, CHROME, SignInMethod::Password)
+        .await
+        .unwrap();
+    let hash = crate::auth::password::hash_password("a-new-test-password").unwrap();
+    let reset = crate::user::queries::query_update_password(user.id, &hash, &db)
+        .await
+        .unwrap()
+        .unwrap();
+    let fresh = start_device(&env, &reset, FIREFOX, SignInMethod::PasswordReset)
+        .await
+        .unwrap();
+
+    let outcome = sign_out_other_devices(&env, &Caller::browser(user.clone()), &stolen)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(outcome.is_none());
+    let after = crate::user::queries::query_get_user_by_id(user.id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(after.session_version, reset.session_version);
+
+    assert!(load_device(&app, user.id, &stolen).await.unwrap().is_none());
+    assert!(load_device(&app, user.id, &fresh).await.unwrap().is_some());
 }

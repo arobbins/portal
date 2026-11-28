@@ -1,7 +1,8 @@
 use topcoat::{
     Result,
     context::Cx,
-    view::{Child, View, attributes, component, view},
+    runtime::Expr,
+    view::{Attributes, Child, View, ViewExt, attributes, component, view},
 };
 
 use super::button::{ButtonVariant, button};
@@ -30,16 +31,23 @@ pub async fn modal(
     id: &str,
     heading: &str,
     #[default] closed_by: ClosedBy,
+    #[into]
+    #[default(false.into())]
+    locked: Expr<bool>,
+    #[default] attrs: Attributes,
     #[default] child: Child<'_>,
 ) -> Result<impl View> {
     let heading_id = format!("{id}-heading");
+    let closed_by = closed_by.as_str();
+    let none = ClosedBy::None.as_str();
 
     Ok(view! {
         <dialog
             id=(id)
             class="a-modal"
-            closedby=(closed_by.as_str())
+            :closedby=$(if locked { none } else { closed_by })
             aria-labelledby=(heading_id.as_str())
+            (attrs)
         >
             <h2 id=(heading_id.as_str()) class="a-modal__heading">(heading)</h2>
             (child)
@@ -53,7 +61,8 @@ pub async fn modal(
                 "✕"
             </button>
         </dialog>
-    })
+    }
+    .boxed())
 }
 
 #[component]

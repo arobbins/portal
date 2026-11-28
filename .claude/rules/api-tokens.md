@@ -31,9 +31,10 @@ paths:
   minutes.
 - **Creating/revoking** are browser-only actions (`api_tokens/actions/create.rs`, `manage.rs`):
   current password (a wrong one counts as a failed login), an email (subject
-  to the per-address limit), an event, shown once. **Never put a token in a
-  flash or the session** (sessions are stored in Postgres). Max 50 per user,
-  expiry required. A password reset deletes all tokens (one `password_reset`
+  to the security-email limit), an event, shown once. **Never put a token in a
+  flash or the session** (sessions are stored in Postgres). Max 50 unexpired
+  per user (counted after `query_lock_user`, so parallel creates can't pass
+  it), expiry required. A password reset deletes all tokens (one `password_reset`
   event with `api_tokens_revoked`); a routine password change keeps them;
   `cleanup` deletes them 7 days after expiry.
 - Tests: `api-tokens.spec.ts`, `api-profile.spec.ts` (`support/api.ts`

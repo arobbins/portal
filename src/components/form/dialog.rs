@@ -6,7 +6,6 @@ use topcoat::{
 };
 
 use super::layout::form_error;
-use super::types::FORM_ERROR_ID;
 use crate::action::ProblemSpec;
 use crate::components::toaster::toaster;
 use crate::components::tone::Tone;
@@ -18,10 +17,11 @@ pub struct DialogForm {
     pub error_field: Signal<String>,
     pub error_message: Signal<String>,
     pub is_submitting: Signal<bool>,
+    pub error_id: String,
 }
 
 impl DialogForm {
-    pub fn new(cx: &Cx, failure: Option<ProblemSpec>) -> Self {
+    pub fn new(cx: &Cx, modal_id: &str, failure: Option<ProblemSpec>) -> Self {
         let field = failure.and_then(|spec| spec.field).unwrap_or_default();
         let message = failure.map_or("", |spec| spec.message);
         let (field, message) = (field.to_string(), message.to_string());
@@ -29,6 +29,7 @@ impl DialogForm {
             error_field: signal(cx, move || field),
             error_message: signal(cx, move || message),
             is_submitting: signal(cx, || false),
+            error_id: format!("{modal_id}-error"),
         }
     }
 }
@@ -86,7 +87,7 @@ pub fn dialog_input(
     attributes! {
         :value=$(value.get())
         :aria-invalid=$(if error_field.get() == field { "true" } else { "false" })
-        aria-describedby=(FORM_ERROR_ID)
+        aria-describedby=(form.error_id.as_str())
         @input=$(|e: Event| draft.set(e.target.value))
     }
 }
@@ -96,7 +97,11 @@ pub async fn dialog_form_error(cx: &Cx, form: &DialogForm) -> Result<impl View> 
     let error_message = &form.error_message;
 
     Ok(view! {
-        form_error(hidden: $(error_message.get().is_empty()), $(error_message.get()))
+        form_error(
+            id: Some(&form.error_id),
+            hidden: $(error_message.get().is_empty()),
+            $(error_message.get())
+        )
     })
 }
 

@@ -24,7 +24,8 @@ paths:
   `auth::session::sign_in(cx, session, user, SignInMethod)` (records a
   `signed_in` event; when a different account was signed in on this
   session, its session data is cleared first); after a version bump on *this* device use
-  `stay_signed_in(app, session, user)`; sign out with `sign_out`.
+  `stay_signed_in(app, session, user)`, which moves the device only from the
+  version the session holds; sign out with `sign_out`.
   `inject_globals` loads the user once per request (skipped for `/assets`)
   into `GlobalState.current_user: Option<Arc<User>>`. Read it with
   `current_user(cx)` / `require_user(cx)` (sync, no extra query), or as a
@@ -33,7 +34,8 @@ paths:
 - **Devices and activity** (Security tab, browser-only `ManageDevices` /
   `ViewActivity`): `devices/actions.rs` lists this user's live devices, signs
   one out (deletes its row; never the current one) or signs out every other
-  device (bumps `session_version`, keeps this row); `activity/actions.rs`
+  device (bumps `session_version` only from the caller's version, else
+  this browser is signed out; keeps this row); `activity/actions.rs`
   shows the latest 20 `account_events` as short neutral phrases ("Password
   changed", never "your"), because the same list appears on the admin
   user page (`summarize`, one per `AccountEventKind`: a new kind needs a

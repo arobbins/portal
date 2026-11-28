@@ -20,7 +20,7 @@ use crate::components::icon::{IconName, icon};
 use crate::flash::Flash;
 use crate::web::env;
 
-const MODAL_ID: &str = "change-password";
+pub const PASSWORD_MODAL: &str = "change-password";
 const UNREACHABLE: &str = "We couldn't change your password. Please try again.";
 
 pub struct PasswordDrafts {
@@ -66,7 +66,7 @@ pub async fn password_card(
                     attrs: dialog_opener(
                         cx,
                         form,
-                        MODAL_ID,
+                        PASSWORD_MODAL,
                         &[blank, current, password, confirmation],
                     ),
                     icon(name: IconName::Edit)
@@ -106,7 +106,7 @@ pub async fn change_password_dialog(
 
     Ok(view! {
         modal_form(
-            id: MODAL_ID,
+            id: PASSWORD_MODAL,
             heading: "Change password",
             form: form,
             toast: toast,

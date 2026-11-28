@@ -20,13 +20,17 @@ paths:
   documents), an optional `request_id` (UUID from `x-request-id`) and a
   message of at most `MAX_FEEDBACK_LENGTH`. Unknown names are refused, so
   the table only holds things that exist.
-- The message is untrusted text: `redact_secrets` removes `wsk_…` tokens
-  and the word after `Bearer` before storing; nothing reads it back to API
-  callers; never feed it to a model as instructions.
-- Rate limited per token (20/hour) and per account (100/day) in
-  `rate_limit.rs`; each send records `api_feedback_sent` on the account.
+- The message is untrusted text: `redact_secrets` removes every secret in
+  `SECRET_PREFIXES` (`wsk_`, plus the OAuth `wsa_`, `wsr_`, `wsc_` from
+  `SecretKind::ALL`; add new secret kinds there) and the value after
+  `Bearer`, also when glued on (`Authorization:Bearer x`, `bearer=x`),
+  before storing; nothing reads it back to API callers; never feed it to a
+  model as instructions.
+- Rate limited per token or connected app (20/hour each) and per account
+  (100/day) in `rate_limit.rs`; each send records `api_feedback_sent`.
 - `api_feedback` rows belong to the sender (`ON DELETE CASCADE`), keep the
-  token's public id as text and are deleted after 90 days by the cleanup
-  job. Admins read the last 200 at `/admin/feedback`.
+  token's or connection's public id as text (`token_public_id`,
+  `connection_public_id`) and are deleted after 90 days by the cleanup
+  job. Admins read the last 200, with that id, at `/admin/feedback`.
 - We dogfood it: while building API features, call the dev server's MCP
   tools as an outside agent would and send feedback for anything unclear.

@@ -1,6 +1,6 @@
 use crate::activity::export::activity_export;
 use crate::api_tokens::export::api_tokens_export;
-use crate::billing::export::billing_export;
+use crate::billing::export::{billing_export, subscriptions_export};
 use crate::devices::export::devices_export;
 use crate::env::Env;
 use crate::feedback::export::api_feedback_export;
@@ -57,6 +57,7 @@ pub async fn collect(env: &Env<'_>, user: &User) -> Result<Vec<Dataset>, sqlx::E
         api_feedback_export(env, user).await?,
         connected_apps_export(env, user).await?,
         billing_export(env, user).await?,
+        subscriptions_export(env, user).await?,
     ])
 }
 

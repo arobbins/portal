@@ -2,7 +2,7 @@ use topcoat::{
     Result,
     context::Cx,
     router::href,
-    runtime::Signal,
+    runtime::{Event, Signal},
     view::{View, attributes, component, view},
 };
 
@@ -39,11 +39,25 @@ pub(super) async fn create_token_dialog(
     toast: &Signal<String>,
 ) -> Result<impl View> {
     let created = &drafts.created;
+    let developer_url = AccountTab::Developer.path();
 
     Ok(view! {
         modal(
             id: CREATE_MODAL,
             heading: "Create API token",
+            locked: $(!created.get().is_empty()),
+            attrs: attributes! {
+                @cancel=$(|e: Event| {
+                    if !created.get().is_empty() {
+                        e.prevent_default();
+                    }
+                })
+                @close=$(|_e: Event| {
+                    if !created.get().is_empty() {
+                        raw!("location.assign(String(${developer_url}))", ());
+                    }
+                })
+            },
             <div
                 :class=$(if created.get().is_empty() {
                     STEP_CLASS

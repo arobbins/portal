@@ -45,7 +45,9 @@ pub async fn update_time_zone(
     input: &UpdateTimeZone,
 ) -> ActionResult<String, TimeZoneProblem> {
     authorize!(caller.require(Permission::EditProfile));
-    let Some(zone) = Zone::parse(&input.time_zone) else {
+    let current = caller.user.zone();
+    let kept = (input.time_zone.trim() == current.name()).then_some(current);
+    let Some(zone) = Zone::parse(&input.time_zone).or(kept) else {
         return fail(TimeZoneProblem::Unknown);
     };
 
@@ -103,6 +105,33 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(kinds.len(), 1);
+    }
+
+    #[sqlx::test]
+    async fn saving_an_unlisted_stored_zone_keeps_it(db: PgPool) {
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let user = active_user("oldzone@example.test", &db).await;
+        query_update_user_time_zone(user.id, "Japan", &db)
+            .await
+            .unwrap();
+        let user = crate::user::queries::query_get_user_by_id(user.id, &db)
+            .await
+            .unwrap()
+            .unwrap();
+        let caller = Caller::browser(std::sync::Arc::new(user));
+
+        let saved = update_time_zone(&env, &caller, &choose("Japan"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved, "Japan");
+        assert!(matches!(
+            update_time_zone(&env, &caller, &choose("EST5EDT"))
+                .await
+                .unwrap(),
+            Err(ActionError::Problem(TimeZoneProblem::Unknown))
+        ));
     }
 
     #[sqlx::test]

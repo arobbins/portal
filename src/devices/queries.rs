@@ -95,14 +95,16 @@ pub async fn query_touch_device(
 
 pub async fn query_move_device_to_version(
     public_id: &str,
+    from_version: i32,
     user: &User,
     db: impl PgExecutor<'_>,
 ) -> Result<bool, sqlx::Error> {
     let result = sqlx::query!(
-        "UPDATE user_devices SET session_version = $1 WHERE public_id = $2 AND user_id = $3",
+        "UPDATE user_devices SET session_version = $1 WHERE public_id = $2 AND user_id = $3 AND session_version IN ($1, $4)",
         user.session_version,
         public_id,
         user.id,
+        from_version,
     )
     .execute(db)
     .await?;

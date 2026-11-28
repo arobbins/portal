@@ -11,6 +11,7 @@ pub(super) enum RpcError {
     InvalidRequest,
     MethodNotFound,
     InvalidParams,
+    Internal,
 }
 
 impl RpcError {
@@ -19,6 +20,7 @@ impl RpcError {
             Self::InvalidRequest => -32600,
             Self::MethodNotFound => -32601,
             Self::InvalidParams => -32602,
+            Self::Internal => -32603,
         }
     }
 
@@ -26,8 +28,18 @@ impl RpcError {
         match self {
             Self::InvalidRequest => StatusCode::BAD_REQUEST,
             Self::MethodNotFound | Self::InvalidParams => StatusCode::OK,
+            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
+}
+
+pub(super) fn internal_error(id: Value, error: &topcoat::Error) -> McpResponse {
+    tracing::error!("MCP request failed: {error}");
+    rpc_error(
+        id,
+        RpcError::Internal,
+        "Something went wrong on our side. Try again in a moment.",
+    )
 }
 
 fn json_response(status: StatusCode, body: &Value) -> McpResponse {

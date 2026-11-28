@@ -36,22 +36,22 @@ paths:
   just above the submit button, and pass `invalid: true` to the fields it's
   about (from `problem.field()` or an `invalid_*()` helper). The page status
   is `page_status(problem)`. `form_error` has
-  `role="alert"` and the id `FORM_ERROR_ID`, which invalid fields reference
-  through `aria-describedby`; for JS-driven errors pass
-  `hidden: $(message.is_empty())`.
+  `role="alert"` and the id `FORM_ERROR_ID` (in a dialog, `{modal_id}-error`),
+  which invalid fields reference through `aria-describedby`; for JS-driven
+  errors pass `hidden: $(message.is_empty())`.
 - Values the user can see but not change (the current email in Change
   email) are `readonly`, not `disabled`: readable, selectable and announced;
   `.a-form-input[readonly]` styles them. In a dialog, put `autofocus` on the
   first editable field so focus skips the read-only one.
-- Form fields take typed `autocomplete: Some(Autocomplete::…)` hints (name,
-  email, current/new password) for password managers.
+- Fields take typed `autocomplete: Some(Autocomplete::…)` hints.
 - **Modal forms** share one scaffold, one `DialogForm` per dialog (never
-  shared between dialogs): `DialogForm::new(cx, failure)` takes that
-  dialog's own no-JS failure (`Option<ProblemSpec>`) and holds the error
+  shared between dialogs): `DialogForm::new(cx, MODAL_ID, failure)` takes
+  the dialog's id (its error id is `{MODAL_ID}-error`) and its own no-JS failure (`Option<ProblemSpec>`) and holds the error
   field, error message and busy signals; inputs spread `dialog_input(cx,
   &form, FIELD, &value, &draft)`; the opening button takes `attrs:
   dialog_opener(cx, &form, MODAL_ID, &[drafts…])` (up to four drafts, and it
-  always clears both error signals). The page shows whichever dialog failed in one error toast,
+  always clears both error signals; a link that calls `showModal()` must
+  clear them too). The page shows whichever dialog failed in one error toast,
   `dialog_error_toast(failure: page_failure, toast: &toast)`, with the toast
   signal from `page_toast(cx, page_failure.is_some(), flash)`. The dialog itself is
   `modal_form(…, submit: ModalSubmit { … }, args: $((…)))`

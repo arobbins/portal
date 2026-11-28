@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT stripe_subscription_id FROM subscriptions WHERE status <> 'ended'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stripe_subscription_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "90dcaa4238713c692fc19bad5956cc026cae4efb0b435bc85f971d29188f9289"
+}

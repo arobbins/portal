@@ -22,6 +22,10 @@ pub struct PlanPrice {
     pub currency: String,
     #[schemars(description = "How often it's charged: day, week, month or year.")]
     pub interval: Interval,
+    #[schemars(
+        description = "How many intervals each charge covers, e.g. 3 with month for every three months; usually 1."
+    )]
+    pub interval_count: i64,
     #[serde(skip)]
     pub label: String,
     #[serde(skip)]
@@ -39,6 +43,7 @@ impl PlanPrice {
             amount: price.amount,
             currency: price.currency.clone(),
             interval: price.interval,
+            interval_count: price.interval_count,
             label: price.label(),
             decimal_amount: price.decimal_amount(),
             period: BillingPeriod::of_interval(price.interval, price.interval_count),
@@ -102,4 +107,27 @@ pub async fn list_plans(env: &Env<'_>) -> Outcome<PlanList, PlansProblem> {
         data: catalog.prices.iter().map(PlanPrice::of).collect(),
         next_cursor: None,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_price_lists_how_many_intervals_it_charges_for() {
+        let quarterly = PaidPrice {
+            plan_key: "team".to_string(),
+            plan_name: "Team".to_string(),
+            price_id: "price_team_quarterly".to_string(),
+            amount: 3000,
+            currency: "usd".to_string(),
+            interval: Interval::Month,
+            interval_count: 3,
+        };
+
+        let listed = serde_json::to_value(PlanPrice::of(&quarterly)).unwrap();
+
+        assert_eq!(listed["interval"], "month");
+        assert_eq!(listed["interval_count"], 3);
+    }
 }

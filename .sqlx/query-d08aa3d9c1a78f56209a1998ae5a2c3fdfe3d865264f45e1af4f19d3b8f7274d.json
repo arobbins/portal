@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cancelled_subscriptions (stripe_subscription_id) VALUES ($1) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d08aa3d9c1a78f56209a1998ae5a2c3fdfe3d865264f45e1af4f19d3b8f7274d"
+}

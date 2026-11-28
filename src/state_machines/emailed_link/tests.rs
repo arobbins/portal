@@ -195,7 +195,7 @@ impl Holder {
         .execute(&self.app.db)
         .await
         .unwrap();
-        confirm_email_change(&self.env(), &raw)
+        confirm_email_change(&self.env(), &raw, None)
             .await
             .unwrap()
             .is_ok()

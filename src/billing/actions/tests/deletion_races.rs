@@ -78,6 +78,39 @@ async fn deletion_waits_for_a_subscription_being_recorded(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn an_invoice_event_waits_for_the_customer_lock_first(db: PgPool) {
+    let stripe = crate::billing::testing::FakeStripe::start().await;
+    let app = stripe.app(&db);
+    customer("invoice-order@example.test", CUSTOMER, &db).await;
+    let created = subscription(
+        "customer.subscription.created",
+        "evt_1",
+        1_800_000_000,
+        "active",
+        false,
+    );
+    deliver(&app, &created).await;
+    let deletion = webhook_holding_customer(&db).await;
+
+    let failing = {
+        let app = app.clone();
+        tokio::spawn(async move {
+            let failed = invoice("invoice.payment_failed", "evt_2", 1_800_000_010);
+            deliver(&app, &failed).await
+        })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let waited = !failing.is_finished();
+    deletion.commit().await.unwrap();
+    failing.await.unwrap();
+
+    assert!(
+        waited,
+        "the invoice locked the subscription before the customer"
+    );
+}
+
+#[sqlx::test]
 async fn an_admin_deletion_waits_for_a_subscription_being_recorded(db: PgPool) {
     let app = unreachable_stripe(&db);
     let admin = admin_caller(&db).await;

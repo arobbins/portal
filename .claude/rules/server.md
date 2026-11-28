@@ -22,8 +22,10 @@ paths:
   turns env vars into typed values (`Mailer`, `RateLimitMode`, …) at startup
   and lists every problem at once; nothing else reads env vars (except
   `DATABASE_URL`, read by `server::database_url()` so `webserver seed` needs nothing else).
-  Read it with `web::config(cx)` / `app.config`; build absolute URLs with `app.url(path)`. Cookies are `Secure`
-  automatically when `APP_BASE_URL` is `https://`. Settings are listed in
+  Read it with `web::config(cx)` / `app.config`; build absolute URLs with `app.url(path)`.
+  `APP_BASE_URL` must be a bare http(s) origin (no path but `/`, query,
+  fragment or user info) and is stored as `Url::origin()` (lowercase, no
+  default port). Cookies are `Secure` when its parsed scheme is `https`. Settings are listed in
   `.env.example`. Optional `SUPPORT_URL` / `STATUS_URL` (full http(s) URLs)
   add Support / System status links to the account sidebar.
 - **Security headers** (`server/router.rs`): every response gets `X-Frame-Options:

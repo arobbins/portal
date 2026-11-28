@@ -10,7 +10,7 @@ use topcoat::{
 
 use crate::account::tabs::AccountSection;
 use crate::action::{ForPage, require_browser_caller};
-use crate::auth::session::{current_device, stay_signed_in};
+use crate::auth::session::{current_device, sign_out, stay_signed_in};
 use crate::devices::actions::{
     SignOutDevice, SignOutDeviceProblem, sign_out_device, sign_out_other_devices,
 };
@@ -41,9 +41,13 @@ pub async fn sign_out_other_devices_submit(cx: &Cx) -> Result<SeeOther> {
         return Err(not_found().into());
     };
 
-    let user = sign_out_other_devices(&env(cx), &caller, &current)
+    let signed_out = sign_out_other_devices(&env(cx), &caller, &current)
         .await?
         .for_page()?;
+    let Some(user) = signed_out else {
+        sign_out(app(cx), &session).await?;
+        return Ok(see_other(AccountSection::Devices.path()));
+    };
     stay_signed_in(app(cx), &session, &user).await?;
     set_flash(&session, Flash::OtherDevicesSignedOut).await?;
 

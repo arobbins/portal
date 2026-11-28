@@ -189,3 +189,24 @@ async fn denying_connects_nothing_and_ends_the_request(db: PgPool) {
     );
     assert!(granted(&db, user.id).await.is_empty());
 }
+
+#[sqlx::test]
+async fn the_connected_email_is_sent_after_anonymous_emails_used_the_address_budget(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("budget@example.test", &db).await;
+    while env.limits().allow_email_to(&user.email).await.unwrap() {}
+    let client = test_client(&db).await;
+    let request = start_request(&env, &client, "profile:read").await;
+
+    approve(&env, &user, &request, &[ApiScope::ProfileRead]).await;
+
+    let sent = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM jobs WHERE kind = 'send_email' AND payload->>'to' = $1 AND payload->>'subject' LIKE '%was connected to your account'"#,
+        user.email
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(sent, 1);
+}

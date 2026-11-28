@@ -4,7 +4,7 @@ use topcoat::{
     view::{View, component, view},
 };
 
-use super::create_token_dialog::create_token_dialog;
+use super::create_token_dialog::{CREATE_MODAL, create_token_dialog};
 use super::token_fields::TokenDrafts;
 use super::token_list::{new_token_card, tokens_card};
 use super::token_routes::{CreateTokenFailed, TokenCreated};
@@ -25,7 +25,7 @@ pub async fn developer_tab(cx: &Cx) -> Result<impl View> {
     let failed = try_context::<CreateTokenFailed>(cx).map(|failed| failed.problem);
     let created = try_context::<TokenCreated>(cx).map(|created| created.token.expose().to_string());
     let failure = failed.map(ActionProblem::spec);
-    let form = DialogForm::new(cx, failure);
+    let form = DialogForm::new(cx, CREATE_MODAL, failure);
     let toast = page_toast(cx, failed.is_some(), flash);
     let drafts = TokenDrafts::new(cx);
 

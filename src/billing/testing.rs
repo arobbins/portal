@@ -20,6 +20,8 @@ pub struct Seen {
     pub method: String,
     pub path: String,
     pub idempotency_key: Option<String>,
+    pub stripe_version: Option<String>,
+    pub query: Option<String>,
     pub form: Vec<(String, String)>,
 }
 
@@ -38,6 +40,7 @@ struct Fake {
     sessions: AtomicUsize,
     customers: AtomicUsize,
     failing_deletes: AtomicUsize,
+    cancelled: Mutex<Vec<String>>,
     subscriptions: Mutex<HashMap<String, Value>>,
     invoices: Mutex<Option<Value>>,
     refund_rejection: Mutex<Option<String>>,
@@ -117,6 +120,16 @@ impl FakeStripe {
         *self.fake.refund_rejection.lock().unwrap() = Some(code.to_string());
     }
 
+    pub fn accept_refunds(&self) {
+        *self.fake.refund_rejection.lock().unwrap() = None;
+    }
+
+    pub fn stripe(&self) -> crate::stripe::Stripe {
+        config_for(&self.base)
+            .stripe
+            .expect("the test configuration has Stripe")
+    }
+
     pub fn fail_next_deletes(&self, count: usize) {
         self.fake.failing_deletes.store(count, Ordering::SeqCst);
     }
@@ -149,6 +162,11 @@ async fn respond(
             .get("idempotency-key")
             .and_then(|value| value.to_str().ok())
             .map(str::to_string),
+        stripe_version: headers
+            .get("stripe-version")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string),
+        query: uri.query().map(str::to_string),
         form: url::form_urlencoded::parse(body.as_bytes())
             .into_owned()
             .collect(),
@@ -161,10 +179,7 @@ async fn respond(
                     price("price_pro", 1200, "Pro", "pro"),
                 ])
             });
-            (
-                StatusCode::OK,
-                Json(json!({ "object": "list", "data": data })),
-            )
+            (StatusCode::OK, Json(page_of(&data, uri.query())))
         }
         ("POST", "/v1/customers") => {
             let n = fake.customers.fetch_add(1, Ordering::SeqCst) + 1;
@@ -183,7 +198,9 @@ async fn respond(
         }
         ("GET", "/v1/invoices") => {
             let data = fake.invoices.lock().unwrap().clone().unwrap_or_else(
-                || json!([{ "id": "in_fake", "amount_paid": 1200, "payment_intent": "pi_fake" }]),
+                || json!([{ "id": "in_fake", "amount_paid": 1200, "payments": { "object": "list", "data": [
+                    { "id": "inpay_fake", "status": "paid", "payment": { "type": "payment_intent", "payment_intent": "pi_fake" } },
+                ] } }]),
             );
             (
                 StatusCode::OK,
@@ -221,6 +238,18 @@ async fn respond(
                     Json(json!({ "error": {} })),
                 );
             }
+            let id = path.trim_start_matches("/v1/subscriptions/").to_string();
+            let mut cancelled = fake.cancelled.lock().unwrap();
+            if cancelled.contains(&id) {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "error": {
+                        "type": "invalid_request_error",
+                        "message": format!("A canceled subscription can only update its cancellation_details and metadata. ({id})"),
+                    } })),
+                );
+            }
+            cancelled.push(id);
             (StatusCode::OK, Json(json!({ "status": "canceled" })))
         }
         _ => (
@@ -228,4 +257,26 @@ async fn respond(
             Json(json!({ "error": { "message": "No such resource" } })),
         ),
     }
+}
+
+fn page_of(data: &Value, query: Option<&str>) -> Value {
+    let params: HashMap<String, String> =
+        url::form_urlencoded::parse(query.unwrap_or("").as_bytes())
+            .into_owned()
+            .collect();
+    let all = data.as_array().cloned().unwrap_or_default();
+    let limit = params
+        .get("limit")
+        .and_then(|limit| limit.parse().ok())
+        .unwrap_or(10);
+    let start = params
+        .get("starting_after")
+        .and_then(|after| {
+            all.iter()
+                .position(|item| item["id"].as_str() == Some(after))
+        })
+        .map_or(0, |at| at + 1);
+    let page: Vec<Value> = all.iter().skip(start).take(limit).cloned().collect();
+    let has_more = start + page.len() < all.len();
+    json!({ "object": "list", "data": page, "has_more": has_more })
 }

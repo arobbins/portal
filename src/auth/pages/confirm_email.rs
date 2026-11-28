@@ -16,7 +16,7 @@ use crate::app::page_title;
 use crate::auth::actions::{ConfirmEmailProblem, confirm_email_change, pending_email_change};
 use crate::auth::links::TokenPurpose;
 use crate::auth::pages::expired_link::expired_link;
-use crate::auth::session::{current_user, stay_signed_in};
+use crate::auth::session::{current_device, current_user, stay_signed_in};
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
 use crate::flash::{Flash, set_flash};
@@ -97,9 +97,13 @@ async fn confirm_email_form(
 
 #[route(POST "/confirm-email/{token}")]
 pub async fn confirm_email_submit(cx: &Cx) -> Result<SeeOther> {
-    match confirm_email_change(&env(cx), token(cx)).await? {
+    let session = session(cx)?;
+    let keep = match current_user(cx) {
+        Some(_) => current_device(&session).await?,
+        None => None,
+    };
+    match confirm_email_change(&env(cx), token(cx), keep.as_deref()).await? {
         Ok(user) => {
-            let session = session(cx)?;
             if current_user(cx).is_some_and(|signed_in| signed_in.id == user.id) {
                 stay_signed_in(app(cx), &session, &user).await?;
             }

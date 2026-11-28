@@ -96,4 +96,67 @@ mod tests {
         );
         assert!(created.is_ok());
     }
+
+    #[sqlx::test]
+    async fn the_token_created_email_is_sent_after_anonymous_emails_used_the_budget(db: PgPool) {
+        let user = active_user("budget@example.test", &db).await;
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        while env.limits().allow_email_to(&user.email).await.unwrap() {}
+        let caller = Caller::browser(user.clone());
+        let input = CreateToken {
+            name: "Deploy".to_string(),
+            access: ApiScope::ProfileRead,
+            lifetime: TokenLifetime::Year,
+            audience: TokenAudience::Api,
+            current_password: TEST_PASSWORD.to_string(),
+        };
+
+        assert!(
+            create_api_token(&env, &caller, &input, None)
+                .await
+                .unwrap()
+                .is_ok()
+        );
+
+        let sent = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!" FROM jobs WHERE kind = 'send_email' AND payload->>'to' = $1 AND payload->>'subject' = 'A new API token was created'"#,
+            user.email
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(sent, 1);
+    }
+
+    #[sqlx::test]
+    async fn expired_tokens_do_not_count_towards_the_cap(db: PgPool) {
+        let user = active_user("many@example.test", &db).await;
+        for _ in 0..50 {
+            issue_token(user.id, &["profile:read"], time::Duration::days(1), &db).await;
+        }
+        sqlx::query!(
+            "UPDATE api_tokens SET created_at = now() - interval '3 days', expires_at = now() - interval '1 day'"
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let caller = Caller::browser(user.clone());
+        let input = CreateToken {
+            name: "Fresh".to_string(),
+            access: ApiScope::ProfileRead,
+            lifetime: TokenLifetime::Year,
+            audience: TokenAudience::Api,
+            current_password: TEST_PASSWORD.to_string(),
+        };
+
+        assert!(
+            create_api_token(&env, &caller, &input, None)
+                .await
+                .unwrap()
+                .is_ok()
+        );
+    }
 }

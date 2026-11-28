@@ -41,6 +41,7 @@ pub struct Subscription {
     pub current_period_end: OffsetDateTime,
     pub ends_at: Option<OffsetDateTime>,
     pub last_event_at: OffsetDateTime,
+    pub synced_at: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,5 +1,7 @@
+use std::net::IpAddr;
+
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{EMAIL_FIELD, INVALID_EMAIL};
@@ -7,8 +9,8 @@ use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::auth::emails::account_exists_email;
 use crate::auth::handoff::Handoff;
 use crate::auth::links::send_verification_link_for;
-use crate::env::Env;
-use crate::jobs::enqueue;
+use crate::env::{App, Env};
+use crate::jobs::{Job, JobError, enqueue};
 use crate::mail::SendEmail;
 use crate::routes::LOGIN_PATH;
 use crate::time_zone::Zone;
@@ -91,20 +93,41 @@ pub async fn register(env: &Env<'_>, input: &Register) -> Outcome<(), RegisterPr
         return Ok(Ok(()));
     }
 
-    match query_get_user_by_email(&email, env.db()).await? {
-        Some(user) => remind_existing_user(env, &user, handoff_payload(input).as_deref()).await?,
-        None => {
-            start_new_account(
-                env,
-                name,
-                &email,
-                known_zone(input),
-                handoff_payload(input).as_deref(),
-            )
-            .await?
-        }
-    }
+    let job = RegistrationJob {
+        name: name.to_string(),
+        email,
+        time_zone: known_zone(input).map(|zone| zone.name().to_string()),
+        handoff: handoff_payload(input),
+        ip: env.ip,
+    };
+    enqueue(&job, env.db()).await?;
     Ok(Ok(()))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegistrationJob {
+    pub name: String,
+    pub email: String,
+    pub time_zone: Option<String>,
+    pub handoff: Option<String>,
+    pub ip: Option<IpAddr>,
+}
+
+impl Job for RegistrationJob {
+    const KIND: &'static str = "send_registration";
+
+    async fn run(self, app: &App) -> Result<(), JobError> {
+        let env = app.env(self.ip);
+        let handoff = self.handoff.as_deref();
+        match query_get_user_by_email(&self.email, &app.db).await? {
+            Some(user) => remind_existing_user(&env, &user, handoff).await?,
+            None => {
+                let zone = self.time_zone.as_deref().and_then(Zone::parse);
+                start_new_account(&env, &self.name, &self.email, zone, handoff).await?
+            }
+        }
+        Ok(())
+    }
 }
 
 fn valid_details(input: &Register) -> Result<(&str, String), RegisterProblem> {
@@ -168,6 +191,21 @@ async fn start_new_account(
     tx.commit().await?;
 
     Ok(send_verification_link_for(env.app, user_id, email, price).await?)
+}
+
+#[cfg(test)]
+pub async fn finish_registrations(app: &App) {
+    let payloads = sqlx::query_scalar!(
+        "DELETE FROM jobs WHERE kind = $1 RETURNING payload",
+        RegistrationJob::KIND
+    )
+    .fetch_all(&app.db)
+    .await
+    .unwrap();
+    for payload in payloads {
+        let job: RegistrationJob = serde_json::from_value(payload).unwrap();
+        job.run(app).await.unwrap();
+    }
 }
 
 #[cfg(test)]

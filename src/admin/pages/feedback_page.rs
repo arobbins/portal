@@ -45,6 +45,8 @@ fn details(item: &FeedbackView) -> String {
         Some(item.category.label()),
         item.endpoint.as_deref(),
         item.problem_code.as_deref(),
+        item.token.as_deref(),
+        item.app.as_deref(),
     ]
     .into_iter()
     .flatten()

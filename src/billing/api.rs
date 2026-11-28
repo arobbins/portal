@@ -51,6 +51,7 @@ impl ApiAction for ListPlansAction {
                 amount: 1200,
                 currency: "usd".to_string(),
                 interval: Interval::Month,
+                interval_count: 1,
                 label: String::new(),
                 decimal_amount: String::new(),
                 period: None,

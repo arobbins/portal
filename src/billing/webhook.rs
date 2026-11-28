@@ -24,7 +24,7 @@ pub enum EventKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StripeStatus {
     Live,
-    Unpaid,
+    PastDue,
     Over,
     Other,
 }
@@ -33,8 +33,8 @@ impl StripeStatus {
     fn parse(value: &str) -> Self {
         match value {
             "active" | "trialing" => Self::Live,
-            "past_due" | "unpaid" => Self::Unpaid,
-            "canceled" | "incomplete_expired" => Self::Over,
+            "past_due" => Self::PastDue,
+            "canceled" | "incomplete_expired" | "unpaid" => Self::Over,
             _ => Self::Other,
         }
     }
@@ -61,8 +61,17 @@ pub struct CustomerTag {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Snapshot {
-    Current,
+    Current { fetched_at: OffsetDateTime },
     AsSent,
+}
+
+impl Snapshot {
+    pub fn fetched_at(self) -> Option<OffsetDateTime> {
+        match self {
+            Self::Current { fetched_at } => Some(fetched_at),
+            Self::AsSent => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,7 +159,7 @@ fn status_of(payload: &SubscriptionPayload) -> Option<SubscriptionStatus> {
             Some(SubscriptionStatus::Cancelling)
         }
         StripeStatus::Live => Some(SubscriptionStatus::Active),
-        StripeStatus::Unpaid => Some(SubscriptionStatus::PastDue),
+        StripeStatus::PastDue => Some(SubscriptionStatus::PastDue),
         StripeStatus::Over => Some(SubscriptionStatus::Ended),
         StripeStatus::Other => None,
     }
@@ -261,6 +270,10 @@ mod tests {
         assert_eq!(
             status_of(&payload("past_due", false, false)),
             Some(SubscriptionStatus::PastDue)
+        );
+        assert_eq!(
+            status_of(&payload("unpaid", false, false)),
+            Some(SubscriptionStatus::Ended)
         );
         assert_eq!(
             status_of(&payload("active", false, true)),

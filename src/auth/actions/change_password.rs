@@ -17,7 +17,7 @@ use crate::permission::Permission;
 use crate::routes::RESET_PASSWORD_PATH;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::model::User;
-use crate::user::queries::query_update_password;
+use crate::user::queries::query_change_password;
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -65,9 +65,10 @@ pub async fn change_password(
 
     let password_hash = hash_password(&input.password)?;
     let mut tx = env.db().begin().await?;
-    let updated = query_update_password(caller.user.id, &password_hash, &mut *tx)
+    let from_version = caller.user.session_version;
+    let updated = query_change_password(caller.user.id, from_version, &password_hash, &mut *tx)
         .await?
-        .ok_or_else(|| topcoat::Error::msg("signed-in user is not active"))?;
+        .ok_or_else(|| topcoat::Error::msg("this session is no longer signed in"))?;
     query_delete_user_tokens(caller.user.id, TokenPurpose::EmailChange, &mut *tx).await?;
     query_delete_user_tokens(caller.user.id, TokenPurpose::PasswordReset, &mut *tx).await?;
     let source = EventSource::of(caller);

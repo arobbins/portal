@@ -70,7 +70,7 @@ pub async fn recognize_device(
     query_insert_known_device(user.id, &hash, &mut *tx).await?;
     if alerts_for(method)
         && wants(user.id, NotificationTopic::SignInAlerts, &mut *tx).await?
-        && env.limits().allow_email_to(&user.email).await?
+        && env.limits().allow_security_email_to(&user.email).await?
     {
         let ip = env.ip.map(|ip| ip.to_string());
         let notice = SignInNotice {

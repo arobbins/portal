@@ -62,7 +62,7 @@ pub const SIGNED_IN: Machine<SignedInState, SignedInEvent> = Machine {
         writer(END_DEVICE, "query_delete_device", &[E::SignOut]),
         writer(
             CHANGE,
-            "query_update_password",
+            "query_change_password",
             &[E::ChangePassword, E::OtherChangesPassword],
         ),
         writer(DEVICE_OUT, "query_delete_device", &[E::OtherSignsThisOut]),
@@ -88,7 +88,17 @@ pub const SIGNED_IN: Machine<SignedInState, SignedInEvent> = Machine {
         writer(
             EVERY_DEVICE,
             "query_delete_user_devices",
-            &[E::AdminSignsOutEverywhere, E::AdminDisables],
+            &[
+                E::AdminSignsOutEverywhere,
+                E::AdminDisables,
+                E::PasswordReset,
+                E::EmailChangeConfirmed,
+            ],
+        ),
+        writer(
+            OTHER_DEVICES,
+            "query_delete_other_devices",
+            &[E::EmailChangeConfirmed],
         ),
         writer(STALE, "query_delete_stale_devices", &[E::IdleADay]),
         writer("src/seed.rs:run", "query_set_password_and_verify_user", &[]),
@@ -100,6 +110,7 @@ const STAY: &str = "src/auth/session.rs:stay_signed_in";
 const START_DEVICE: &str = "src/devices/lifecycle.rs:start_device";
 const END_DEVICE: &str = "src/devices/lifecycle.rs:end_device";
 const EVERY_DEVICE: &str = "src/devices/lifecycle.rs:end_every_device";
+const OTHER_DEVICES: &str = "src/devices/lifecycle.rs:end_other_devices";
 const STALE: &str = "src/devices/lifecycle.rs:delete_stale_devices";
 const DEVICE_OUT: &str = "src/devices/actions.rs:sign_out_device";
 const OTHERS_OUT: &str = "src/devices/actions.rs:sign_out_other_devices";

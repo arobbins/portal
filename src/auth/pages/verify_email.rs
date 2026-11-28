@@ -79,8 +79,10 @@ pub async fn set_password_submit(cx: &Cx, Form(input): Form<NewPassword>) -> Res
         Ok(user) => {
             let session = session(cx)?;
             sign_in(cx, &session, &user, SignInMethod::NewAccount).await?;
+            if handoff.is_none() {
+                set_flash(&session, Flash::EmailConfirmed).await?;
+            }
             remember_handoff(&env(cx), &session, handoff).await?;
-            set_flash(&session, Flash::EmailConfirmed).await?;
             Ok(see_other(
                 after_password_sign_in(cx, &session, &user).await?,
             ))

@@ -1,19 +1,22 @@
-use serde_json::json;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
 use crate::billing::jobs::CancelStripeSubscription;
 use crate::billing::queries::{
-    query_get_current_subscription, query_insert_subscription, query_lock_customer,
-    query_lock_subscription, query_record_duplicate_subscription, query_record_stripe_event,
-    query_update_subscription, query_update_subscription_status,
+    query_cancelled_subscription_seen, query_get_current_subscription, query_insert_subscription,
+    query_lock_customer, query_lock_customer_of_subscription, query_lock_subscription,
+    query_record_duplicate_subscription, query_record_stripe_event, query_update_subscription,
+    query_update_subscription_status,
 };
 use crate::billing::subscription::{Subscription, SubscriptionState, SubscriptionStatus};
 use crate::billing::webhook::{Change, Snapshot, SubscriptionChange};
 use crate::env::Env;
 use crate::jobs::enqueue;
-use crate::user::events::{AccountEventKind, BillingEventKind, EventSource, record_event};
-use crate::user::queries::{query_get_user_by_id, query_get_user_by_public_id};
+use crate::user::events::{AccountEventKind, BillingEventKind};
+use crate::user::queries::query_get_user_by_public_id;
+use detail::{EventDetail, log};
+
+mod detail;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Applied {
@@ -21,6 +24,7 @@ pub enum Applied {
     Repeated,
     UnknownCustomer,
     CancelledForGoneAccount,
+    CancelledWithAccount,
     UnknownSubscription,
     OutOfOrder,
     AlreadyEnded,
@@ -66,25 +70,64 @@ async fn apply_subscription(
     };
     let existing = query_lock_subscription(&state.stripe_subscription_id, &mut *tx).await?;
     let Some(before) = existing else {
-        return start_subscription(env, user_id, state, at, tx).await;
+        return start_subscription(env, user_id, change, at, tx).await;
     };
+    if is_revival(&before, change) {
+        return revive_subscription(env, user_id, &before, change, at, tx).await;
+    }
     if let Some(refused) = refusal(&before, at, change.snapshot) {
         return Ok(refused);
     }
-    query_update_subscription(before.id, state, at, &mut *tx).await?;
+    let synced_at = change.snapshot.fetched_at();
+    query_update_subscription(before.id, state, at, synced_at, &mut *tx).await?;
     for kind in transitions(Some(&before), state) {
         log(env, user_id, kind, EventDetail::of_state(state), &mut *tx).await?;
     }
     Ok(Applied::Changed)
 }
 
-async fn start_subscription(
+fn is_revival(before: &Subscription, change: &SubscriptionChange) -> bool {
+    let fresh = match change.snapshot {
+        Snapshot::Current { fetched_at } => {
+            before.synced_at.is_none_or(|synced| fetched_at >= synced)
+        }
+        Snapshot::AsSent => false,
+    };
+    before.status == SubscriptionStatus::Ended
+        && change.state.status != SubscriptionStatus::Ended
+        && fresh
+}
+
+async fn revive_subscription(
     env: &Env<'_>,
     user_id: i32,
-    state: &SubscriptionState,
+    before: &Subscription,
+    change: &SubscriptionChange,
     at: OffsetDateTime,
     tx: &mut PgConnection,
 ) -> topcoat::Result<Applied> {
+    let state = &change.state;
+    if query_get_current_subscription(user_id, &mut *tx)
+        .await?
+        .is_some()
+    {
+        return refund_duplicate(env, user_id, state, tx).await;
+    }
+    let synced_at = change.snapshot.fetched_at();
+    query_update_subscription(before.id, state, at, synced_at, &mut *tx).await?;
+    let kind = AccountEventKind::Billing(BillingEventKind::Subscribed);
+    log(env, user_id, kind, EventDetail::of_state(state), &mut *tx).await?;
+    Ok(Applied::Changed)
+}
+
+async fn start_subscription(
+    env: &Env<'_>,
+    user_id: i32,
+    change: &SubscriptionChange,
+    at: OffsetDateTime,
+    tx: &mut PgConnection,
+) -> topcoat::Result<Applied> {
+    let state = &change.state;
     if state.status == SubscriptionStatus::Ended {
         return Ok(Applied::UnknownSubscription);
     }
@@ -94,7 +137,8 @@ async fn start_subscription(
     {
         return refund_duplicate(env, user_id, state, tx).await;
     }
-    query_insert_subscription(user_id, state, at, &mut *tx).await?;
+    let synced_at = change.snapshot.fetched_at();
+    query_insert_subscription(user_id, state, at, synced_at, &mut *tx).await?;
     for kind in transitions(None, state) {
         log(env, user_id, kind, EventDetail::of_state(state), &mut *tx).await?;
     }
@@ -130,13 +174,16 @@ async fn cancel_for_gone_account(
     let Some(owner) = change.created_for.as_deref().filter(|_| live) else {
         return Ok(Applied::UnknownCustomer);
     };
+    let subscription = &change.state.stripe_subscription_id;
+    if query_cancelled_subscription_seen(subscription, &mut *tx).await? {
+        return Ok(Applied::CancelledWithAccount);
+    }
     if query_get_user_by_public_id(owner, &mut *tx)
         .await?
         .is_some()
     {
         return Ok(Applied::UnknownCustomer);
     }
-    let subscription = &change.state.stripe_subscription_id;
     tracing::warn!(subscription = %subscription, "subscription for a deleted account: cancelling and refunding it at Stripe");
     let job = CancelStripeSubscription {
         subscription: subscription.clone(),
@@ -150,10 +197,13 @@ fn refusal(before: &Subscription, at: OffsetDateTime, snapshot: Snapshot) -> Opt
     if before.status == SubscriptionStatus::Ended {
         return Some(Applied::AlreadyEnded);
     }
-    if snapshot == Snapshot::AsSent && at < before.last_event_at {
-        return Some(Applied::OutOfOrder);
-    }
-    None
+    let older = match snapshot {
+        Snapshot::AsSent => at < before.last_event_at,
+        Snapshot::Current { fetched_at } => {
+            before.synced_at.is_some_and(|synced| fetched_at < synced)
+        }
+    };
+    older.then_some(Applied::OutOfOrder)
 }
 
 fn transitions(before: Option<&Subscription>, after: &SubscriptionState) -> Vec<AccountEventKind> {
@@ -184,6 +234,12 @@ async fn apply_invoice(
     at: OffsetDateTime,
     tx: &mut PgConnection,
 ) -> topcoat::Result<Applied> {
+    if query_lock_customer_of_subscription(subscription, &mut *tx)
+        .await?
+        .is_none()
+    {
+        return Ok(Applied::UnknownSubscription);
+    }
     let Some(before) = query_lock_subscription(subscription, &mut *tx).await? else {
         return Ok(Applied::UnknownSubscription);
     };
@@ -212,54 +268,6 @@ async fn apply_invoice(
     Ok(Applied::Changed)
 }
 
-struct EventDetail<'a> {
-    plan_key: &'a str,
-    plan_name: &'a str,
-    subscription: &'a str,
-    ends_at: Option<time::OffsetDateTime>,
-}
-
-impl<'a> EventDetail<'a> {
-    fn of_state(state: &'a SubscriptionState) -> Self {
-        Self {
-            plan_key: &state.plan_key,
-            plan_name: &state.plan_name,
-            subscription: &state.stripe_subscription_id,
-            ends_at: state.ends_at,
-        }
-    }
-
-    fn of_row(row: &'a Subscription) -> Self {
-        Self {
-            plan_key: &row.plan_key,
-            plan_name: &row.plan_name,
-            subscription: &row.stripe_subscription_id,
-            ends_at: row.ends_at,
-        }
-    }
-}
-
-async fn log(
-    env: &Env<'_>,
-    user_id: i32,
-    kind: AccountEventKind,
-    event: EventDetail<'_>,
-    tx: &mut PgConnection,
-) -> topcoat::Result<()> {
-    let mut detail = json!({
-        "plan": event.plan_key,
-        "plan_name": event.plan_name,
-        "subscription": event.subscription,
-    });
-    if kind == AccountEventKind::Billing(BillingEventKind::SubscriptionCancelled)
-        && let Some(ends_at) = event.ends_at
-        && let Some(user) = query_get_user_by_id(user_id, &mut *tx).await?
-    {
-        detail["ends_on"] = json!(user.zone().date(ends_at));
-    }
-    record_event(env, &EventSource::stripe(user_id), kind, detail, &mut *tx).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -280,6 +288,7 @@ mod tests {
             current_period_end: at(2_000),
             ends_at,
             last_event_at: at(1_000),
+            synced_at: Some(at(1_500)),
         }
     }
 
@@ -339,15 +348,22 @@ mod tests {
         let active = stored(SubscriptionStatus::Active, None);
         let ended = stored(SubscriptionStatus::Ended, None);
 
+        let read_at = |seconds| Snapshot::Current {
+            fetched_at: at(seconds),
+        };
         assert_eq!(
-            refusal(&ended, at(5_000), Snapshot::Current),
+            refusal(&ended, at(5_000), read_at(5_000)),
             Some(Applied::AlreadyEnded)
         );
+        assert_eq!(
+            refusal(&active, at(5_000), read_at(1_499)),
+            Some(Applied::OutOfOrder)
+        );
+        assert_eq!(refusal(&active, at(999), read_at(1_500)), None);
         assert_eq!(
             refusal(&active, at(999), Snapshot::AsSent),
             Some(Applied::OutOfOrder)
         );
-        assert_eq!(refusal(&active, at(999), Snapshot::Current), None);
         assert_eq!(refusal(&active, at(1_000), Snapshot::AsSent), None);
     }
 }

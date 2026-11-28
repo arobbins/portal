@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO api_feedback (public_id, user_id, token_public_id, connection_public_id, category, endpoint, problem_code, request_id, message)\n         VALUES ($1, $2, (SELECT public_id FROM api_tokens WHERE id = $3 AND user_id = $2), (SELECT public_id FROM oauth_connections WHERE id = $9 AND user_id = $2), $4, $5, $6, $7, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9888012db3b29aee2ccf622553a4104b0e224d0ca74ad4e3808fdde9cf1f49fc"
+}

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::queries::query_get_user_of_customer;
 use crate::env::App;
@@ -28,7 +29,7 @@ impl Job for CancelStripeSubscription {
         let path = format!("/v1/subscriptions/{}", self.subscription);
         match stripe.send(Request::delete(&path)).await {
             Ok(_) => {}
-            Err(error) if error.is_not_found() => {}
+            Err(error) if error.is_not_found() || error.is_already_cancelled() => {}
             Err(error) => return Err(JobError::new(error)),
         }
         if self.refund {
@@ -39,7 +40,7 @@ impl Job for CancelStripeSubscription {
 }
 
 async fn refund_latest_invoice(stripe: &Stripe, subscription: &str) -> Result<(), JobError> {
-    let path = format!("/v1/invoices?subscription={subscription}&limit=1");
+    let path = format!("/v1/invoices?subscription={subscription}&limit=1&expand[]=data.payments");
     let invoices = stripe
         .send(Request::get(&path))
         .await
@@ -52,15 +53,7 @@ async fn refund_latest_invoice(stripe: &Stripe, subscription: &str) -> Result<()
         );
         return Ok(());
     }
-    let paid_with = [
-        ("payment_intent", &invoice["payment_intent"]),
-        ("charge", &invoice["charge"]),
-    ]
-    .into_iter()
-    .find_map(|(field, value)| {
-        let id = expandable_id(value)?;
-        Some((field, id.to_string()))
-    });
+    let paid_with = paid_with(invoice);
     let Some((field, id)) = paid_with else {
         return Err(JobError::new("the invoice has no payment to refund"));
     };
@@ -72,6 +65,23 @@ async fn refund_latest_invoice(stripe: &Stripe, subscription: &str) -> Result<()
         Err(error) if error.has_code(ALREADY_REFUNDED) => Ok(()),
         Err(error) => Err(JobError::new(error)),
     }
+}
+
+fn paid_with(invoice: &Value) -> Option<(&'static str, String)> {
+    let payments = invoice["payments"]["data"].as_array().into_iter().flatten();
+    let paid = payments
+        .filter(|payment| {
+            payment["status"]
+                .as_str()
+                .is_none_or(|status| status == "paid")
+        })
+        .map(|payment| &payment["payment"]);
+    paid.chain(std::iter::once(invoice)).find_map(|source| {
+        ["payment_intent", "charge"].into_iter().find_map(|field| {
+            let id = expandable_id(&source[field])?;
+            Some((field, id.to_string()))
+        })
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

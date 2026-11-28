@@ -7,6 +7,7 @@ use crate::auth::actions::{ConfirmEmailProblem, confirm_email_change, pending_em
 use crate::auth::password::CurrentPasswordProblem;
 use crate::auth::queries::{NewUserToken, query_delete_user_tokens, query_insert_user_token};
 use crate::auth::reauth::{PasskeyProof, ReauthProblem};
+use crate::devices::lifecycle::{SignInMethod, keep_device, load_device, start_device};
 use crate::secret::hash_secret;
 use crate::user::queries::query_lock_user;
 use crate::user::testing::{TEST_PASSWORD, active_user};
@@ -130,7 +131,7 @@ async fn a_request_queues_the_link_and_is_logged_without_changing_the_email(db: 
         jobs(&db).await,
         vec![(
             EmailChangeJob::KIND.to_string(),
-            json!({ "user_id": user.id, "new_email": NEW_EMAIL })
+            json!({ "user_id": user.id, "new_email": NEW_EMAIL, "session_version": user.session_version })
         )]
     );
     assert_eq!(events(user.id, &db).await, vec!["email_change_requested"]);
@@ -144,6 +145,7 @@ async fn the_job_sends_a_link_to_a_free_address(db: PgPool) {
     let job = EmailChangeJob {
         user_id: user.id,
         new_email: NEW_EMAIL.to_string(),
+        session_version: Some(user.session_version),
     };
 
     job.run(&app).await.unwrap();
@@ -171,6 +173,7 @@ async fn the_job_only_warns_an_address_that_already_has_an_account(db: PgPool) {
     let job = EmailChangeJob {
         user_id: user.id,
         new_email: NEW_EMAIL.to_string(),
+        session_version: Some(user.session_version),
     };
 
     job.run(&app).await.unwrap();
@@ -200,7 +203,7 @@ async fn confirming_switches_the_email_once_and_tells_the_old_address(db: PgPool
         Some(NEW_EMAIL)
     );
     assert_eq!(email_of(user.id, &db).await, "old@example.test");
-    let changed = confirm_email_change(&env, RAW_TOKEN)
+    let changed = confirm_email_change(&env, RAW_TOKEN, None)
         .await
         .unwrap()
         .unwrap();
@@ -214,10 +217,63 @@ async fn confirming_switches_the_email_once_and_tells_the_old_address(db: PgPool
     assert_eq!(sent[0].1["to"], "old@example.test");
     assert_eq!(sent[0].1["subject"], "Your email was changed");
     assert_eq!(
-        confirm_email_change(&env, RAW_TOKEN).await.unwrap().err(),
+        confirm_email_change(&env, RAW_TOKEN, None)
+            .await
+            .unwrap()
+            .err(),
         Some(ConfirmEmailProblem::ExpiredLink)
     );
     assert_eq!(pending_email_change(&env, RAW_TOKEN).await.unwrap(), None);
+}
+
+#[sqlx::test]
+async fn confirming_deletes_every_other_device_so_none_can_be_revived(db: PgPool) {
+    let user = active_user("devices@example.test", &db).await;
+    insert_link(user.id, NEW_EMAIL, &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let here = start_device(&env, &user, "", SignInMethod::Password)
+        .await
+        .unwrap();
+    let stolen = start_device(&env, &user, "", SignInMethod::Password)
+        .await
+        .unwrap();
+
+    let changed = confirm_email_change(&env, RAW_TOKEN, Some(&here))
+        .await
+        .unwrap()
+        .unwrap();
+
+    let version = user.session_version;
+    assert!(!keep_device(&app, &stolen, version, &changed).await.unwrap());
+    assert!(keep_device(&app, &here, version, &changed).await.unwrap());
+    assert!(load_device(&app, user.id, &here).await.unwrap().is_some());
+    assert!(load_device(&app, user.id, &stolen).await.unwrap().is_none());
+}
+
+#[sqlx::test]
+async fn a_queued_link_is_dropped_once_the_session_version_moves_on(db: PgPool) {
+    let user = active_user("raced@example.test", &db).await;
+    let app = App::for_tests(db.clone());
+    let queued = EmailChangeJob {
+        user_id: user.id,
+        new_email: NEW_EMAIL.to_string(),
+        session_version: Some(user.session_version),
+    };
+    let hash = crate::auth::password::hash_password("a-reset-password").unwrap();
+    crate::user::queries::query_update_password(user.id, &hash, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    queued.run(&app).await.unwrap();
+
+    assert!(jobs(&db).await.is_empty());
+    let legacy: EmailChangeJob =
+        serde_json::from_value(json!({ "user_id": user.id, "new_email": NEW_EMAIL })).unwrap();
+    assert_eq!(legacy.session_version, None);
+    legacy.run(&app).await.unwrap();
+    assert_eq!(jobs(&db).await.len(), 1);
 }
 
 #[sqlx::test]
@@ -227,7 +283,7 @@ async fn confirming_an_address_taken_in_the_meantime_changes_nothing(db: PgPool)
     active_user(NEW_EMAIL, &db).await;
     let app = App::for_tests(db.clone());
 
-    let outcome = confirm_email_change(&app.env(None), RAW_TOKEN)
+    let outcome = confirm_email_change(&app.env(None), RAW_TOKEN, None)
         .await
         .unwrap();
 
@@ -346,11 +402,12 @@ async fn a_disabled_accounts_links_and_queued_jobs_do_nothing(db: PgPool) {
     let env = app.env(None);
 
     assert_eq!(pending_email_change(&env, RAW_TOKEN).await.unwrap(), None);
-    let confirmed = confirm_email_change(&env, RAW_TOKEN).await.unwrap();
+    let confirmed = confirm_email_change(&env, RAW_TOKEN, None).await.unwrap();
     assert!(matches!(confirmed, Err(ConfirmEmailProblem::ExpiredLink)));
     let job = EmailChangeJob {
         user_id: user.id,
         new_email: "another@example.test".to_string(),
+        session_version: Some(user.session_version),
     };
     job.run(&app).await.unwrap();
     assert!(jobs(&db).await.is_empty());
@@ -366,7 +423,7 @@ async fn a_confirmation_waits_for_a_reset_holding_the_account(db: PgPool) {
 
     let confirming = {
         let app = app.clone();
-        tokio::spawn(async move { confirm_email_change(&app.env(None), RAW_TOKEN).await })
+        tokio::spawn(async move { confirm_email_change(&app.env(None), RAW_TOKEN, None).await })
     };
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert!(!confirming.is_finished());

@@ -37,6 +37,9 @@ before they delete their account, so nobody deletes without the chance to keep a
     one row; plan `free`, `pro`, …; status `free`, `active`, `cancelling`, `past_due`;
     empty cells when there's no value. No card, payment or invoice details: those stay
     in Stripe. A paid account's values are server-tested.
+  - `subscriptions.csv` (`stripe_subscription_id`, `plan`, `plan_name`, `status`,
+    `current_period_end`, `ends_at`, `started_at`): every subscription the account has
+    had, ended ones included (server-tested).
 - R4. A file is always present, with its header row, even when the user has no rows
   of that kind.
 - R5. CSVs are UTF-8 with a header row. Every date and time is UTC in ISO 8601
@@ -137,6 +140,7 @@ before they delete their account, so nobody deletes without the chance to keep a
 
 ## Changes
 
+- 2026-11-28: `subscriptions.csv` added to the export (R3).
 - 2026-11-27: R5 names the billing days' time zone (wording; as approved for the API).
 - 2026-11-27: approved connected apps and billing in the export.
 - 2026-11-27: connected apps and billing added to the export (R3).

@@ -107,14 +107,14 @@ async fn start_session(
 
 pub async fn stay_signed_in(app: &App, session: &Session, user: &User) -> Result<()> {
     let auth = session.get::<SessionAuth>(SESSION_AUTH).await?;
-    let device = auth
+    let kept = auth
         .filter(|auth| auth.user_id == user.id)
-        .and_then(|auth| auth.device);
-    let Some(device) = device else {
+        .and_then(|auth| auth.device.map(|device| (device, auth.session_version)));
+    let Some((device, from_version)) = kept else {
         session.flush().await?;
         return Ok(());
     };
-    if !keep_device(app, &device, user).await? {
+    if !keep_device(app, &device, from_version, user).await? {
         session.flush().await?;
         return Ok(());
     }

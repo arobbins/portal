@@ -71,7 +71,7 @@ pub const ACCOUNT: Machine<AccountState, AccountEvent> = Machine {
             &[E::ConfirmEmail],
         ),
         writer(RESET, "query_update_password", &[E::ResetPassword]),
-        writer(CHANGE, "query_update_password", &[E::ChangePassword]),
+        writer(CHANGE, "query_change_password", &[E::ChangePassword]),
         writer(ADMIN_DISABLE, "query_disable_user", &[E::Disable]),
         writer(ADMIN_ENABLE, "query_enable_user", &[E::Enable]),
         writer(SELF_DELETE, "query_delete_user", &[E::DeleteSelf]),

@@ -46,6 +46,8 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   switches off, and any other value with them on. Without JavaScript each switch is
   replaced by a link "Show monthly prices" or "Show yearly prices" to the other
   address. No savings note. The JSON-LD still lists every price at its real amount.
+  A plan's switch only pairs prices in the currency of its cheapest price, and amounts
+  use the currency's minor units (none for `jpy`, three for `kwd`; server-tested).
 - R5 For a signed-out visitor, Choose is a link to Sign in, which links to Register.
   The chosen price is remembered (it travels with the registration link, so it works even
   if the link is opened in another browser): signing in goes straight on to Checkout for it, and
@@ -67,12 +69,14 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
 - R7 The plan changes only when Stripe sends a signed event. Unsigned, wrongly signed,
   or repeated events never change state. A subscription event applies the
   subscription's current state as Stripe reports it when the event is handled, whatever
-  the event's age; an invoice event older than the last one applied changes nothing. A
+  the event's age, unless a newer read of it was already applied; an invoice event older
+  than the last one applied changes nothing. A
   valid event gets 200; a bad or missing signature gets 400; an event id already
   processed gets 200 and is ignored; events for an unknown customer get 200 and are
   ignored, except that a live subscription for a customer this app created, whose
-  account has since been deleted, is cancelled at Stripe and its payment refunded
-  (server-tested: late events, unknown customers, deleted accounts).
+  account has since been deleted, is cancelled at Stripe and its payment refunded, unless
+  the deletion itself is cancelling it (R11: no refund) (server-tested: late events,
+  unknown customers, deleted accounts, events between a deletion and its cancellation).
 - R8 The Plan and payment page shows the current plan. On Free it says "You're on the
   Free plan." with a **See plans** link to `/pricing`. With a subscription it shows the
   plan, "Status: Active" (or Cancelling, Past due), the next renewal date in the
@@ -84,7 +88,7 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   period ends: "Pro until <date>, then Free.") → Free when the period ends. Active →
   Past due when a renewal fails; the plan keeps its paid access and the page warns "Your
   last payment failed. Update your card to keep <plan name>." Past due → Active when paid,
-  → Free when Stripe ends the subscription. Changing plan in the portal keeps the state
+  → Free when Stripe ends the subscription or marks it unpaid (`unpaid` counts as ended); paying the unpaid invoice later brings the plan back ("Subscribed to Pro"), unless the account has a newer live subscription, in which case the revived one is cancelled and refunded as a duplicate. Changing plan in the portal keeps the state
   and updates the plan.
 - R10 Every billing change is an account event shown in the account's **Recent
   activity**: "Subscribed to Pro", "Changed plan to Business", "Cancelled Pro (ends Dec
@@ -105,8 +109,8 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   user on a plan and hand them the link to pay:
   - `GET /api/v1/billing/plans` (no token needed) / MCP `list_plans`: `{ "data":
     [...], "next_cursor": null }`, each paid price as `plan`, `plan_name`, `price` (the
-    Stripe price id), `amount` (in cents), `currency` (lowercase, e.g. `usd`),
-    `interval`.
+    Stripe price id), `amount` (in the currency's smallest unit), `currency` (lowercase,
+    e.g. `usd`), `interval`, `interval_count` (e.g. 3 with `month` for quarterly).
   - `GET /api/v1/billing` / MCP `get_billing`: `plan` (key, `free` on Free),
     `plan_name`, `status` (`free`, `active`, `cancelling`, `past_due`), `renews_on` and
     `ends_on` (`YYYY-MM-DD` in the account's time zone, or null).
@@ -133,8 +137,10 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   refunded, once, and Recent activity (also shown to admins) records "Second Pro
   subscription cancelled and refunded". A refund Stripe reports as already made counts as
   done; when there's nothing paid to refund yet, it's cancelled without a refund and a
-  warning is logged for the server (server-tested, except the log line).
-- R21 The data export includes the account's plan (see export-my-data R3).
+  warning is logged for the server; a retry after the cancellation went through still
+  refunds (server-tested, except the log line).
+- R21 The data export includes the account's plan and every subscription it has had,
+  ended ones included (see export-my-data R3).
 - R18 Changing the account's email updates the Stripe customer's email to the account's
   email at the time the update is sent, so a retried older update never overwrites a
   newer one (server-tested).
@@ -263,6 +269,10 @@ until the user adds a card in the portal (R9); no special handling.
   (covers R20)
 
 ## Changes
+- 2026-11-28: R9: Stripe `unpaid` ends the plan (back on Free); a later payment brings it back. R7: a newer re-read is
+  never overwritten; a deleted account's subscription is never refunded by a late event.
+  R14: plans list `interval_count`. R17: a retried refund after the cancellation. R19:
+  one currency per switch, minor units. R21: every subscription in the export.
 - 2026-11-27: approved R21.
 - 2026-11-27: billing is in the data export (R21).
 - 2026-11-27: approved the yearly amount display.

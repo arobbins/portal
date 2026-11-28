@@ -3,9 +3,9 @@ use sqlx::PgExecutor;
 use time::Duration;
 
 use super::queries::{
-    NewDevice, query_delete_device, query_delete_stale_devices, query_delete_user_devices,
-    query_get_signed_in_device, query_insert_device, query_move_device_to_version,
-    query_touch_device,
+    NewDevice, query_delete_device, query_delete_other_devices, query_delete_stale_devices,
+    query_delete_user_devices, query_get_signed_in_device, query_insert_device,
+    query_move_device_to_version, query_touch_device,
 };
 use super::user_agent::{clip_user_agent, describe_user_agent};
 use crate::env::{App, Env};
@@ -81,8 +81,13 @@ pub async fn load_device(
     Ok(Some(device.user))
 }
 
-pub async fn keep_device(app: &App, public_id: &str, user: &User) -> Result<bool, sqlx::Error> {
-    query_move_device_to_version(public_id, user, &app.db).await
+pub async fn keep_device(
+    app: &App,
+    public_id: &str,
+    from_version: i32,
+    user: &User,
+) -> Result<bool, sqlx::Error> {
+    query_move_device_to_version(public_id, from_version, user, &app.db).await
 }
 
 pub async fn end_device(app: &App, user_id: i32, public_id: &str) -> Result<(), sqlx::Error> {
@@ -92,6 +97,14 @@ pub async fn end_device(app: &App, user_id: i32, public_id: &str) -> Result<(), 
 
 pub async fn delete_stale_devices(app: &App) -> Result<u64, sqlx::Error> {
     query_delete_stale_devices(app.clock.now() - DEVICE_IDLE_LIMIT, &app.db).await
+}
+
+pub async fn end_other_devices(
+    user_id: i32,
+    keep: &str,
+    db: impl PgExecutor<'_>,
+) -> Result<u64, sqlx::Error> {
+    query_delete_other_devices(user_id, keep, db).await
 }
 
 pub async fn end_every_device(user_id: i32, db: impl PgExecutor<'_>) -> Result<u64, sqlx::Error> {

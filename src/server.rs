@@ -20,7 +20,7 @@ use tower_sessions::cookie::SameSite;
 use tower_sessions::{Expiry, SessionManagerLayer};
 use tower_sessions_sqlx_store::PostgresStore;
 
-use crate::auth::actions::{EmailChangeJob, PasswordResetJob};
+use crate::auth::actions::{EmailChangeJob, PasswordResetJob, RegistrationJob};
 use crate::billing::jobs::{CancelStripeSubscription, UpdateStripeCustomerEmail};
 use crate::config::Config;
 use crate::devices::lifecycle::DEVICE_IDLE_LIMIT;
@@ -68,6 +68,7 @@ fn job_handlers() -> Vec<Handler> {
     vec![
         Handler::of::<SendEmail>(),
         Handler::of::<PasswordResetJob>(),
+        Handler::of::<RegistrationJob>(),
         Handler::of::<EmailChangeJob>(),
         Handler::of::<CleanupJob>(),
         Handler::of::<CancelStripeSubscription>(),

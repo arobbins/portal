@@ -17,6 +17,7 @@ use crate::permission::Permission;
 use crate::secret::PublicIdKind;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::name::{MAX_NAME_LENGTH, NameProblem, check_name};
+use crate::user::queries::query_lock_user;
 
 const MAX_TOKENS_PER_USER: i64 = 50;
 
@@ -145,7 +146,9 @@ async fn store_token(
         audience: input.audience,
         expires_at: env.now() + time::Duration::days(input.lifetime.days()),
         max_per_user: MAX_TOKENS_PER_USER,
+        now: env.now(),
     };
+    query_lock_user(caller.owner_id(), &mut *tx).await?;
     let inserted = query_insert_api_token(&row, &mut *tx).await?;
     Ok(inserted.map(|_| public_id))
 }
@@ -157,7 +160,7 @@ async fn announce(
     tx: &mut sqlx::PgConnection,
 ) -> Result<(), sqlx::Error> {
     let user = &caller.user;
-    if !env.limits().allow_email_to(&user.email).await? {
+    if !env.limits().allow_security_email_to(&user.email).await? {
         return Ok(());
     }
     let developer_url = env.app.url(&AccountSection::ApiTokens.path());

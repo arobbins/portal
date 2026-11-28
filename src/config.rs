@@ -131,13 +131,38 @@ fn parse_rate_limit_mode(reader: &mut Reader<'_>) -> RateLimitMode {
     }
 }
 
-fn parse_passkey_domain(reader: &mut Reader<'_>, app_base_url: &str) -> String {
-    passkey_domain(app_base_url).unwrap_or_else(|problem| {
-        if !app_base_url.is_empty() {
+fn parse_app_base_url(reader: &mut Reader<'_>) -> Option<Url> {
+    let raw = reader.require("APP_BASE_URL", "(e.g. http://localhost:3000)");
+    if raw.is_empty() {
+        return None;
+    }
+    match app_base_url(&raw) {
+        Ok(url) => Some(url),
+        Err(problem) => {
             reader.problems.push(problem);
+            None
         }
-        String::new()
-    })
+    }
+}
+
+fn app_base_url(raw: &str) -> Result<Url, String> {
+    let url = Url::parse(raw)
+        .map_err(|e| format!("APP_BASE_URL must be a full URL (got `{raw}`: {e})"))?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("APP_BASE_URL must not contain a user name or password".to_string());
+    }
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(format!(
+            "APP_BASE_URL must start with http:// or https:// (got `{raw}`)"
+        ));
+    }
+    if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
+        return Err(format!(
+            "APP_BASE_URL must be the site's address only, with no path, query or fragment (got `{raw}`)"
+        ));
+    }
+    passkey_domain(&url)?;
+    Ok(url)
 }
 
 fn parse_bind_address(reader: &mut Reader<'_>) -> String {
@@ -167,6 +192,7 @@ pub struct Config {
     pub support_url: Option<String>,
     pub status_url: Option<String>,
     pub stripe: Option<Stripe>,
+    https: bool,
 }
 
 impl Config {
@@ -179,10 +205,17 @@ impl Config {
             get: &get,
             problems: Vec::new(),
         };
-        let app_base_url = reader.require("APP_BASE_URL", "(e.g. http://localhost:3000)");
+        let base = parse_app_base_url(&mut reader);
         let config = Self {
-            passkey_domain: parse_passkey_domain(&mut reader, &app_base_url),
-            app_base_url: app_base_url.trim_end_matches('/').to_string(),
+            passkey_domain: base
+                .as_ref()
+                .and_then(|url| passkey_domain(url).ok())
+                .unwrap_or_default(),
+            app_base_url: base
+                .as_ref()
+                .map(|url| url.origin().ascii_serialization())
+                .unwrap_or_default(),
+            https: base.as_ref().is_some_and(|url| url.scheme() == "https"),
             bind_address: parse_bind_address(&mut reader),
             mailer: parse_mailer(&mut reader),
             rate_limit_mode: parse_rate_limit_mode(&mut reader),
@@ -221,18 +254,15 @@ impl Config {
     }
 
     pub fn secure_cookies(&self) -> bool {
-        self.app_base_url.starts_with("https://")
+        self.https
     }
 }
 
-fn passkey_domain(app_base_url: &str) -> Result<String, String> {
-    let url = Url::parse(app_base_url)
-        .map_err(|e| format!("APP_BASE_URL must be a full URL (got `{app_base_url}`: {e})"))?;
-
+fn passkey_domain(url: &Url) -> Result<String, String> {
     match url.host() {
         Some(Host::Domain(domain)) => Ok(domain.to_string()),
         _ => Err(format!(
-            "APP_BASE_URL must use a domain name such as localhost, not an IP address (got `{app_base_url}`); passkeys don't work on IP addresses"
+            "APP_BASE_URL must use a domain name such as localhost, not an IP address (got `{url}`); passkeys don't work on IP addresses"
         )),
     }
 }
@@ -293,6 +323,60 @@ mod tests {
         .unwrap();
 
         assert!(config.secure_cookies());
+    }
+
+    fn with_base_url(base: &str) -> Result<Config, Vec<String>> {
+        config(&[("APP_BASE_URL", base), ("MAIL_TRANSPORT", "log")])
+    }
+
+    #[test]
+    fn the_base_url_is_stored_as_its_origin() {
+        let config = with_base_url("HTTPS://Example.COM:443/").unwrap();
+
+        assert_eq!(config.origin(), "https://example.com");
+        assert_eq!(config.url("/login"), "https://example.com/login");
+        assert!(config.secure_cookies());
+        assert_eq!(config.passkey_domain, "example.com");
+        assert_eq!(
+            with_base_url("http://localhost:3000").unwrap().origin(),
+            "http://localhost:3000"
+        );
+    }
+
+    #[test]
+    fn the_base_url_must_be_a_bare_http_or_https_origin() {
+        for base in [
+            "ftp://example.com",
+            "localhost:3000",
+            "https://example.com/app",
+            "https://example.com/?next=1",
+            "https://example.com/#top",
+            "https://admin@example.com",
+            "https://admin:secret@example.com",
+            "not a url",
+        ] {
+            let problems = with_base_url(base).unwrap_err();
+            assert_eq!(problems.len(), 1, "{base}: {problems:?}");
+            assert!(
+                problems[0].starts_with("APP_BASE_URL"),
+                "{base}: {problems:?}"
+            );
+            assert!(!problems[0].contains("secret"), "{problems:?}");
+        }
+    }
+
+    #[test]
+    fn only_an_https_scheme_makes_cookies_secure() {
+        assert!(
+            !with_base_url("http://example.com")
+                .unwrap()
+                .secure_cookies()
+        );
+        assert!(
+            with_base_url("Https://example.com")
+                .unwrap()
+                .secure_cookies()
+        );
     }
 
     #[test]

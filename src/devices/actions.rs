@@ -117,13 +117,17 @@ pub async fn sign_out_other_devices(
     env: &Env<'_>,
     caller: &Caller,
     current: &str,
-) -> ActionResult<User, Infallible> {
+) -> ActionResult<Option<User>, Infallible> {
     authorize!(caller.require(Permission::ManageDevices));
 
+    let from_version = caller.user.session_version;
     let mut tx = env.db().begin().await?;
-    let user = query_bump_session_version(caller.owner_id(), &mut *tx).await?;
-    if !query_move_device_to_version(current, &user, &mut *tx).await? {
-        return Err(topcoat::Error::msg("this device is no longer signed in"));
+    let Some(user) = query_bump_session_version(caller.owner_id(), from_version, &mut *tx).await?
+    else {
+        return Ok(Ok(None));
+    };
+    if !query_move_device_to_version(current, from_version, &user, &mut *tx).await? {
+        return Ok(Ok(None));
     }
     let signed_out = query_delete_other_devices(user.id, current, &mut *tx).await?;
     let apps = disconnect_all_for_user(user.id, &mut *tx).await?;
@@ -132,7 +136,7 @@ pub async fn sign_out_other_devices(
     record_event(env, &EventSource::of(caller), kind, detail, &mut *tx).await?;
     tx.commit().await?;
 
-    Ok(Ok(user))
+    Ok(Ok(Some(user)))
 }
 
 #[cfg(test)]

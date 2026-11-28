@@ -2,6 +2,7 @@ use topcoat::{
     Result,
     context::Cx,
     router::href,
+    runtime::signal,
     view::{View, attributes, component, view},
 };
 
@@ -122,12 +123,14 @@ async fn setup_dialog(cx: &Cx) -> Result<impl View> {
         .and_then(|url| qr_code_image(&url))
         .unwrap_or_default();
     let action = href!(enable_two_factor_submit).resolve(cx);
+    let submitting = signal(cx, || false);
 
     Ok(view! {
         modal(
             id: SETUP_MODAL,
             heading: "Set up two-factor authentication",
             form(
+                submitting: Some(&submitting),
                 attrs: attributes! { method="post" action=(action) },
                 <p>
                     "Scan this QR code with an authenticator app, such as 1Password, Google Authenticator or Authy."
@@ -156,7 +159,11 @@ async fn setup_dialog(cx: &Cx) -> Result<impl View> {
                 reauth_field(id: "two-factor-setup-password", suggest_passkey: false)
                 form_actions(
                     modal_cancel(modal_id: SETUP_MODAL)
-                    button(button_type: ButtonType::Submit, "Turn on two-factor")
+                    button(
+                        button_type: ButtonType::Submit,
+                        busy: $(submitting.get()),
+                        "Turn on two-factor"
+                    )
                 )
             )
         )
@@ -167,6 +174,8 @@ async fn setup_dialog(cx: &Cx) -> Result<impl View> {
 async fn change_dialogs(cx: &Cx) -> Result<impl View> {
     let codes_action = href!(regenerate_recovery_codes_submit).resolve(cx);
     let off_action = href!(disable_two_factor_submit).resolve(cx);
+    let creating_codes = signal(cx, || false);
+    let turning_off = signal(cx, || false);
 
     Ok(view! {
         confirm_dialog(
@@ -174,6 +183,7 @@ async fn change_dialogs(cx: &Cx) -> Result<impl View> {
             heading: "Create new recovery codes",
             confirm_label: "Create new codes",
             action: Some(&codes_action),
+            submitting: Some(&creating_codes),
             <p>"Your old recovery codes stop working."</p>
             reauth_field(id: "new-recovery-codes-password", suggest_passkey: false)
         )
@@ -182,6 +192,7 @@ async fn change_dialogs(cx: &Cx) -> Result<impl View> {
             heading: "Turn off two-factor authentication",
             confirm_label: "Turn off",
             action: Some(&off_action),
+            submitting: Some(&turning_off),
             <p>"Signing in with your password will no longer ask for a code."</p>
             reauth_field(id: "turn-off-two-factor-password", suggest_passkey: false)
         )

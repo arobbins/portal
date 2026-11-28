@@ -7,7 +7,9 @@ use topcoat::{
 use super::placeholder_page::coming_soon_card;
 use crate::account::tabs::AccountSection;
 use crate::action::ActionProblem;
-use crate::auth::pages::password_card::{PasswordDrafts, change_password_dialog, password_card};
+use crate::auth::pages::password_card::{
+    PASSWORD_MODAL, PasswordDrafts, change_password_dialog, password_card,
+};
 use crate::auth::pages::password_routes::password_failure;
 use crate::components::form::{DialogForm, dialog_error_toast, page_toast};
 use crate::flash::{Flash, flash_toasts, take_flash};
@@ -32,7 +34,7 @@ pub async fn sign_in_page(cx: &Cx) -> Result<impl View> {
         .or_else(|| rename_problem(cx).map(ActionProblem::spec))
         .or_else(|| remove_problem(cx).map(ActionProblem::spec))
         .or_else(|| two_factor_failure(cx).map(|failed| failed.problem.spec()));
-    let form = DialogForm::new(cx, password_failure);
+    let form = DialogForm::new(cx, PASSWORD_MODAL, password_failure);
     let toast = page_toast(cx, failure.is_some(), flash);
     let drafts = PasswordDrafts::new(cx);
 

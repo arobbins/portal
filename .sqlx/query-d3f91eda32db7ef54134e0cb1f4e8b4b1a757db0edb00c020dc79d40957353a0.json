@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.ip::text AS \"ip!\" FROM account_events e JOIN users u ON u.id = e.user_id WHERE u.email = 'new@example.test' AND e.kind = 'account_created'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ip!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d3f91eda32db7ef54134e0cb1f4e8b4b1a757db0edb00c020dc79d40957353a0"
+}

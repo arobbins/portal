@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT f.public_id, u.email, f.token_public_id, f.category AS \"category: FeedbackCategory\",\n                  f.endpoint, f.problem_code, f.request_id, f.message, f.created_at\n           FROM api_feedback f JOIN users u ON u.id = f.user_id\n           WHERE f.user_id = $1\n           ORDER BY f.created_at DESC, f.id DESC",
+  "query": "SELECT f.public_id, u.email, f.token_public_id, f.connection_public_id, f.category AS \"category: FeedbackCategory\",\n                  f.endpoint, f.problem_code, f.request_id, f.message, f.created_at\n           FROM api_feedback f JOIN users u ON u.id = f.user_id\n           WHERE f.user_id = $1\n           ORDER BY f.created_at DESC, f.id DESC",
   "describe": {
     "columns": [
       {
@@ -20,31 +20,36 @@
       },
       {
         "ordinal": 3,
-        "name": "category: FeedbackCategory",
+        "name": "connection_public_id",
         "type_info": "Text"
       },
       {
         "ordinal": 4,
-        "name": "endpoint",
+        "name": "category: FeedbackCategory",
         "type_info": "Text"
       },
       {
         "ordinal": 5,
-        "name": "problem_code",
+        "name": "endpoint",
         "type_info": "Text"
       },
       {
         "ordinal": 6,
-        "name": "request_id",
+        "name": "problem_code",
         "type_info": "Text"
       },
       {
         "ordinal": 7,
-        "name": "message",
+        "name": "request_id",
         "type_info": "Text"
       },
       {
         "ordinal": 8,
+        "name": "message",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
         "name": "created_at",
         "type_info": "Timestamptz"
       }
@@ -58,6 +63,7 @@
       false,
       false,
       true,
+      true,
       false,
       true,
       true,
@@ -66,5 +72,5 @@
       false
     ]
   },
-  "hash": "132878e84a73e3fc50b80b1de7155bded86f7ac9b87263b10f4d7ca058b06f88"
+  "hash": "328c0e097df7704226d247c655be2a1a8a6e843435c7b8894b50e755cfa53d3d"
 }

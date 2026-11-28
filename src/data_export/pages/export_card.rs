@@ -17,7 +17,7 @@ use crate::components::form::{
 use crate::components::property_list::property;
 use crate::components::toaster::NO_TOAST;
 
-const EXPORT_MODAL: &str = "export-data-dialog";
+pub const EXPORT_MODAL: &str = "export-data-dialog";
 const UNREACHABLE: &str = "We couldn't prepare your data. Please try again.";
 
 pub struct ExportDrafts {
@@ -106,7 +106,18 @@ async fn export_fields(cx: &Cx, form: &DialogForm, drafts: &ExportDrafts) -> Res
 }
 
 #[component]
-pub async fn export_first_prompt(cx: &Cx, from_modal: &str) -> Result<impl View> {
+pub async fn export_first_prompt(
+    cx: &Cx,
+    from_modal: &str,
+    form: &DialogForm,
+    drafts: &ExportDrafts,
+) -> Result<impl View> {
+    let ExportDrafts { blank, password } = drafts;
+    let DialogForm {
+        error_field,
+        error_message,
+        ..
+    } = form;
     let from_modal = from_modal.to_string();
     let export_modal = EXPORT_MODAL.to_string();
 
@@ -118,6 +129,10 @@ pub async fn export_first_prompt(cx: &Cx, from_modal: &str) -> Result<impl View>
                     href=(AccountSection::ExportData.path())
                     @click=$(|e: Event| {
                         e.prevent_default();
+                        blank.set("".to_owned());
+                        password.set("".to_owned());
+                        error_field.set("".to_owned());
+                        error_message.set("".to_owned());
                         raw!(
                             "document.getElementById(String(${from_modal})).close(); document.getElementById(String(${export_modal})).showModal()",
                             (),

@@ -21,6 +21,7 @@ pub async fn confirm_dialog(
     #[default] child: Child<'_>,
 ) -> Result<impl View> {
     let method = if action.is_some() { "post" } else { "dialog" };
+    let error_id = format!("{id}-error");
 
     Ok(view! {
         modal(
@@ -31,7 +32,7 @@ pub async fn confirm_dialog(
                 attrs: attributes! { method=(method) action=(action) },
                 <div class="a-confirm-dialog__body">(child)</div>
                 if let Some(error) = error {
-                    form_error((error))
+                    form_error(id: Some(&error_id), (error))
                 }
                 form_actions(
                     modal_cancel(modal_id: id)

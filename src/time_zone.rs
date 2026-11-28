@@ -2,6 +2,15 @@ use jiff::tz::TimeZone;
 use time::OffsetDateTime;
 
 pub const UTC_NAME: &str = "UTC";
+const UTC_ALIASES: &[&str] = &[
+    "Etc/UTC",
+    "Etc/UCT",
+    "Etc/Universal",
+    "Etc/Zulu",
+    "UCT",
+    "Universal",
+    "Zulu",
+];
 
 #[derive(Debug, Clone)]
 pub struct Zone {
@@ -30,10 +39,24 @@ impl Zone {
     }
 
     pub fn named(name: Option<&str>) -> Self {
-        name.and_then(Self::parse).unwrap_or_else(Self::utc)
+        name.and_then(Self::lookup).unwrap_or_else(Self::utc)
     }
 
     pub fn parse(name: &str) -> Option<Self> {
+        let zone = Self::lookup(name)?;
+        if UTC_ALIASES.contains(&zone.name.as_str()) {
+            return Some(Self::utc());
+        }
+        Self::is_listed(&zone.name).then_some(zone)
+    }
+
+    pub fn is_listed(name: &str) -> bool {
+        Self::names()
+            .binary_search_by(|listed| listed.as_str().cmp(name))
+            .is_ok()
+    }
+
+    fn lookup(name: &str) -> Option<Self> {
         let name = name.trim();
         if name.is_empty() || name.len() > 64 {
             return None;
@@ -98,6 +121,30 @@ mod tests {
             Zone::parse(" Europe/Paris ").unwrap().name(),
             "Europe/Paris"
         );
+    }
+
+    #[test]
+    fn only_listed_zones_can_be_chosen() {
+        assert_eq!(Zone::parse("Etc/UTC").unwrap().name(), "UTC");
+        assert_eq!(Zone::parse("Zulu").unwrap().name(), "UTC");
+        assert!(Zone::parse("Japan").is_none());
+        assert!(Zone::parse("EST5EDT").is_none());
+        assert!(Zone::parse("Etc/GMT+5").is_none());
+        assert_eq!(Zone::parse("europe/paris").unwrap().name(), "Europe/Paris");
+        assert!(
+            ["UTC", "Europe/Paris"]
+                .iter()
+                .all(|name| Zone::names().contains(&name.to_string()))
+        );
+    }
+
+    #[test]
+    fn a_stored_zone_that_is_not_listed_still_shows_its_time() {
+        let at = datetime!(2026-11-17 02:30 UTC);
+
+        let japan = Zone::named(Some("Japan"));
+        assert_eq!(japan.name(), "Japan");
+        assert_eq!(japan.date_time(at), "Nov 17, 2026 at 11:30 JST");
     }
 
     #[test]

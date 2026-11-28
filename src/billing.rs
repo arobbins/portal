@@ -22,9 +22,10 @@ use crate::user::queries::query_get_user_by_id;
 use actions::{BillingStatus, StartCheckout, get_billing, start_checkout};
 use jobs::{CancelStripeSubscription, UpdateStripeCustomerEmail};
 use queries::{
-    query_delete_old_checkout_requests, query_delete_old_stripe_events,
-    query_get_current_subscription, query_get_customer_id, query_lock_customer_of_public_user,
-    query_lock_customer_of_user,
+    query_delete_old_cancelled_subscriptions, query_delete_old_checkout_requests,
+    query_delete_old_stripe_events, query_get_current_subscription, query_get_customer_id,
+    query_lock_customer_of_public_user, query_lock_customer_of_user,
+    query_record_cancelled_subscription,
 };
 
 const STRIPE_EVENT_RETENTION: time::Duration = time::Duration::days(30);
@@ -33,9 +34,11 @@ const CHECKOUT_REQUEST_RETENTION: time::Duration = time::Duration::days(1);
 pub async fn delete_expired(app: &App) -> Result<(u64, u64), sqlx::Error> {
     let now = app.clock.now();
     let events = query_delete_old_stripe_events(now - STRIPE_EVENT_RETENTION, &app.db).await?;
+    let cancelled =
+        query_delete_old_cancelled_subscriptions(now - STRIPE_EVENT_RETENTION, &app.db).await?;
     let requests =
         query_delete_old_checkout_requests(now - CHECKOUT_REQUEST_RETENTION, &app.db).await?;
-    Ok((events, requests))
+    Ok((events + cancelled, requests))
 }
 
 pub async fn lock_before_deleting(
@@ -54,6 +57,7 @@ pub async fn cancel_before_deleting(
     let Some(subscription) = query_get_current_subscription(user_id, &mut *tx).await? else {
         return Ok(());
     };
+    query_record_cancelled_subscription(&subscription.stripe_subscription_id, &mut *tx).await?;
     let job = CancelStripeSubscription {
         subscription: subscription.stripe_subscription_id,
         refund: false,

@@ -266,3 +266,47 @@ async fn feedback_of_every_category_is_stored(db: PgPool) {
     let rows = query_list_recent_api_feedback(10, &db).await.unwrap();
     assert_eq!(rows.len(), FeedbackCategory::ALL.len());
 }
+
+#[sqlx::test]
+async fn feedback_from_a_connected_app_names_the_app_and_is_limited_per_app(db: PgPool) {
+    use crate::api::scope::ApiScope;
+    use crate::oauth::testing::connect_test_app;
+    use crate::rate_limit::FEEDBACK_PER_CONNECTION_PER_HOUR;
+
+    let user = active_user("app-feedback@example.test", &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let (_, tokens) = connect_test_app(&app, &user, &[ApiScope::ProfileRead]).await;
+    let caller = crate::oauth::access::app_caller(&tokens.access_token, app.clock.now(), &db)
+        .await
+        .unwrap()
+        .unwrap();
+    let connection = sqlx::query_scalar!("SELECT public_id FROM oauth_connections")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    for _ in 0..FEEDBACK_PER_CONNECTION_PER_HOUR {
+        assert!(
+            send_api_feedback(&env, &caller, &feedback("From the app"))
+                .await
+                .unwrap()
+                .is_ok()
+        );
+    }
+    let refused = send_api_feedback(&env, &caller, &feedback("Again"))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        refused,
+        Err(ActionError::Problem(FeedbackProblem::TooManyAttempts))
+    );
+    let rows = query_list_recent_api_feedback(1, &db).await.unwrap();
+    assert_eq!(
+        rows[0].connection_public_id.as_deref(),
+        Some(connection.as_str())
+    );
+    assert_eq!(rows[0].token_public_id, None);
+    assert_eq!(FEEDBACK_PER_CONNECTION_PER_HOUR, 20);
+}

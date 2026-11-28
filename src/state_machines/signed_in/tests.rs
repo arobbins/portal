@@ -205,7 +205,7 @@ impl Pair {
         let new_email = format!("moved-{}", self.user.email);
         let purpose = TokenPurpose::EmailChange;
         let raw = plant_link(self.user.id, purpose, Some(&new_email), &self.app.db).await;
-        confirm_email_change(&self.env(), &raw)
+        confirm_email_change(&self.env(), &raw, None)
             .await
             .unwrap()
             .is_ok()

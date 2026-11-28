@@ -30,7 +30,8 @@ paths:
   job queued before disabling can't hand out a working link. Enabling
   restores sign-in, passkeys and API tokens.
 - **Untrusted input limits**: parse emails with `utils::parse_email` (trims,
-  lowercases, rejects >254 chars or no `@`) before they reach rate limiters,
+  lowercases, ≤254 chars, one `@`, a local part without whitespace, control
+  characters or `,;<>"()[]\:`, a dotted domain of letters, digits and `-`) before they reach rate limiters,
   queries or the DB; names are capped by `check_name`, passwords by
   `check_new_password`.
 - **Checking a password** (`auth/password.rs`): always use

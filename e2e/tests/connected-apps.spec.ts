@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { createAccount } from "../support/flows";
+import { ACCOUNT_PASSWORD, createAccount, setPassword, uniqueEmail } from "../support/flows";
+import { verificationLink, waitForEmails } from "../support/mail";
 import { type Loopback, startLoopback } from "../support/loopback";
 import {
   authorizePath,
@@ -59,6 +60,36 @@ async function openApproval(page: Page, baseURL: string, scope: string) {
 function writeScope(page: Page) {
   return page.getByRole("checkbox", { name: /\(profile:write\)/ });
 }
+
+test("registering on the way to connecting an app leaves no welcome for later", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const clientId = await registerClient(page.request, "Approval Tester", [loopback.redirectUri]);
+  const { challenge } = pkce();
+  await page.goto(
+    authorizePath({
+      clientId,
+      redirectUri: loopback.redirectUri,
+      scope: "profile:read",
+      state: randomState(),
+      challenge,
+      resource: `${baseURL}/mcp`,
+    }),
+  );
+  await page.getByRole("main").getByRole("link", { name: "Register" }).click();
+  const email = uniqueEmail(testInfo, "connect-joiner");
+  await page.getByLabel("Name").fill("Connect Joiner");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email").press("Enter");
+  await page.goto(verificationLink((await waitForEmails(email))[0]));
+  await setPassword(page, ACCOUNT_PASSWORD);
+  await expect(page.getByRole("heading", { name: "Connect Approval Tester" })).toBeVisible();
+
+  await page.goto("/account");
+
+  await expect(page.getByText("Your email is confirmed. Welcome!")).toBeHidden();
+});
 
 test("the password is asked for only while a ticked scope can write", async ({
   page,

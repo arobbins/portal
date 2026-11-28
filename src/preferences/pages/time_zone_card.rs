@@ -18,7 +18,8 @@ use crate::flash::Flash;
 use crate::preferences::actions::TIME_ZONE_FIELD;
 use crate::time_zone::Zone;
 
-const MODAL_ID: &str = "change-time-zone";
+pub(super) const ZONE_MODAL: &str = "change-time-zone";
+const SELECT_ID: &str = "time-zone-select";
 const UNREACHABLE: &str = "We couldn't save your time zone. Please try again.";
 
 pub(super) struct ZoneDrafts {
@@ -67,7 +68,7 @@ pub(super) async fn time_zone_card(
                     size: ButtonSize::Sm,
                     attrs: attributes! {
                         command="show-modal"
-                        commandfor=(MODAL_ID)
+                        commandfor=(ZONE_MODAL)
                         @click=$(|_e: Event| {
                             value.set(saved.get());
                             draft.set(saved.get());
@@ -103,11 +104,13 @@ pub(super) async fn time_zone_dialog(
         value,
         draft,
     } = drafts;
-    let choices: Vec<Choice<'static>> = Zone::names()
-        .iter()
+    let unlisted = (!Zone::is_listed(current)).then_some(current);
+    let choices: Vec<Choice<'_>> = unlisted
+        .into_iter()
+        .chain(Zone::names().iter().map(String::as_str))
         .map(|name| Choice {
-            value: name.as_str(),
-            label: name.as_str(),
+            value: name,
+            label: name,
         })
         .collect();
     let submit = ModalSubmit {
@@ -117,10 +120,11 @@ pub(super) async fn time_zone_dialog(
         success_toast: Flash::TimeZoneSaved.name(),
         unreachable: UNREACHABLE,
     };
+    let select_id = SELECT_ID.to_string();
 
     Ok(view! {
         modal_form(
-            id: MODAL_ID,
+            id: ZONE_MODAL,
             heading: "Change time zone",
             form: form,
             toast: toast,
@@ -129,7 +133,7 @@ pub(super) async fn time_zone_dialog(
             saved: Some(saved),
             select_field(
                 label: "Time zone",
-                id: "time-zone-select",
+                id: SELECT_ID,
                 name: TIME_ZONE_FIELD,
                 options: &choices,
                 selected: Some(current),
@@ -146,7 +150,13 @@ pub(super) async fn time_zone_dialog(
                             String::new(),
                         );
                         draft.set(detected);
+                        value.set("".to_owned());
                         value.set(draft.get());
+                        let _zone = draft.get();
+                        raw!(
+                            "document.getElementById(String(${select_id})).value = String(${_zone})",
+                            (),
+                        );
                     })
                 },
                 "Use this device's time zone"

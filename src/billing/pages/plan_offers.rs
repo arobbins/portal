@@ -47,7 +47,10 @@ pub fn plan_offers(prices: &[PlanPrice]) -> Vec<PlanOffer> {
             .iter_mut()
             .find(|offer| offer.first.plan == price.plan)
         {
-            Some(offer) => offer.prices.push(price.clone()),
+            Some(offer) if offer.first.currency == price.currency => {
+                offer.prices.push(price.clone());
+            }
+            Some(_) => {}
             None => offers.push(PlanOffer {
                 first: price.clone(),
                 prices: vec![price.clone()],
@@ -71,6 +74,7 @@ mod tests {
             amount,
             currency: "usd".to_string(),
             interval,
+            interval_count: count,
             label: String::new(),
             decimal_amount: String::new(),
             period: BillingPeriod::of_interval(interval, count),
@@ -127,6 +131,35 @@ mod tests {
         assert_eq!(
             ids(offers[0].prices()),
             vec!["yearly only", "price_max_yearly"]
+        );
+    }
+
+    #[test]
+    fn an_offer_keeps_to_its_first_prices_currency() {
+        let mut euro_yearly = price("pro", "price_pro_eur_yearly", 10000, "year", 1);
+        euro_yearly.currency = "eur".to_string();
+        let mut euro_monthly = price("pro", "price_pro_eur_monthly", 1100, "month", 1);
+        euro_monthly.currency = "eur".to_string();
+        let prices = vec![
+            euro_monthly,
+            price("pro", "price_pro_monthly", 1200, "month", 1),
+            euro_yearly.clone(),
+            price("pro", "price_pro_yearly", 12000, "year", 1),
+        ];
+        let offers = plan_offers(&prices);
+
+        assert_eq!(offers.len(), 1);
+        assert_eq!(
+            ids(offers[0].prices()),
+            vec!["price_pro_eur_monthly", "price_pro_eur_yearly"]
+        );
+        let mixed = vec![
+            price("pro", "price_pro_monthly", 1200, "month", 1),
+            euro_yearly,
+        ];
+        assert_eq!(
+            ids(plan_offers(&mixed)[0].prices()),
+            vec!["price_pro_monthly"]
         );
     }
 

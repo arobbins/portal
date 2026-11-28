@@ -15,10 +15,11 @@ paths:
   `website` honeypot) and always redirects to `/register` with the
   `RegistrationSent` flash, which the page shows as an inline "Check your
   inbox" notice naming the address (`auth/pages/link_sent.rs`; reset uses it
-  too), whatever the email's state (new → user with
-  `password = NULL` + link, deleted again if the email fails; awaiting
-  password → fresh link; active → "you already have an account" email), so
-  it never reveals whether an account exists. The link
+  too). The request is one `RegistrationJob` insert whatever the email; the
+  worker branches (new → user with `password = NULL` + link; awaiting
+  password → fresh link; active → "you already have an account" email;
+  disabled → nothing), so it never reveals whether an account exists.
+  Stale sign-ups are locked `SKIP LOCKED` and re-checked. The link
   (`GET /verify-email/{token}`, built by `TokenPurpose::path`) only *shows*
   the set-password form; `POST` to
   the same URL consumes the token, sets the password, verifies and signs in.
@@ -30,8 +31,8 @@ paths:
   `auth::links::email_user_link(app, NewLink { user_id, purpose, email: &|url| … })`:
   it replaces the user's older links for that purpose and enqueues the
   `SendEmail` job in the same transaction (the worker sends it, so no DB
-  connection is held across a network call). Postmark calls time out after 10 s. Add a
-  `TokenPurpose` variant for new flows (e.g. email change) with its `path`,
+  connection is held across a network call). Postmark times out after 10 s. Add a
+  `TokenPurpose` variant for new flows with its `path`,
   `lifetime` and `lifetime_text` (emails and pages quote it; a test checks
   each path is a real page). Link pages share `expired_link` (400) and the
   `link_is_valid` / `set_password_from_link` actions; new passwords share
@@ -43,15 +44,16 @@ paths:
     user, so only other devices are signed out.
   - *Password reset* (`password_reset.rs`, `link_password.rs`): the request
     is one job insert whatever the email (same answer and timing); the POST
-    checks the link before argon2, bumps `session_version`, deletes every API
-    token and records one `password_reset` event. With two-factor on, the
+    checks the link before argon2, bumps `session_version`, deletes every
+    device row and API token and records one `password_reset` event. With two-factor on, the
     same POST needs the code (`two-factor.md`).
   - *Change email* (`change_email.rs`, `confirm_email.rs`): re-auth with
     `check_reauth`; the request only enqueues `EmailChangeJob`, so the answer
     never reveals whether the new address has an account. The new address
     lives in the link's `payload` and nothing changes until the link's POST,
-    which bumps `session_version` (every device signs out; the confirming
-    browser signs back in if it was that user) and notifies the old address.
+    which bumps `session_version`, deletes every device row but the
+    confirming browser's (if signed in as that user) and notifies the old
+    address. The job skips a stale requester `session_version`.
   - *Delete account* (`delete_account.rs`): `DELETE` typed plus
     `check_reauth`; immediate, one transaction (goodbye email + delete row,
     everything cascades, so it's logged with `tracing`, not an event).

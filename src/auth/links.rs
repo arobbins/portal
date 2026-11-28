@@ -11,7 +11,9 @@ use crate::env::App;
 use crate::jobs::enqueue;
 use crate::mail::{Email, SendEmail};
 use crate::secret::{hash_secret, random_base62};
-use crate::user::queries::{query_delete_abandoned_signups, query_lock_user};
+use crate::user::queries::{
+    query_delete_abandoned_signups, query_lock_abandoned_signups, query_lock_user,
+};
 
 const LINK_TOKEN_LENGTH: usize = 32;
 const ABANDONED_SIGN_UP_AGE: Duration = Duration::days(7);
@@ -137,7 +139,10 @@ pub async fn delete_every_link(user_id: i32, tx: &mut PgConnection) -> Result<()
 pub async fn delete_stale_sign_ups(app: &App) -> Result<(u64, u64), sqlx::Error> {
     let links = query_delete_expired_user_tokens(&app.db).await?;
     let cutoff = app.clock.now() - ABANDONED_SIGN_UP_AGE;
-    let sign_ups = query_delete_abandoned_signups(cutoff, &app.db).await?;
+    let mut tx = app.db.begin().await?;
+    let candidates = query_lock_abandoned_signups(cutoff, &mut *tx).await?;
+    let sign_ups = query_delete_abandoned_signups(&candidates, &mut *tx).await?;
+    tx.commit().await?;
     Ok((links, sign_ups))
 }
 
@@ -238,6 +243,28 @@ mod tests {
         assert!(exists(recent, &db).await);
         assert!(exists(active, &db).await);
         assert_eq!(token_count(&db).await, 1);
+    }
+
+    #[sqlx::test]
+    async fn cleanup_skips_a_sign_up_that_is_being_sent_a_fresh_link(db: PgPool) {
+        let app = App::for_tests(db.clone());
+        let pending = insert_user("pending@example.test", 8, &db).await;
+        let mut sending = db.begin().await.unwrap();
+        query_lock_user(pending, &mut *sending).await.unwrap();
+
+        let cleanup = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            delete_stale_sign_ups(&app),
+        )
+        .await
+        .expect("cleanup waited for the link being sent")
+        .unwrap();
+
+        assert_eq!(cleanup.1, 0);
+        insert_token(pending, "fresh-hash", false, &db).await;
+        sending.commit().await.unwrap();
+        delete_stale_sign_ups(&app).await.unwrap();
+        assert!(exists(pending, &db).await);
     }
 
     #[test]

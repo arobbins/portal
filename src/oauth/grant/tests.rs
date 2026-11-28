@@ -12,7 +12,7 @@ use crate::oauth::testing::{
     app_still_works, approve, code_exchange, connect_test_app, refresh_request, start_request,
     test_client,
 };
-use crate::rate_limit::TOKEN_REQUESTS_PER_CLIENT_PER_MINUTE;
+use crate::rate_limit::TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE;
 use crate::user::model::User;
 use crate::user::testing::active_user;
 
@@ -78,6 +78,30 @@ async fn a_code_works_once_with_the_right_verifier_and_resource(db: PgPool) {
             .unwrap()
             .is_err()
     );
+}
+
+#[sqlx::test]
+async fn a_code_approved_before_the_account_was_disabled_issues_nothing(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("disabled-code@example.test", &db).await;
+    let client = test_client(&db).await;
+    let request = start_request(&env, &client, "profile:read").await;
+    let code = approve(&env, &user, &request, &[ApiScope::ProfileRead]).await;
+    crate::user::queries::query_disable_user(user.id, OffsetDateTime::now_utc(), &db)
+        .await
+        .unwrap();
+
+    let outcome = issue_tokens(&env, &code_exchange(&env, &client, &code))
+        .await
+        .unwrap();
+
+    assert_eq!(outcome.err(), Some(TokenProblem::InvalidGrant));
+    let tokens = sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM oauth_tokens"#)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(tokens, 0);
 }
 
 #[sqlx::test]
@@ -237,13 +261,13 @@ async fn revoking_either_token_ends_the_connection(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn the_token_endpoint_is_limited_per_client(db: PgPool) {
+async fn the_token_endpoint_is_limited_per_client_and_ip(db: PgPool) {
     let app = App::for_tests(db.clone());
-    let env = app.env(None);
+    let env = app.env(Some("203.0.113.5".parse().unwrap()));
     let client = test_client(&db).await;
     let request = refresh_request(&env, &client, "wsr_unknown");
 
-    for _ in 0..TOKEN_REQUESTS_PER_CLIENT_PER_MINUTE {
+    for _ in 0..TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE {
         assert_eq!(
             issue_tokens(&env, &request).await.unwrap().err(),
             Some(TokenProblem::InvalidGrant)
@@ -253,7 +277,13 @@ async fn the_token_endpoint_is_limited_per_client(db: PgPool) {
         issue_tokens(&env, &request).await.unwrap().err(),
         Some(TokenProblem::TooManyRequests)
     );
-    assert_eq!(TOKEN_REQUESTS_PER_CLIENT_PER_MINUTE, 60);
+    let elsewhere = app.env(Some("198.51.100.9".parse().unwrap()));
+    assert_eq!(
+        issue_tokens(&elsewhere, &request).await.unwrap().err(),
+        Some(TokenProblem::InvalidGrant),
+        "the same client from another address has its own budget"
+    );
+    assert_eq!(TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE, 60);
 }
 
 #[test]

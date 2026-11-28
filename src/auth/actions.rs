@@ -22,7 +22,9 @@ pub use password_age::{PasswordAge, password_age};
 pub use password_reset::{
     PasswordResetJob, RequestPasswordReset, ResetRequestProblem, request_password_reset,
 };
-pub use register::{Register, RegisterProblem, register};
+#[cfg(test)]
+pub use register::finish_registrations;
+pub use register::{Register, RegisterProblem, RegistrationJob, register};
 pub use sign_in::{AccountDisabled, SignIn, SignInProblem, sign_in_with_password};
 
 pub const EMAIL_FIELD: &str = "email";

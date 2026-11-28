@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM cancelled_subscriptions WHERE created_at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "864b4b64e4d941bc7d392acb7d76bf4d38acdfd6d42bcf532225568ecb2f58ef"
+}

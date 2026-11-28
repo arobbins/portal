@@ -10,6 +10,7 @@ use crate::api::scope::ApiScope;
 use crate::api_tokens::testing::issue_token;
 use crate::auth::actions::{ChangePassword, change_password};
 use crate::auth::queries::{NewUserToken, query_insert_user_token};
+use crate::devices::lifecycle::{SignInMethod, keep_device, start_device};
 use crate::env::App;
 use crate::oauth::testing::{app_still_works, connect_test_app};
 use crate::two_factor::actions::{
@@ -148,6 +149,74 @@ async fn a_password_change_refuses_earlier_reset_links(db: PgPool) {
     .unwrap();
 
     assert_eq!(outcome.unwrap_err(), LinkPasswordProblem::ExpiredLink);
+}
+
+async fn device_count(user_id: i32, db: &PgPool) -> i64 {
+    sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM user_devices WHERE user_id = $1"#,
+        user_id
+    )
+    .fetch_one(db)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn a_password_reset_deletes_every_device_so_none_can_be_revived(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("revived@example.test", &db).await;
+    let stolen = start_device(&env, &user, "", SignInMethod::Password)
+        .await
+        .unwrap();
+    insert_link(user.id, TokenPurpose::PasswordReset, &db).await;
+
+    let reset = set_password_from_link(
+        &env,
+        TokenPurpose::PasswordReset,
+        RAW_TOKEN,
+        &chosen(NEW_PASSWORD),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    assert_eq!(device_count(user.id, &db).await, 0);
+    let moved = keep_device(&app, &stolen, user.session_version, &reset)
+        .await
+        .unwrap();
+    assert!(!moved);
+}
+
+#[sqlx::test]
+async fn a_password_change_from_a_session_older_than_a_reset_is_refused(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("raced@example.test", &db).await;
+    insert_link(user.id, TokenPurpose::PasswordReset, &db).await;
+    set_password_from_link(
+        &env,
+        TokenPurpose::PasswordReset,
+        RAW_TOKEN,
+        &chosen(NEW_PASSWORD),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let input = ChangePassword {
+        current_password: TEST_PASSWORD.to_string(),
+        password: "an-attackers-password".to_string(),
+        confirm_password: "an-attackers-password".to_string(),
+    };
+
+    let outcome = change_password(&env, &Caller::browser(user.clone()), &input).await;
+
+    assert!(outcome.is_err());
+    let after = query_get_user_by_id(user.id, &db).await.unwrap().unwrap();
+    assert!(crate::auth::password::password_matches(
+        after.password.as_deref(),
+        NEW_PASSWORD
+    ));
 }
 
 const EMAILS_SENT: &str = "SELECT COUNT(*) FROM jobs WHERE kind = 'send_email' AND payload->>'to' = (SELECT email FROM users WHERE id = $1)";

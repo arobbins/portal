@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::period::Interval;
 use crate::stripe::{Request, Stripe, StripeError, is_id};
@@ -7,6 +7,12 @@ pub const FREE_PLAN_KEY: &str = "free";
 pub const FREE_PLAN_NAME: &str = "Free";
 const PLAN_KEY_METADATA: &str = "plan_key";
 const PRICES_PATH: &str = "/v1/prices?active=true&type=recurring&limit=100&expand[]=data.product";
+const MAX_PRICE_PAGES: usize = 10;
+const ZERO_DECIMAL: &[&str] = &[
+    "bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga", "pyg", "rwf", "ugx", "vnd", "vuv",
+    "xaf", "xof", "xpf",
+];
+const THREE_DECIMAL: &[&str] = &["bhd", "jod", "kwd", "omr", "tnd"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PaidPrice {
@@ -29,7 +35,12 @@ impl PaidPrice {
     }
 
     pub fn decimal_amount(&self) -> String {
-        format!("{}.{:02}", self.amount / 100, self.amount % 100)
+        let units = minor_units(&self.currency);
+        let (whole, fraction) = split_amount(self.amount, units);
+        match units {
+            0 => whole.to_string(),
+            width => format!("{whole}.{fraction:0width$}", width = width as usize),
+        }
     }
 }
 
@@ -48,6 +59,7 @@ impl Catalog {
             a.amount
                 .cmp(&b.amount)
                 .then_with(|| a.plan_name.cmp(&b.plan_name))
+                .then_with(|| a.price_id.cmp(&b.price_id))
         });
         Self { prices }
     }
@@ -58,7 +70,25 @@ impl Catalog {
 }
 
 pub async fn load_catalog(stripe: &Stripe) -> Result<Catalog, StripeError> {
-    Ok(Catalog::from_list(&stripe.get_cached(PRICES_PATH).await?))
+    let mut prices = Vec::new();
+    let mut path = PRICES_PATH.to_string();
+    for _ in 0..MAX_PRICE_PAGES {
+        let page = stripe.get_cached(&path).await?;
+        let data = page["data"].as_array().cloned().unwrap_or_default();
+        let last = data
+            .last()
+            .and_then(|price| price["id"].as_str())
+            .filter(|id| is_price_id(id))
+            .map(str::to_string);
+        prices.extend(data);
+        match last {
+            Some(last) if page["has_more"].as_bool() == Some(true) => {
+                path = format!("{PRICES_PATH}&starting_after={last}");
+            }
+            _ => break,
+        }
+    }
+    Ok(Catalog::from_list(&json!({ "data": prices })))
 }
 
 pub async fn find_price(stripe: &Stripe, price_id: &str) -> Result<Option<PaidPrice>, StripeError> {
@@ -104,13 +134,28 @@ fn plan_price(price: &Value) -> Option<PaidPrice> {
     })
 }
 
+pub fn minor_units(currency: &str) -> u32 {
+    if ZERO_DECIMAL.contains(&currency) {
+        0
+    } else if THREE_DECIMAL.contains(&currency) {
+        3
+    } else {
+        2
+    }
+}
+
+fn split_amount(amount: i64, units: u32) -> (i64, i64) {
+    let scale = 10_i64.pow(units);
+    (amount / scale, amount % scale)
+}
+
 pub fn money(amount: i64, currency: &str) -> String {
-    let whole = amount / 100;
-    let cents = amount % 100;
-    let number = if cents == 0 {
+    let units = minor_units(currency);
+    let (whole, fraction) = split_amount(amount, units);
+    let number = if fraction == 0 {
         whole.to_string()
     } else {
-        format!("{whole}.{cents:02}")
+        format!("{whole}.{fraction:0width$}", width = units as usize)
     };
     match currency {
         "usd" => format!("${number}"),
@@ -164,6 +209,51 @@ mod tests {
         assert_eq!(money(1200, "usd"), "$12");
         assert_eq!(money(1250, "usd"), "$12.50");
         assert_eq!(money(900, "chf"), "9 CHF");
+    }
+
+    fn paid(amount: i64, currency: &str) -> PaidPrice {
+        PaidPrice {
+            plan_key: "pro".to_string(),
+            plan_name: "Pro".to_string(),
+            price_id: "price_pro".to_string(),
+            amount,
+            currency: currency.to_string(),
+            interval: Interval::Month,
+            interval_count: 1,
+        }
+    }
+
+    #[test]
+    fn amounts_follow_the_currencys_minor_units() {
+        assert_eq!(money(1200, "jpy"), "1200 JPY");
+        assert_eq!(money(12345, "kwd"), "12.345 KWD");
+        assert_eq!(money(12000, "kwd"), "12 KWD");
+        assert_eq!(paid(1200, "jpy").decimal_amount(), "1200");
+        assert_eq!(paid(12345, "kwd").decimal_amount(), "12.345");
+        assert_eq!(paid(1205, "usd").decimal_amount(), "12.05");
+        assert_eq!(paid(1200, "jpy").label(), "1200 JPY / month");
+        assert_eq!(minor_units("bif"), 0);
+        assert_eq!(minor_units("omr"), 3);
+        assert_eq!(minor_units("eur"), 2);
+    }
+
+    #[tokio::test]
+    async fn the_catalog_follows_every_page_of_prices() {
+        let fake = crate::billing::testing::FakeStripe::start().await;
+        let many: Vec<Value> = (0..150)
+            .map(|n| crate::billing::testing::price(&format!("price_{n}"), 100 + n, "Pro", "pro"))
+            .collect();
+        fake.set_prices(json!(many));
+
+        let catalog = load_catalog(&fake.stripe()).await.unwrap();
+
+        assert_eq!(catalog.prices.len(), 150);
+        assert_eq!(fake.seen_at("GET", "/v1/prices").len(), 2);
+        let stripe = fake.stripe();
+        load_catalog(&stripe).await.unwrap();
+        let again = load_catalog(&stripe).await.unwrap();
+        assert_eq!(again.prices.len(), 150);
+        assert_eq!(fake.seen_at("GET", "/v1/prices").len(), 4);
     }
 
     #[test]

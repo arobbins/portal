@@ -38,6 +38,23 @@ test("a token can be created once, used with the API, and is announced by email"
   await expect(tokens.getByText(token)).toHaveCount(0);
 });
 
+test("the new token stays shown on Escape and closing it lists the token", async ({
+  page,
+}, testInfo) => {
+  await createAccount(page, testInfo, "Token Keeper");
+  const token = await createToken(page, "Kept token");
+  const dialog = createDialog(page);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByLabel("API token")).toHaveValue(token);
+  await page.mouse.click(5, 5);
+  await expect(dialog.getByLabel("API token")).toHaveValue(token);
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#api-tokens").getByText("Kept token")).toBeVisible();
+});
+
 test("requests without a valid token are refused", async ({ request }) => {
   const missing = await callMe(request);
   expect(missing.status()).toBe(401);

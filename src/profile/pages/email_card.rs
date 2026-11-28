@@ -18,7 +18,7 @@ use crate::components::property_list::property;
 use crate::flash::Flash;
 
 const UNREACHABLE: &str = "We couldn't send the confirmation link. Please try again.";
-const MODAL_ID: &str = "change-email";
+pub(super) const EMAIL_MODAL: &str = "change-email";
 
 pub struct EmailDrafts {
     blank: Signal<String>,
@@ -61,7 +61,12 @@ pub async fn email_row(
             button(
                 variant: ButtonVariant::Secondary,
                 size: ButtonSize::Sm,
-                attrs: dialog_opener(cx, form, MODAL_ID, &[blank, new_email, password]),
+                attrs: dialog_opener(
+                    cx,
+                    form,
+                    EMAIL_MODAL,
+                    &[blank, new_email, password],
+                ),
                 icon(name: IconName::Edit)
                 "Change email"
             )
@@ -92,7 +97,7 @@ pub async fn change_email_dialog(
 
     Ok(view! {
         modal_form(
-            id: MODAL_ID,
+            id: EMAIL_MODAL,
             heading: "Change email",
             form: form,
             toast: toast,

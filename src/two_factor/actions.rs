@@ -11,6 +11,7 @@ use super::emails::{two_factor_disabled_email, two_factor_enabled_email};
 use super::queries::{
     query_count_recovery_codes_left, query_delete_recovery_codes, query_delete_two_factor,
     query_get_two_factor, query_insert_recovery_codes, query_insert_two_factor,
+    query_lock_two_factor,
 };
 use crate::account::tabs::AccountSection;
 use crate::action::{ActionProblem, ActionResult, Caller, ProblemSpec, authorize, fail};
@@ -83,7 +84,7 @@ impl ActionProblem for TwoFactorProblem {
             .on_field(CODE_FIELD),
             Self::AlreadyOn => ProblemSpec::new(
                 "two_factor_on",
-                "Two-factor authentication is already on.",
+                "Two-factor authentication is already on. If you didn't save your recovery codes, create new ones.",
             ),
             Self::NotOn => ProblemSpec::new(
                 "two_factor_off",
@@ -183,10 +184,7 @@ pub async fn regenerate_recovery_codes(
     }
 
     let mut tx = env.db().begin().await?;
-    if query_get_two_factor(caller.user.id, &mut *tx)
-        .await?
-        .is_none()
-    {
+    if !query_lock_two_factor(caller.user.id, &mut *tx).await? {
         return fail(TwoFactorProblem::NotOn);
     }
     let codes = replace_recovery_codes(caller.user.id, &mut tx).await?;

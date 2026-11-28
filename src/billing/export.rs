@@ -1,6 +1,8 @@
 use crate::billing::actions::billing_of;
-use crate::billing::queries::{query_get_current_subscription, query_get_customer_id};
-use crate::data_export::Dataset;
+use crate::billing::queries::{
+    query_get_current_subscription, query_get_customer_id, query_list_subscriptions,
+};
+use crate::data_export::{Dataset, maybe_utc, utc};
 use crate::env::Env;
 use crate::user::model::User;
 
@@ -26,6 +28,38 @@ pub async fn billing_export(env: &Env<'_>, user: &User) -> Result<Dataset, sqlx:
             billing.ends_on.unwrap_or_default(),
             customer.unwrap_or_default(),
         ]],
+    })
+}
+
+pub async fn subscriptions_export(env: &Env<'_>, user: &User) -> Result<Dataset, sqlx::Error> {
+    let subscriptions = query_list_subscriptions(user.id, env.db()).await?;
+    Ok(Dataset {
+        file: "subscriptions.csv",
+        about: "Every subscription your account has had, ended ones included: its Stripe id, plan, status (active, cancelling, past_due or ended), when the paid period ends or ended, when it ends if cancelled, and when it started. Payment details stay in Stripe.",
+        tables: &["subscriptions"],
+        columns: &[
+            "stripe_subscription_id",
+            "plan",
+            "plan_name",
+            "status",
+            "current_period_end",
+            "ends_at",
+            "started_at",
+        ],
+        rows: subscriptions
+            .into_iter()
+            .map(|subscription| {
+                vec![
+                    subscription.stripe_subscription_id,
+                    subscription.plan_key,
+                    subscription.plan_name,
+                    subscription.status.as_str().to_string(),
+                    utc(subscription.current_period_end),
+                    maybe_utc(subscription.ends_at),
+                    utc(subscription.created_at),
+                ]
+            })
+            .collect(),
     })
 }
 

@@ -33,6 +33,7 @@ pub async fn issue_token(
         audience: TokenAudience::Api,
         expires_at: time::OffsetDateTime::now_utc() + expires_in,
         max_per_user: 50,
+        now: time::OffsetDateTime::now_utc(),
     };
     let id = query_insert_api_token(&row, db).await.unwrap().unwrap();
 

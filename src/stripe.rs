@@ -14,6 +14,7 @@ pub use signature::verify_signature;
 const STRIPE_TIMEOUT: Duration = Duration::from_secs(10);
 const CACHE_FOR: Duration = Duration::from_secs(60);
 pub const DEFAULT_API_BASE: &str = "https://api.stripe.com";
+pub const API_VERSION: &str = "2025-03-31.basil";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StripeError {
@@ -28,6 +29,20 @@ pub enum StripeError {
 impl StripeError {
     pub fn is_not_found(&self) -> bool {
         matches!(self, Self::Rejected { status: 404, .. })
+    }
+
+    pub fn is_already_cancelled(&self) -> bool {
+        match self {
+            Self::Rejected {
+                status: 400,
+                code,
+                message,
+            } => {
+                code.as_deref() == Some("resource_missing")
+                    || message.to_lowercase().contains("canceled subscription")
+            }
+            _ => false,
+        }
     }
 
     pub fn has_code(&self, wanted: &str) -> bool {
@@ -138,7 +153,8 @@ impl Stripe {
         let mut builder = self
             .client
             .request(request.method.clone(), url)
-            .bearer_auth(&self.secret_key);
+            .bearer_auth(&self.secret_key)
+            .header("Stripe-Version", API_VERSION);
         if request.method != Method::GET {
             builder = builder.form(request.form);
         }
@@ -236,6 +252,26 @@ mod tests {
             Some("ch_2")
         );
         assert_eq!(expandable_id(&Value::Null), None);
+    }
+
+    #[test]
+    fn a_cancel_of_a_cancelled_subscription_is_told_apart() {
+        let rejected = |code: Option<&str>, message: &str| StripeError::Rejected {
+            status: 400,
+            code: code.map(str::to_string),
+            message: message.to_string(),
+        };
+
+        assert!(rejected(Some("resource_missing"), "No such subscription").is_already_cancelled());
+        assert!(
+            rejected(
+                None,
+                "A canceled subscription can only update its cancellation_details and metadata."
+            )
+            .is_already_cancelled()
+        );
+        assert!(!rejected(Some("parameter_invalid"), "Bad").is_already_cancelled());
+        assert!(!StripeError::Unreachable("down".to_string()).is_already_cancelled());
     }
 
     #[test]

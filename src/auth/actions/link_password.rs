@@ -12,6 +12,7 @@ use crate::auth::password::{
     MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PasswordProblem, check_new_password, hash_password,
 };
 use crate::auth::queries::{query_consume_user_token, query_delete_user_tokens};
+use crate::devices::lifecycle::end_every_device;
 use crate::env::Env;
 use crate::oauth::lifecycle::disconnect_all_for_user;
 use crate::secret::hash_secret;
@@ -190,6 +191,7 @@ async fn reset_password(
     let Some(user) = query_update_password(user_id, password_hash, &mut *tx).await? else {
         return Ok(None);
     };
+    end_every_device(user_id, &mut *tx).await?;
     let revoked = revoke_access(user_id, &mut *tx).await?;
     let apps = disconnect_all_for_user(user_id, &mut *tx).await?;
     let detail = json!({ "api_tokens_revoked": revoked, "apps_disconnected": apps });

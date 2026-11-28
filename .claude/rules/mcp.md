@@ -11,7 +11,8 @@ paths:
 `src/mcp.rs` (auth and dispatch) + `src/mcp/rpc.rs` (JSON-RPC responses, `RpcError`), `POST /mcp`:
 
 - Streamable HTTP, stateless JSON-RPC 2.0 (`initialize`, `ping`,
-  `tools/list`, `tools/call`; notifications get 202). Every registered
+  `tools/list`, `tools/call`; any object without an `id` is a notification
+  and gets 202, whatever else it holds). Every registered
   `ApiAction` is a tool named after its id (`get_profile`), with its request
   schema as `inputSchema` and response schema as `outputSchema`.
 - Only tokens issued for `TokenAudience::Mcp` ("Used by: AI assistants" on
@@ -22,4 +23,7 @@ paths:
   `resource_metadata`.
 - Tool problems are results with `isError: true` and the problem+json body
   as text (so the model can read `code` and `detail`); bad arguments and
-  unknown tools are JSON-RPC `-32602` errors.
+  unknown tools are JSON-RPC `-32602` errors. A server error (a tool's
+  outer `Err`, reading the body) is logged and answered with `-32603` and a
+  generic message, status 500 like `/api/v1`'s `internal_error`
+  (`internal_error` in `rpc.rs`), never Topcoat's HTML error page.

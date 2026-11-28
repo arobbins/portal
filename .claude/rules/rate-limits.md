@@ -15,7 +15,14 @@ paths:
   with `env.limits()`, every check is `async` and returns
   `Result<bool, sqlx::Error>`): password submissions (login + both set-password forms)
   10/min per IP, email requests (sign-ups + password resets) 5 per 10 min per
-  IP, and at most 3 emails per hour to any one address. Failed logins are
+  IP, and at most 3 emails per hour to any one address (`allow_email_to`:
+  register, password reset, the new address of an email change, admin
+  resend). Security notices the account owner caused (new sign-in, app
+  connected, API token created) use their own 20/hour per-address bucket
+  (`allow_security_email_to`), so anonymous requests can't use up the
+  budget and silence them. Per-IP limits key IPv4 (and IPv4-mapped IPv6)
+  by address and other IPv6 by its /64 (`2001:db8:1:2::/64`), since one
+  host usually holds a whole /64 (`key.rs`). Failed logins are
   counted per account (only wrong email/password counts, a
   successful login clears it): 5 per 15 min per account+IP, 50 per hour per
   account from any IP — then even the right password gets "Too many
@@ -33,8 +40,10 @@ paths:
   success gives it back (`clear_failed_logins`,
   `clear_failed_second_factors`). `login_blocked` is read-only.
 - OAuth: `/oauth/authorize` 30 starts per hour per IP, client registration
-  20 per hour per IP, the token endpoint 60 per minute per client
-  (`connected-apps.md`).
-- API feedback: 20 per hour per token and 100 per day per account
-  (`allow_feedback`; see `api-feedback.md`). Data exports: 5 per hour per
+  20 per hour per IP, the token endpoint 60 per minute per client and IP
+  (`client_and_ip_key`, so one noisy user of a shared client can't lock
+  out the rest; `connected-apps.md`).
+- API feedback: 20 per hour per token or connected app and 100 per day per
+  account, taken in one transaction so a refused account check gives the
+  sender's slot back (`allow_feedback`; see `api-feedback.md`). Data exports: 5 per hour per
   account, counted after re-authentication (`allow_export`; `data-export.md`).

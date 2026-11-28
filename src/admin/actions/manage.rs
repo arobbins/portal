@@ -74,7 +74,7 @@ pub async fn sign_out_user(
         Err(problem) => return fail(problem),
     };
 
-    query_bump_session_version(user.id, &mut *tx).await?;
+    query_bump_session_version(user.id, user.session_version, &mut *tx).await?;
     end_every_device(user.id, &mut *tx).await?;
     disconnect_all_for_user(user.id, &mut *tx).await?;
     let action = AdminLogAction::SignedOutEverywhere;

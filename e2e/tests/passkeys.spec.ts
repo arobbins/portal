@@ -43,6 +43,26 @@ test.describe("with a passkey-capable device", () => {
     ).toBe(true);
   });
 
+  test("reopening Add passkey starts with no error and no password", async ({
+    page,
+  }, testInfo) => {
+    await addVirtualAuthenticator(page);
+    await createAccount(page, testInfo, "Passkey Retrier");
+    await addPasskey(page, "not-my-password");
+    const dialog = addDialog(page);
+    await expect(dialog.getByRole("alert")).toHaveText("Your current password is incorrect.");
+
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Add passkey" }).click();
+
+    await expect(dialog.getByLabel("Current password")).toHaveValue("");
+    await expect(dialog.getByLabel("Current password")).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await expect(dialog.getByText("Your current password is incorrect.")).toBeHidden();
+  });
+
   test("adding a passkey needs the current password", async ({ page }, testInfo) => {
     await addVirtualAuthenticator(page);
     await createAccount(page, testInfo, "Wrong Password");

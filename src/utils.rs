@@ -24,9 +24,25 @@ pub fn parse_email(input: &str) -> Option<String> {
     let is_plausible = email.len() <= MAX_EMAIL_LENGTH
         && email
             .split_once('@')
-            .is_some_and(|(local, domain)| !local.is_empty() && !domain.is_empty());
+            .is_some_and(|(local, domain)| is_local_part(local) && is_domain(domain));
 
     is_plausible.then(|| email.to_lowercase())
+}
+
+fn is_local_part(local: &str) -> bool {
+    const FORBIDDEN: &[char] = &['@', ',', ';', '<', '>', '"', '(', ')', '[', ']', '\\', ':'];
+    !local.is_empty()
+        && !local
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || FORBIDDEN.contains(&c))
+}
+
+fn is_domain(domain: &str) -> bool {
+    let labels: Vec<&str> = domain.split('.').collect();
+    labels.len() >= 2
+        && labels.iter().all(|label| {
+            !label.is_empty() && label.chars().all(|c| c.is_alphanumeric() || c == '-')
+        })
 }
 
 pub fn count(n: i64, one: &str, many: &str) -> String {
@@ -63,5 +79,46 @@ mod tests {
             parse_email(&format!("{}@example.test", "a".repeat(250))),
             None
         );
+    }
+
+    #[test]
+    fn accepts_ordinary_addresses() {
+        for email in [
+            "ada@example.test",
+            "ada.lovelace+news@mail.example.co.uk",
+            "o'brien_1-x@sub-domain.example.test",
+        ] {
+            assert_eq!(parse_email(email).as_deref(), Some(email));
+        }
+    }
+
+    #[test]
+    fn rejects_lists_and_unsafe_shapes() {
+        for email in [
+            "ada lovelace@example.test",
+            "ada@example .test",
+            "ada@example.test\tbob@example.test",
+            "ada@example.test,bob@example.test",
+            "ada@example.test;bob@example.test",
+            "Ada <ada@example.test>",
+            "<ada@example.test>",
+            "\"ada\"@example.test",
+            "'ada@example.test'",
+            "ada(comment)@example.test",
+            "ada\\@example.test",
+            "ada\u{0}@example.test",
+            "ada\u{7f}@example.test",
+            "ada@example.test\nBcc: bob@example.test",
+            "ada@bob@example.test",
+            "@example.test",
+            "ada@localhost",
+            "ada@example",
+            "ada@.example.test",
+            "ada@example.test.",
+            "ada@example..test",
+            "ada@",
+        ] {
+            assert_eq!(parse_email(email), None, "{email:?} should be rejected");
+        }
     }
 }

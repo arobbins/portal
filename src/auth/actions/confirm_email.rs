@@ -9,6 +9,7 @@ use crate::auth::queries::{
     LinkPayload, query_consume_user_token_payload, query_delete_user_tokens,
     query_get_valid_user_token_payload,
 };
+use crate::devices::lifecycle::{end_every_device, end_other_devices};
 use crate::env::Env;
 use crate::jobs::enqueue;
 use crate::mail::SendEmail;
@@ -50,6 +51,7 @@ pub async fn pending_email_change(env: &Env<'_>, token: &str) -> topcoat::Result
 pub async fn confirm_email_change(
     env: &Env<'_>,
     token: &str,
+    keep_device: Option<&str>,
 ) -> Outcome<User, ConfirmEmailProblem> {
     let token_hash = hash_secret(token);
     let Some(found) = query_get_valid_user_token_payload(PURPOSE, &token_hash, env.db()).await?
@@ -63,6 +65,10 @@ pub async fn confirm_email_change(
     };
     let Some((old_email, user)) = switch_email(&link, &mut tx).await? else {
         return fail(ConfirmEmailProblem::EmailTaken);
+    };
+    match keep_device {
+        Some(device) => end_other_devices(link.user_id, device, &mut *tx).await?,
+        None => end_every_device(link.user_id, &mut *tx).await?,
     };
 
     let notice = SendEmail(email_changed_email(&old_email, &link.payload));

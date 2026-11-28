@@ -7,7 +7,7 @@ use crate::action::Caller;
 use crate::admin::actions::{TargetUser, delete_user, disable_user, enable_user};
 use crate::auth::actions::{
     ChangePassword, DeleteAccount, NewPassword, Register, change_password, delete_account,
-    register, set_password_from_link,
+    finish_registrations, register, set_password_from_link,
 };
 use crate::auth::links::{TokenPurpose, delete_stale_sign_ups};
 use crate::env::{App, Env};
@@ -228,7 +228,9 @@ impl Bench<'_> {
             email: email.to_string(),
             time_zone: None,
         };
-        register(&self.env, &input).await.unwrap().is_ok()
+        let accepted = register(&self.env, &input).await.unwrap().is_ok();
+        finish_registrations(self.env.app).await;
+        accepted
     }
 
     async fn use_link(&self, purpose: TokenPurpose, user: &User) -> bool {

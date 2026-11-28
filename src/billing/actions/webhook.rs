@@ -1,3 +1,4 @@
+use time::OffsetDateTime;
 use topcoat::router::StatusCode;
 
 use super::stripe_call::{StripeCall, split};
@@ -70,7 +71,7 @@ pub async fn receive_stripe_event(
 async fn resolve(env: &Env<'_>, stripe: &Stripe, event: &StripeEvent) -> StripeCall<Change> {
     Ok(match &event.kind {
         EventKind::Subscription(payload) => {
-            let (current, snapshot) = current_state(stripe, payload).await?;
+            let (current, snapshot) = current_state(stripe, payload, env.now()).await?;
             let plan = plan_for(env, stripe, &current).await?;
             let created_for = created_for(env, &current, snapshot);
             plan.and_then(|plan| subscription_state(&current, &plan))
@@ -95,6 +96,7 @@ async fn resolve(env: &Env<'_>, stripe: &Stripe, event: &StripeEvent) -> StripeC
 async fn current_state(
     stripe: &Stripe,
     payload: &SubscriptionPayload,
+    fetched_at: OffsetDateTime,
 ) -> Result<(SubscriptionPayload, Snapshot), StripeError> {
     let as_sent = (payload.clone(), Snapshot::AsSent);
     if !is_id(&payload.id, "sub_") {
@@ -103,7 +105,7 @@ async fn current_state(
     let path = format!("/v1/subscriptions/{}?expand[]=customer", payload.id);
     match stripe.send(Request::get(&path)).await {
         Ok(object) => Ok(subscription(&object, payload.deleted)
-            .map(|current| (current, Snapshot::Current))
+            .map(|current| (current, Snapshot::Current { fetched_at }))
             .unwrap_or(as_sent)),
         Err(error) if error.is_not_found() => Ok(as_sent),
         Err(error) => Err(error),
@@ -112,7 +114,7 @@ async fn current_state(
 
 fn created_for(env: &Env<'_>, current: &SubscriptionPayload, snapshot: Snapshot) -> Option<String> {
     let owner = current.owner.as_ref()?;
-    let ours = snapshot == Snapshot::Current
+    let ours = matches!(snapshot, Snapshot::Current { .. })
         && owner.app == env.app.config.origin()
         && PublicIdKind::User.is_valid(&owner.user);
     ours.then(|| owner.user.clone())

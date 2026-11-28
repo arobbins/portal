@@ -5,6 +5,7 @@ mod duplicates;
 mod follow_ups;
 mod limits;
 mod not_configured;
+mod rereads;
 mod webhooks;
 
 use std::sync::Arc;

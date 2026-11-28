@@ -79,6 +79,11 @@ pub const SUBSCRIPTION: Machine<PlanState, StripeChange> = Machine {
             events: &[E::SchedulesCancel, E::Resumes, E::ChangesPlan, E::Ends],
         },
         Writer {
+            caller: "src/billing/actions/sync.rs:revive_subscription",
+            query: "query_update_subscription",
+            events: &[],
+        },
+        Writer {
             caller: "src/billing/actions/sync.rs:apply_invoice",
             query: "query_update_subscription_status",
             events: &[E::PaymentFails, E::Pays],

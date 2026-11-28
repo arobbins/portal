@@ -9,7 +9,9 @@ use crate::account::pages::account_nav::account_nav;
 use crate::account::pages::profile_menu::profile_menu;
 use crate::account::tabs::AccountArea;
 use crate::admin::pages::admin_access::admin_is_locked;
-use crate::admin::pages::admin_unlock_dialog::{AdminUnlockDrafts, admin_unlock_dialog};
+use crate::admin::pages::admin_unlock_dialog::{
+    ADMIN_UNLOCK_MODAL, AdminUnlockDrafts, admin_unlock_dialog,
+};
 use crate::components::form::DialogForm;
 use crate::components::theme_switcher::theme_switcher;
 use crate::passkeys::webauthn::accepted_credentials;
@@ -27,7 +29,7 @@ pub async fn account_shell(
     let passkey_signals = accepted_credentials(app(cx), user).await?.to_string();
     let is_admin = user.role == Role::Admin;
     let locked = is_admin && admin_is_locked(cx, user).await?;
-    let unlock_form = DialogForm::new(cx, None);
+    let unlock_form = DialogForm::new(cx, ADMIN_UNLOCK_MODAL, None);
     let unlock_drafts = AdminUnlockDrafts::new(cx);
 
     Ok(view! {
@@ -44,7 +46,7 @@ pub async fn account_shell(
                     account_nav(
                         active: active,
                         is_admin: is_admin,
-                        admin_unlock: locked.then_some(&unlock_drafts.next)
+                        admin_unlock: locked.then_some((&unlock_form, &unlock_drafts))
                     )
                     <div class="p-account__theme">theme_switcher(compact: true)</div>
                     <div hidden="" data-passkey-signals=(passkey_signals)></div>

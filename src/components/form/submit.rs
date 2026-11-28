@@ -154,7 +154,7 @@ where
                         blank.set("".to_owned());
                         password.set("".to_owned());
                         raw!(
-                            "{ const mode = String(${mode}); const value = String(${_value}); const dialog = document.getElementById(String(${modal_id})); if (mode === 'navigate') { location.assign(String(${target})); } else if (mode === 'navigate_to_result') { location.assign(value); } else if (mode === 'download_file') { const [name, data] = value.split('\\n'); const link = document.createElement('a'); link.href = 'data:application/zip;base64,' + data; link.download = name; document.body.append(link); link.click(); link.remove(); dialog.close(); } else if (mode === 'close') { dialog.close(); } }",
+                            "{ const mode = String(${mode}); const value = String(${_value}); const dialog = document.getElementById(String(${modal_id})); if (mode === 'navigate') { location.assign(String(${target})); } else if (mode === 'navigate_to_result') { location.assign(value); } else if (mode === 'download_file') { const [name, data] = value.split('\\n'); const link = document.createElement('a'); const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)); const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' })); link.href = url; link.download = name; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); dialog.close(); } else if (mode === 'close') { dialog.close(); } }",
                             (),
                         );
                     } else {

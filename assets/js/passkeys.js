@@ -363,6 +363,12 @@ document.addEventListener(
     for (const box of event.target.querySelectorAll?.("[data-reauth]") ?? []) {
       showPasskeyMode(box);
     }
+    for (const form of event.target.querySelectorAll?.("[data-passkey-register]") ?? []) {
+      const password = form.querySelector('input[name="current_password"]');
+      if (password) password.value = "";
+      password?.removeAttribute("aria-invalid");
+      hideError(REGISTER_ERROR_ID);
+    }
   },
   true,
 );

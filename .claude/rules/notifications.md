@@ -19,7 +19,8 @@ paths:
   sign-in alerts**: `sign_in` sets an HttpOnly `known_device` cookie (only
   its hash is stored, per user, in `known_devices`); a password or passkey
   sign-in from a browser not known for that user queues "New sign-in to
-  your account" (subject to the per-address email limit). Sign-ins from an
+  your account" (subject to the 20/hour security-email limit per address,
+  not the 3/hour one anonymous requests share; `rate-limits.md`). Sign-ins from an
   emailed link (new account, password reset) mark the browser known
   without an alert. Response cookies are set through
   `web::set_response_cookie(cx, …)`, which `inject_globals` appends.

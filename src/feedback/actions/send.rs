@@ -32,7 +32,7 @@ pub async fn send_api_feedback(
     };
     if !env
         .limits()
-        .allow_feedback(caller.api_token_id(), caller.user.id)
+        .allow_feedback(caller.api_token_id(), connection_id(caller), caller.user.id)
         .await?
     {
         return fail(FeedbackProblem::TooManyAttempts);
@@ -55,6 +55,7 @@ async fn store_feedback(
             public_id: &public_id,
             user_id: caller.user.id,
             api_token_id: caller.api_token_id(),
+            connection_id: connection_id(caller),
             category,
             endpoint: checked.endpoint.as_deref(),
             problem_code: checked.problem_code.as_deref(),
@@ -75,6 +76,10 @@ async fn store_feedback(
     tx.commit().await?;
 
     Ok(public_id)
+}
+
+fn connection_id(caller: &Caller) -> Option<i32> {
+    caller.app().map(|app| app.connection_id)
 }
 
 fn check_feedback(input: &SendApiFeedback) -> Result<CheckedFeedback, FeedbackProblem> {

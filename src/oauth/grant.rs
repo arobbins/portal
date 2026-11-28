@@ -80,7 +80,7 @@ pub async fn issue_tokens(
     else {
         return fail(TokenProblem::InvalidRequest);
     };
-    if !env.limits().allow_token_request(client_id).await? {
+    if !env.limits().allow_token_request(client_id, env.ip).await? {
         return fail(TokenProblem::TooManyRequests);
     }
     if resource != mcp_resource(env) {
@@ -165,7 +165,7 @@ async fn exchange_code(
         && input.redirect_uri.as_deref() == Some(issued.redirect_uri.as_str())
         && env.now() - issued.acted_at < CODE_LIFETIME
         && challenge_of(verifier) == issued.code_challenge;
-    if !valid {
+    if !valid || active_owner(issued.user_id, &mut *tx).await?.is_none() {
         return Ok(Granted::CodeSpent);
     }
     Ok(Granted::Connection(issued.connection_id))

@@ -1,7 +1,21 @@
 use crate::api_tokens::token::TOKEN_PREFIX;
+use crate::oauth::secrets::SecretKind;
 
 const REDACTED: &str = "[redacted]";
 const BEARER: &str = "bearer";
+
+pub const SECRET_PREFIXES: [&str; 4] = [
+    TOKEN_PREFIX,
+    SecretKind::ALL[0].prefix(),
+    SecretKind::ALL[1].prefix(),
+    SecretKind::ALL[2].prefix(),
+];
+
+enum Bearer {
+    Absent,
+    ValueIsNextWord,
+    ValueStartsAt(usize),
+}
 
 pub fn redact_secrets(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -9,31 +23,56 @@ pub fn redact_secrets(text: &str) -> String {
     for piece in text.split_inclusive(char::is_whitespace) {
         let word = piece.trim_end();
         let gap = &piece[word.len()..];
-        if !word.is_empty() {
-            let shown = if hide_next {
-                REDACTED.to_string()
-            } else {
-                redact_tokens(word)
-            };
-            out.push_str(&shown);
-            hide_next = !hide_next && is_bearer(word);
+        if hide_next && !word.is_empty() {
+            out.push_str(REDACTED);
+            hide_next = false;
+        } else if !word.is_empty() {
+            match find_bearer(word) {
+                Bearer::Absent => out.push_str(&redact_tokens(word)),
+                Bearer::ValueIsNextWord => {
+                    out.push_str(&redact_tokens(word));
+                    hide_next = true;
+                }
+                Bearer::ValueStartsAt(start) => {
+                    out.push_str(&redact_tokens(&word[..start]));
+                    out.push_str(REDACTED);
+                }
+            }
         }
         out.push_str(gap);
     }
     out
 }
 
-fn is_bearer(word: &str) -> bool {
-    word.trim_matches(|c: char| !c.is_alphanumeric())
-        .eq_ignore_ascii_case(BEARER)
+fn find_bearer(word: &str) -> Bearer {
+    let lower = word.to_ascii_lowercase();
+    for (at, _) in lower.match_indices(BEARER) {
+        let starts_word = word[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+        let end = at + BEARER.len();
+        let rest = &word[end..];
+        if !starts_word {
+            continue;
+        }
+        if rest.chars().all(|c| !c.is_alphanumeric()) {
+            return Bearer::ValueIsNextWord;
+        }
+        let value = rest.trim_start_matches([':', '=']);
+        if value.len() < rest.len() {
+            return Bearer::ValueStartsAt(word.len() - value.len());
+        }
+    }
+    Bearer::Absent
 }
 
 fn redact_tokens(word: &str) -> String {
     let mut out = String::new();
     let mut rest = word;
-    while let Some(start) = rest.find(TOKEN_PREFIX) {
+    while let Some((start, prefix)) = first_secret(rest) {
         out.push_str(&rest[..start]);
-        let after = &rest[start + TOKEN_PREFIX.len()..];
+        let after = &rest[start + prefix.len()..];
         let end = after
             .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
             .unwrap_or(after.len());
@@ -42,6 +81,13 @@ fn redact_tokens(word: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+fn first_secret(text: &str) -> Option<(usize, &'static str)> {
+    SECRET_PREFIXES
+        .iter()
+        .filter_map(|prefix| text.find(prefix).map(|start| (start, *prefix)))
+        .min_by_key(|(start, _)| *start)
 }
 
 #[cfg(test)]
@@ -74,5 +120,27 @@ mod tests {
             "Bearer\n[redacted] rest"
         );
         assert_eq!(redact_secrets("ends with Bearer"), "ends with Bearer");
+    }
+
+    #[test]
+    fn every_kind_of_secret_is_removed() {
+        assert_eq!(
+            redact_secrets("code wsc_1a and access wsa_2b, refresh (wsr_3c) key wsk_4d"),
+            "code [redacted] and access [redacted], refresh ([redacted]) key [redacted]"
+        );
+    }
+
+    #[test]
+    fn a_bearer_glued_to_its_header_or_value_is_handled() {
+        assert_eq!(
+            redact_secrets("Authorization:Bearer abc next"),
+            "Authorization:Bearer [redacted] next"
+        );
+        assert_eq!(redact_secrets("bearer=abc next"), "bearer=[redacted] next");
+        assert_eq!(
+            redact_secrets("Authorization:Bearer:abc next"),
+            "Authorization:Bearer:[redacted] next"
+        );
+        assert_eq!(redact_secrets("unbearer abc"), "unbearer abc");
     }
 }

@@ -22,11 +22,11 @@ use crate::components::form::{
 use crate::components::notice::notice;
 use crate::components::property_list::property;
 use crate::components::tone::Tone;
-use crate::data_export::pages::export_card::export_first_prompt;
+use crate::data_export::pages::export_card::{ExportDrafts, export_first_prompt};
 use crate::flash::Flash;
 use crate::web::env;
 
-const MODAL_ID: &str = "delete-account-dialog";
+pub(super) const DELETE_MODAL: &str = "delete-account-dialog";
 const UNREACHABLE: &str = "We couldn't delete your account. Please try again.";
 
 pub struct DeleteDrafts {
@@ -71,7 +71,7 @@ pub async fn delete_account_row(
                 attrs: dialog_opener(
                     cx,
                     form,
-                    MODAL_ID,
+                    DELETE_MODAL,
                     &[blank, confirmation, password],
                 ),
                 "Delete account"
@@ -85,8 +85,10 @@ pub async fn delete_account_dialog(
     cx: &Cx,
     form: &DialogForm,
     drafts: &DeleteDrafts,
+    export: (&DialogForm, &ExportDrafts),
     toast: &Signal<String>,
 ) -> Result<impl View> {
+    let (export_form, export_drafts) = export;
     let DeleteDrafts {
         blank,
         confirmation,
@@ -108,7 +110,7 @@ pub async fn delete_account_dialog(
 
     Ok(view! {
         modal_form(
-            id: MODAL_ID,
+            id: DELETE_MODAL,
             heading: "Delete account",
             form: form,
             toast: toast,
@@ -126,7 +128,11 @@ pub async fn delete_account_dialog(
                     }
                 )
             )
-            export_first_prompt(from_modal: MODAL_ID)
+            export_first_prompt(
+                from_modal: DELETE_MODAL,
+                form: export_form,
+                drafts: export_drafts
+            )
             form_field(
                 label: "Type DELETE to confirm",
                 id: "delete-account-confirmation",

@@ -18,7 +18,7 @@ use crate::env::Env;
 use crate::routes::PROTECTED_RESOURCE_METADATA_PATH;
 use crate::server::tools::{feedback_tool, tools};
 use crate::web::env;
-use rpc::{McpResponse, RpcError, from_api, rpc_error, rpc_result};
+use rpc::{McpResponse, RpcError, from_api, internal_error, rpc_error, rpc_result};
 
 mod rpc;
 
@@ -34,12 +34,13 @@ pub async fn mcp_endpoint(cx: &Cx, body: Body) -> Result<McpResponse> {
         Ok(Err(problem)) => return Ok(unauthorized(&env, problem)),
         Err(error) => return Ok(from_api(or_internal_error(Err(error)))),
     };
-    let message: Value = match read_json(cx, body).await? {
-        Ok(message) => message,
-        Err(response) => return Ok(from_api(response)),
+    let message: Value = match read_json(cx, body).await {
+        Ok(Ok(message)) => message,
+        Ok(Err(response)) => return Ok(from_api(response)),
+        Err(error) => return Ok(internal_error(Value::Null, &error)),
     };
 
-    handle(&env, caller.as_ref(), message).await
+    Ok(handle(&env, caller.as_ref(), message).await)
 }
 
 fn unauthorized(env: &Env<'_>, problem: ApiAuthProblem) -> McpResponse {
@@ -57,41 +58,42 @@ fn unauthorized(env: &Env<'_>, problem: ApiAuthProblem) -> McpResponse {
     (status, headers, body)
 }
 
-async fn handle(env: &Env<'_>, caller: Option<&Caller>, message: Value) -> Result<McpResponse> {
+async fn handle(env: &Env<'_>, caller: Option<&Caller>, message: Value) -> McpResponse {
     let Some(request) = message.as_object() else {
-        return Ok(rpc_error(
+        return rpc_error(
             Value::Null,
             RpcError::InvalidRequest,
             "Send one JSON-RPC 2.0 object.",
-        ));
+        );
     };
-    let id = request.get("id").cloned();
+    let Some(id) = request.get("id").cloned() else {
+        return (StatusCode::ACCEPTED, no_store(), String::new());
+    };
     let method = request.get("method").and_then(Value::as_str);
     let (Some("2.0"), Some(method)) = (request.get("jsonrpc").and_then(Value::as_str), method)
     else {
-        return Ok(rpc_error(
-            id.unwrap_or(Value::Null),
+        return rpc_error(
+            id,
             RpcError::InvalidRequest,
             "A request needs \"jsonrpc\": \"2.0\" and a \"method\".",
-        ));
-    };
-    let Some(id) = id else {
-        return Ok((StatusCode::ACCEPTED, no_store(), String::new()));
+        );
     };
     let params = request.get("params").cloned().unwrap_or_else(|| json!({}));
 
     match method {
-        "initialize" => Ok(rpc_result(id, initialize(&params))),
-        "ping" => Ok(rpc_result(id, json!({}))),
-        "tools/list" => Ok(rpc_result(id, list_tools(caller))),
-        "tools/call" => call_tool(env, caller, id, &params).await,
-        other => Ok(rpc_error(
+        "initialize" => rpc_result(id, initialize(&params)),
+        "ping" => rpc_result(id, json!({})),
+        "tools/list" => rpc_result(id, list_tools(caller)),
+        "tools/call" => call_tool(env, caller, id.clone(), &params)
+            .await
+            .unwrap_or_else(|error| internal_error(id, &error)),
+        other => rpc_error(
             id,
             RpcError::MethodNotFound,
             &format!(
                 "Unknown method `{other}`. This server supports initialize, ping, tools/list and tools/call."
             ),
-        )),
+        ),
     }
 }
 
@@ -301,8 +303,7 @@ mod tests {
             Some(&reader),
             json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
         )
-        .await
-        .unwrap();
+        .await;
         assert_eq!(notification.0, StatusCode::ACCEPTED);
 
         let unknown = handle(
@@ -310,16 +311,13 @@ mod tests {
             Some(&reader),
             json!({ "jsonrpc": "2.0", "id": 1, "method": "nope" }),
         )
-        .await
-        .unwrap();
+        .await;
         assert_eq!(
             body(&unknown)["error"]["code"],
             RpcError::MethodNotFound.code()
         );
 
-        let not_rpc = handle(&env, Some(&reader), json!({ "id": 2 }))
-            .await
-            .unwrap();
+        let not_rpc = handle(&env, Some(&reader), json!({ "id": 2 })).await;
         assert_eq!(not_rpc.0, StatusCode::BAD_REQUEST);
 
         let call = handle(
@@ -327,11 +325,60 @@ mod tests {
             Some(&reader),
             json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "get_profile" } }),
         )
-        .await
-        .unwrap();
+        .await;
         assert_eq!(
             body(&call)["result"]["structuredContent"]["email"],
             "tester@example.test"
         );
+    }
+
+    fn app_without_a_database() -> crate::env::App {
+        let db = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_secs(2))
+            .connect_lazy("postgres://127.0.0.1:1/unused")
+            .unwrap();
+        crate::env::App::for_tests(db)
+    }
+
+    #[tokio::test]
+    async fn a_server_error_in_a_tool_is_a_json_rpc_internal_error() {
+        let app = app_without_a_database();
+        let env = app.env(None);
+        let reader = caller(vec![ApiScope::ProfileRead]);
+
+        let call = handle(
+            &env,
+            Some(&reader),
+            json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "get_newsletters" } }),
+        )
+        .await;
+
+        assert_eq!(call.0, StatusCode::INTERNAL_SERVER_ERROR);
+        let reply = body(&call);
+        assert_eq!(reply["id"], 7);
+        assert_eq!(reply["error"]["code"], RpcError::Internal.code());
+        assert_eq!(RpcError::Internal.code(), -32603);
+        assert!(
+            !reply["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("127.0.0.1")
+        );
+    }
+
+    #[tokio::test]
+    async fn any_object_without_an_id_is_a_notification() {
+        let app = app_without_a_database();
+        let env = app.env(None);
+
+        for message in [
+            json!({}),
+            json!({ "method": "notifications/initialized" }),
+            json!({ "jsonrpc": "1.0", "method": 5 }),
+        ] {
+            let reply = handle(&env, None, message.clone()).await;
+            assert_eq!(reply.0, StatusCode::ACCEPTED, "{message}");
+            assert!(reply.2.is_empty(), "{message}");
+        }
     }
 }

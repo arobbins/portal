@@ -2,7 +2,7 @@ use sqlx::PgPool;
 
 use super::*;
 use crate::admin::actions::{TargetUser, delete_user};
-use crate::auth::actions::{Register, register};
+use crate::auth::actions::{Register, finish_registrations, register};
 use crate::auth::links::TokenPurpose;
 use crate::billing::jobs::{CancelStripeSubscription, UpdateStripeCustomerEmail};
 use crate::billing::testing::FakeStripe;
@@ -171,6 +171,7 @@ async fn only_a_real_price_id_travels_with_the_registration_link(db: PgPool) {
         .await
         .unwrap()
         .unwrap();
+    finish_registrations(&app).await;
 
     assert_eq!(
         link_payload_of("chose@example.test", &db).await.as_deref(),
@@ -207,6 +208,7 @@ async fn opening_the_registration_link_reads_no_price_and_consumes_nothing(db: P
     let env = app.env(None);
     let chooser = signing_up("opened@example.test", Some("price_pro"));
     register(&env, &chooser).await.unwrap().unwrap();
+    finish_registrations(&app).await;
     let emails: String = queued("send_email", &db)
         .await
         .into_iter()

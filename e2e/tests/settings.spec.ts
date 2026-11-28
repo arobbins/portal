@@ -34,6 +34,24 @@ test("the time zone can come from this device", async ({ page }, testInfo) => {
   await expect(page.locator("#time-zone")).toContainText("Asia/Tokyo");
 });
 
+test("using this device's time zone again resets a changed choice", async ({
+  page,
+}, testInfo) => {
+  await createAccount(page, testInfo, "Zone Resetter");
+  await page.goto("/account/settings/time-zone");
+
+  await page.getByRole("button", { name: "Change time zone" }).click();
+  const dialog = page.getByRole("dialog", { name: "Change time zone" });
+  const useDevice = dialog.getByRole("button", { name: "Use this device's time zone" });
+  await useDevice.click();
+  await dialog.getByLabel("Time zone").selectOption("Europe/Paris");
+  await useDevice.click();
+  await expect(dialog.getByLabel("Time zone")).toHaveValue("Asia/Tokyo");
+  await dialog.getByRole("button", { name: "Save time zone" }).click();
+
+  await expect(page.locator("#time-zone")).toContainText("Asia/Tokyo");
+});
+
 test("the time zone can be saved without JavaScript", async ({ browser }, testInfo) => {
   const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
   await createAccount(page, testInfo, "Zone Without Script");

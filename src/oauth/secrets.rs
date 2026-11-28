@@ -17,7 +17,9 @@ pub enum SecretKind {
 }
 
 impl SecretKind {
-    fn prefix(self) -> &'static str {
+    pub const ALL: [Self; 3] = [Self::AccessToken, Self::RefreshToken, Self::Code];
+
+    pub const fn prefix(self) -> &'static str {
         match self {
             Self::AccessToken => "wsa_",
             Self::RefreshToken => "wsr_",

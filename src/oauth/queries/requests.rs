@@ -36,6 +36,7 @@ pub struct RequestRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IssuedCode {
     pub connection_id: i32,
+    pub user_id: i32,
     pub client_id: String,
     pub redirect_uri: String,
     pub code_challenge: String,
@@ -144,7 +145,7 @@ pub async fn query_consume_code(
 ) -> Result<Option<IssuedCode>, sqlx::Error> {
     sqlx::query_as!(
         IssuedCode,
-        r#"WITH used AS (DELETE FROM oauth_requests WHERE code_hash = $1 AND status = 'approved' RETURNING connection_id, client_id, redirect_uri, code_challenge, acted_at) SELECT used.connection_id AS "connection_id!", c.client_id, used.redirect_uri, used.code_challenge, used.acted_at FROM used JOIN oauth_clients c ON c.id = used.client_id"#,
+        r#"WITH used AS (DELETE FROM oauth_requests WHERE code_hash = $1 AND status = 'approved' RETURNING connection_id, user_id, client_id, redirect_uri, code_challenge, acted_at) SELECT used.connection_id AS "connection_id!", used.user_id AS "user_id!", c.client_id, used.redirect_uri, used.code_challenge, used.acted_at FROM used JOIN oauth_clients c ON c.id = used.client_id"#,
         code_hash,
     )
     .fetch_optional(db)

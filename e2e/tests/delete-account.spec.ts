@@ -78,6 +78,26 @@ test("a wrong password keeps the account", async ({ page }, testInfo) => {
   await expect(page.locator("#email")).toContainText(email);
 });
 
+test("exporting first from Delete account opens a clean export dialog", async ({
+  page,
+}, testInfo) => {
+  await createAccount(page, testInfo, "Careful Leaver");
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Export data" }).click();
+  const exportDialog = page.getByRole("dialog", { name: "Export data" });
+  await exportDialog.getByLabel("Current password").fill("not-my-password");
+  await exportDialog.getByLabel("Current password").press("Enter");
+  await expect(exportDialog.getByRole("alert")).toHaveText("Your current password is incorrect.");
+  await exportDialog.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await dialog(page).getByRole("link", { name: "Export your data" }).click();
+
+  await expect(exportDialog).toBeVisible();
+  await expect(exportDialog.getByLabel("Current password")).toHaveValue("");
+  await expect(exportDialog.getByRole("alert")).toHaveCount(0);
+});
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 

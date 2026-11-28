@@ -11,6 +11,7 @@ pub struct NewApiTokenRow<'a> {
     pub audience: TokenAudience,
     pub expires_at: time::OffsetDateTime,
     pub max_per_user: i64,
+    pub now: time::OffsetDateTime,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,7 +39,7 @@ pub async fn query_insert_api_token(
     db: impl PgExecutor<'_>,
 ) -> Result<Option<i32>, sqlx::Error> {
     let id = sqlx::query_scalar!(
-        "INSERT INTO api_tokens (user_id, public_id, name, token_hash, last_four, scopes, audience, expires_at) SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE (SELECT count(*) FROM api_tokens WHERE user_id = $1) < $9 RETURNING id",
+        "INSERT INTO api_tokens (user_id, public_id, name, token_hash, last_four, scopes, audience, expires_at) SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE (SELECT count(*) FROM api_tokens WHERE user_id = $1 AND expires_at > $10) < $9 RETURNING id",
         token.user_id,
         token.public_id,
         token.name,
@@ -48,6 +49,7 @@ pub async fn query_insert_api_token(
         token.audience as TokenAudience,
         token.expires_at,
         token.max_per_user,
+        token.now,
     )
     .fetch_optional(db)
     .await?;
@@ -201,6 +203,7 @@ mod tests {
                     audience: TokenAudience::Api,
                     expires_at: time::OffsetDateTime::now_utc() + time::Duration::days(1),
                     max_per_user: 1,
+                    now: time::OffsetDateTime::now_utc(),
                 };
                 query_insert_api_token(&row, &db).await.unwrap()
             }

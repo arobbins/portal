@@ -164,7 +164,7 @@ async fn record_connected(
     let kind = AccountEventKind::AppConnected;
     record_event(env, &EventSource::of(caller), kind, detail, &mut *tx).await?;
     let user = &caller.user;
-    if env.limits().allow_email_to(&user.email).await? {
+    if env.limits().allow_security_email_to(&user.email).await? {
         let email = app_connected_email(env, &user.email, &request.client_name, &host, granted);
         enqueue(&SendEmail(email), &mut *tx).await?;
     }

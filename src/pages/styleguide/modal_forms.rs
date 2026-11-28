@@ -38,7 +38,7 @@ fn project_name(name: &str) -> std::result::Result<String, FieldError> {
 
 #[component]
 pub async fn modal_forms_section(cx: &Cx) -> Result<impl View> {
-    let form = DialogForm::new(cx, None);
+    let form = DialogForm::new(cx, MODAL_ID, None);
     let toast = signal(cx, || NO_TOAST.to_string());
     let project = signal(cx, || "Orion".to_string());
     let value = signal(cx, || "Orion".to_string());

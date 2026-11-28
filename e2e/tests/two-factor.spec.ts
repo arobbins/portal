@@ -46,6 +46,20 @@ test("a recovery code works once instead of the app", async ({ page }, testInfo)
   await expect(page.getByText("That code didn't work.")).toBeVisible();
 });
 
+test("creating new recovery codes twice in a row leaves ten", async ({ page }, testInfo) => {
+  await createAccount(page, testInfo, "Double Clicker");
+  await turnOnTwoFactor(page);
+
+  await page.locator("#two-factor").getByRole("button", { name: "New recovery codes" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create new recovery codes" });
+  await dialog.getByLabel("Current password").fill(ACCOUNT_PASSWORD);
+  await dialog.getByLabel("Current password").press("Enter");
+  await dialog.getByLabel("Current password").press("Enter", { timeout: 1000 }).catch(() => {});
+
+  await expect(page.locator("#two-factor")).toContainText("10 of 10 recovery codes left.");
+  await expect(page.getByText("Recovery codes", { exact: true })).toBeVisible();
+});
+
 test("turning two-factor off needs the password and is emailed", async ({ page }, testInfo) => {
   const email = await createAccount(page, testInfo, "Code Dropper");
   await turnOnTwoFactor(page);

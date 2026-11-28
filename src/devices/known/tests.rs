@@ -40,6 +40,20 @@ async fn a_new_browser_gets_an_alert_and_a_known_one_does_not(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn emails_anyone_can_trigger_never_use_up_the_sign_in_alert(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("drained@example.test", &db).await;
+    while env.limits().allow_email_to(&user.email).await.unwrap() {}
+
+    recognize_device(&env, &user, None, SignInMethod::Password, FIREFOX)
+        .await
+        .unwrap();
+
+    assert_eq!(alerts_to(&user.email, &db).await.len(), 1);
+}
+
+#[sqlx::test]
 async fn signing_in_from_an_emailed_link_marks_the_browser_known_without_an_alert(db: PgPool) {
     let app = App::for_tests(db.clone());
     let env = app.env(None);

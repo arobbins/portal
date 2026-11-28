@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE user_devices SET session_version = $1 WHERE public_id = $2 AND user_id = $3 AND session_version IN ($1, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2657971f817a9f06da7fb04d7048c304257b3d61569cd0d1cb8ad0d78bd57d6c"
+}

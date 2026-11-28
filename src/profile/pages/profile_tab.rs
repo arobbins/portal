@@ -6,9 +6,11 @@ use topcoat::{
     view::{View, attributes, component, view},
 };
 
-use super::delete_account_card::{DeleteDrafts, delete_account_dialog, delete_account_row};
+use super::delete_account_card::{
+    DELETE_MODAL, DeleteDrafts, delete_account_dialog, delete_account_row,
+};
 use super::delete_routes::delete_account_problem;
-use super::email_card::{EmailDrafts, change_email_dialog, email_row};
+use super::email_card::{EMAIL_MODAL, EmailDrafts, change_email_dialog, email_row};
 use super::email_routes::email_change_problem;
 use super::profile_routes::{ProfileUpdateFailed, save_profile_name, update_profile_submit};
 use crate::action::ActionProblem;
@@ -20,7 +22,9 @@ use crate::components::form::{
 };
 use crate::components::icon::{IconName, icon};
 use crate::components::property_list::{property, property_list};
-use crate::data_export::pages::export_card::{ExportDrafts, export_dialog, export_row};
+use crate::data_export::pages::export_card::{
+    EXPORT_MODAL, ExportDrafts, export_dialog, export_row,
+};
 use crate::data_export::pages::export_routes::export_problem;
 use crate::flash::{Flash, flash_toasts, take_flash};
 use crate::user::model::User;
@@ -54,10 +58,10 @@ pub async fn profile_tab(cx: &Cx, user: &User, display_name: &Signal<String>) ->
         .or(email_failure)
         .or(export_failure)
         .or(delete_failure);
-    let form = DialogForm::new(cx, name_failure);
-    let email_form = DialogForm::new(cx, email_failure);
-    let delete_form = DialogForm::new(cx, delete_failure);
-    let export_form = DialogForm::new(cx, export_failure);
+    let form = DialogForm::new(cx, MODAL_ID, name_failure);
+    let email_form = DialogForm::new(cx, EMAIL_MODAL, email_failure);
+    let delete_form = DialogForm::new(cx, DELETE_MODAL, delete_failure);
+    let export_form = DialogForm::new(cx, EXPORT_MODAL, export_failure);
     let export_drafts = ExportDrafts::new(cx);
     let toast = page_toast(cx, failure.is_some(), flash);
     let email_drafts = EmailDrafts::new(cx);
@@ -94,6 +98,7 @@ pub async fn profile_tab(cx: &Cx, user: &User, display_name: &Signal<String>) ->
             delete_account_dialog(
                 form: &delete_form,
                 drafts: &delete_drafts,
+                export: (&export_form, &export_drafts),
                 toast: &toast
             )
             export_dialog(form: &export_form, drafts: &export_drafts, toast: &toast)

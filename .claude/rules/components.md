@@ -53,5 +53,5 @@ paths:
   adds CSS-only line numbers that are never copied; its Copy button is
   its own small dark-panel button on purpose, because `button` variants are
   styled for light surfaces, while `copy_field` uses a Secondary `button`),
-  `modal`, `confirm_dialog` (destructive confirmations), `notice`, `toaster`,
-  `icon`, `theme_switcher`. Use these before writing page-specific markup.
+  `modal` (`locked: $(…)` sets `closedby="none"`), `confirm_dialog`
+  (destructive confirmations), `notice`, `toaster`, `icon`, `theme_switcher`. Use these before writing page-specific markup.

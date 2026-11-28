@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO api_tokens (user_id, public_id, name, token_hash, last_four, scopes, audience, expires_at) SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE (SELECT count(*) FROM api_tokens WHERE user_id = $1) < $9 RETURNING id",
+  "query": "INSERT INTO api_tokens (user_id, public_id, name, token_hash, last_four, scopes, audience, expires_at) SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE (SELECT count(*) FROM api_tokens WHERE user_id = $1 AND expires_at > $10) < $9 RETURNING id",
   "describe": {
     "columns": [
       {
@@ -19,12 +19,13 @@
         "TextArray",
         "Text",
         "Timestamptz",
-        "Int8"
+        "Int8",
+        "Timestamptz"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "8e26ed88135278586ac7114a5d45845a31b71c854207a4c3615b5474bb96767b"
+  "hash": "21960299060ffa853266308318d905eb4f54f5123855beebebeaf0f6b5487d01"
 }

@@ -19,6 +19,20 @@ pub async fn query_get_two_factor(
     .await
 }
 
+pub async fn query_lock_two_factor(
+    user_id: i32,
+    db: impl PgExecutor<'_>,
+) -> Result<bool, sqlx::Error> {
+    let locked = sqlx::query_scalar!(
+        "SELECT user_id FROM user_two_factor WHERE user_id = $1 FOR UPDATE",
+        user_id
+    )
+    .fetch_optional(db)
+    .await?;
+
+    Ok(locked.is_some())
+}
+
 pub async fn query_insert_two_factor(
     user_id: i32,
     secret: &str,
