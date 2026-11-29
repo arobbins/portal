@@ -9,16 +9,16 @@ e2e_args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --changed) changed=1 ;;
-    --part) [[ $# -ge 2 ]] || { echo "--part needs lint, deps, rust or e2e" >&2; exit 2; }; part="$2"; shift ;;
+    --part) [[ $# -ge 2 ]] || { echo "--part needs lint, deps, rust, e2e or mutants" >&2; exit 2; }; part="$2"; shift ;;
     --) shift; e2e_args+=("$@"); break ;;
-    *) echo "Unknown argument: $1 (use --changed, --part lint|deps|rust|e2e (not --part=), -- <playwright args>)" >&2; exit 2 ;;
+    *) echo "Unknown argument: $1 (use --changed, --part lint|deps|rust|e2e|mutants (not --part=), -- <playwright args>)" >&2; exit 2 ;;
   esac
   shift
 done
 
 case "$part" in
-  all | lint | deps | rust | e2e) ;;
-  *) echo "--part must be lint, deps, rust or e2e" >&2; exit 2 ;;
+  all | lint | deps | rust | e2e | mutants) ;;
+  *) echo "--part must be lint, deps, rust, e2e or mutants" >&2; exit 2 ;;
 esac
 
 runs() {
@@ -70,10 +70,13 @@ if runs rust; then
   step "sqlx offline query data (regenerated)"
   scripts/sqlx-prepare.sh
 
-  step "Rust tests"
+  step "Rust tests (with coverage)"
   topcoat asset bundle
   rm -f target/state-machines/*.json
-  cargo test || { python3 scripts/state_machine_report.py; exit 1; }
+  cargo llvm-cov --json --summary-only --output-path target/coverage.json || { python3 scripts/state_machine_report.py; exit 1; }
+
+  step "Coverage (Rust tests: all code, actions, queries)"
+  python3 scripts/coverage.py
 
   step "State machine report"
   python3 scripts/state_machine_report.py
@@ -91,6 +94,12 @@ if runs e2e; then
 
   step "State machine report (with browser results)"
   python3 scripts/state_machine_report.py
+fi
+
+if [[ "$part" == mutants ]]; then
+  step "Mutation testing (the files in .cargo/mutants.toml; about an hour)"
+  topcoat asset bundle
+  cargo mutants --in-place
 fi
 
 printf '\nAll checks passed.\n'

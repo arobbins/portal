@@ -6,6 +6,7 @@ paths:
   - ".cargo/**"
   - ".github/**"
   - "check.sh"
+  - "deny.toml"
 ---
 
 # Toolchain and dependencies
@@ -32,8 +33,10 @@ paths:
   `check-summary.sh` still reruns once and reports it as flaky.
 - `cargo deny check` (`deny.toml`, a `check.sh` step; `cargo-deny` 0.22.2
   locally and in CI) fails on a security advisory, a yanked crate, a
-  license outside the allow list or a crate from an unknown source. Fix an
-  advisory by upgrading; ignore one only with a `reason` that says why it
+  license outside the allow list, a crate from an unknown source or a
+  second version of a crate (`multiple-versions = "deny"`; `skip` lists
+  the older versions in the tree today, so remove an entry when it
+  goes). Fix an advisory by upgrading; ignore one only with a `reason` that says why it
   can't be reached and when the entry goes away. `cargo machete` (0.10.1,
   same step) fails on a dependency nothing uses.
 - `.cargo/config.toml` sets `global-min-publish-age = "3 days"`: Cargo won't

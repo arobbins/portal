@@ -76,6 +76,16 @@ mod tests {
     }
 
     #[test]
+    fn a_signature_is_accepted_up_to_five_minutes_either_side_and_no_longer() {
+        let header = sign(SECRET, NOW, b"{}");
+
+        assert!(verify_signature(SECRET, Some(&header), b"{}", NOW + 300));
+        assert!(verify_signature(SECRET, Some(&header), b"{}", NOW - 300));
+        assert!(!verify_signature(SECRET, Some(&header), b"{}", NOW + 301));
+        assert!(!verify_signature(SECRET, Some(&header), b"{}", NOW - 301));
+    }
+
+    #[test]
     fn any_of_several_v1_signatures_may_match() {
         let good = sign(SECRET, NOW, b"{}");
         let v1 = good.split("v1=").nth(1).unwrap();

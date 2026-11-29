@@ -17,6 +17,7 @@ cargo install sqlx-cli --version 0.9.0 --locked
 cargo install topcoat-cli --version 0.12.1 --locked
 cargo install cargo-deny --version 0.22.2 --locked
 cargo install cargo-machete --version 0.10.1 --locked
+cargo install cargo-llvm-cov --version 0.9.2 --locked
 
 cp .env.example .env
 sqlx database create
@@ -41,7 +42,7 @@ cd e2e && npm ci && npx playwright install && cd ..
 ```
 
 `./check.sh` runs formatting, the project's convention checks, the
-dependency audit (`cargo deny`), clippy, the Rust tests and the Playwright
+dependency audit (`cargo deny`), clippy, the Rust tests (with a coverage minimum) and the Playwright
 tests in three browsers. The browser tests start their own server on port
 3100 with their own database (the one in `DATABASE_URL` with `_test` added,
 or `TEST_DATABASE_URL`), so they never touch your development data. While iterating, `scripts/check-summary.sh --changed`
@@ -57,6 +58,7 @@ runs only what your change touches and prints only what failed.
 | `cargo run -- admin grant\|revoke <email>` | Gives or takes away the admin role |
 | `scripts/sql.sh "SELECT …"` | A read-only query against the dev database |
 | `cd e2e && npm run ui` | The Playwright dashboard |
+| `./check.sh --part mutants` | Mutation tests for the security-critical files (about an hour; needs `cargo install cargo-mutants --version 27.1.0 --locked`) |
 
 ## Where things are
 

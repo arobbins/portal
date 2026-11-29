@@ -1,0 +1,12 @@
+output = "target"
+examine_globs = [
+    "src/permission.rs",
+    "src/action/caller.rs",
+    "src/secret.rs",
+    "src/auth/reauth.rs",
+    "src/rate_limit/key.rs",
+    "src/stripe/signature.rs",
+]
+exclude_re = [
+    "replace WorkspaceRole::grants -> bool with true",
+]
