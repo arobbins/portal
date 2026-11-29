@@ -117,6 +117,8 @@ approvals; social sign-in; device-code flow for assistants without a browser.
   only from `https` URLs on public hosts (server-tested).
 
 ## Scenarios
+Accounts in these scenarios are on Pro, since connecting needs it (plan-entitlements R4),
+unless a scenario says otherwise.
 - S1 Given no token, when a client sends `initialize` and `tools/list` to `/mcp`, then
   both work and only `list_plans` is listed; calling `get_profile` gets 401 whose
   `resource_metadata` URL leads to metadata naming this app's authorization server and
@@ -139,7 +141,9 @@ approvals; social sign-in; device-code flow for assistants without a browser.
   "Disconnected …". (covers R10, R11)
 - S7 Given a signed-out visitor without an account, when a client sends them to
   authorize and they register, open the emailed link in a fresh browser and set a
-  password, then they land on the approval screen and connecting works. (covers R8)
+  password, then they land on the approval flow, which for their new Free account is the
+  "Connected apps need Pro" page; after subscribing to Pro and authorizing again,
+  connecting works. (covers R8)
 - S8 Given a person connects an app, then they receive "<name> was connected to your
   account" listing the scopes and linking to Connected apps. (covers R12)
 - S9 Given a connected app, when the person changes their password, signs out
@@ -160,6 +164,9 @@ approvals; social sign-in; device-code flow for assistants without a browser.
   then that connection ends. (covers R10)
 
 ## Changes
+- 2026-11-29: approved the Pro scenario setup.
+- 2026-11-29: scenarios run on Pro accounts; S7 ends at the upgrade page for a new
+  account (plan-entitlements).
 - 2026-11-27: approved the token and rate-limit changes.
 - 2026-11-27: reconnecting revokes earlier tokens; refresh refused while disabled; token issue atomic; `/oauth/authorize` limited to 30 per hour per IP.
 - 2026-11-26: approved.

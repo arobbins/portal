@@ -9,6 +9,7 @@ export type Email = {
   subject: string;
   text: string;
   html: string;
+  headers?: Record<string, string>;
 };
 
 async function readEmails(): Promise<Email[]> {
@@ -84,4 +85,11 @@ export async function waitForEmailAbout(address: string, subject: string): Promi
     })
     .toBeGreaterThan(0);
   return (await emailsAbout(address, subject))[0];
+}
+
+export function emailHeader(email: Email, name: string): string | undefined {
+  const entry = Object.entries(email.headers ?? {}).find(
+    ([key]) => key.toLowerCase() === name.toLowerCase(),
+  );
+  return entry?.[1];
 }

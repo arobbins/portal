@@ -4,6 +4,7 @@ import { connectApp } from "../support/connected-apps";
 import { parseCsv } from "../support/csv";
 import { ACCOUNT_PASSWORD, createAccount } from "../support/flows";
 import { emailsAbout, waitForEmailAbout } from "../support/mail";
+import { stripe } from "../support/stripe";
 import {
   addPasskeyToAccount,
   addVirtualAuthenticator,
@@ -165,7 +166,7 @@ test("S7 exporting works without JavaScript", async ({ browser }, testInfo) => {
 });
 
 test("S9 connected apps and billing are in the export", async ({ page, request }, testInfo) => {
-  await createAccount(page, testInfo, "App Keeper");
+  const email = await createAccount(page, testInfo, "App Keeper");
   const app = await connectApp(page, request, { scope: "profile:read" });
 
   await openExport(page);
@@ -189,9 +190,11 @@ test("S9 connected apps and billing are in the export", async ({ page, request }
     expect.arrayContaining(["plan", "status", "renews_on", "ends_on", "stripe_customer_id"]),
   );
   expect(billing.rows, "billing.csv has one row").toHaveLength(1);
-  expect.soft(billing.rows[0].plan).toBe("free");
-  expect.soft(billing.rows[0].status).toBe("free");
-  expect.soft(billing.rows[0].stripe_customer_id).toBe("");
+  const { customer } = await stripe.account(email);
+  expect(customer, "the account has a Stripe customer").toMatch(/^cus_/);
+  expect.soft(billing.rows[0].plan).toBe("pro");
+  expect.soft(billing.rows[0].status).toBe("active");
+  expect.soft(billing.rows[0].stripe_customer_id).toBe(customer);
 });
 
 test("S8 no exported cell runs as a spreadsheet formula", async ({ page }, testInfo) => {

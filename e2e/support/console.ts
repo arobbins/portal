@@ -10,3 +10,10 @@ export function grantAdmin(email: string) {
     stdio: "pipe",
   });
 }
+
+export function clearTerms(email: string) {
+  execFileSync(SERVER_BINARY, ["admin", "clear-terms", email], {
+    env: { ...process.env, DATABASE_URL: testDatabaseUrl() },
+    stdio: "pipe",
+  });
+}

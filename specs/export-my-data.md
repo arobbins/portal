@@ -129,9 +129,9 @@ before they delete their account, so nobody deletes without the chance to keep a
   (covers R11)
 - S7. Given JavaScript is off, when the user exports with their password, then the
   ZIP downloads. (covers R12)
-- S9. Given a user with a connected app, when they export, then `connected_apps.csv`
-  holds the app's name, return host and scopes, and `billing.csv` holds `free` as the
-  plan and status. (covers R3, R4)
+- S9. Given a user on Pro with a connected app (connecting needs Pro, plan-entitlements R4), when they export, then `connected_apps.csv`
+  holds the app's name, return host and scopes, and `billing.csv` holds `pro` as the
+  plan, `active` as the status and the account's `cus_…` customer id. (covers R3, R4)
 - S8. Given a user whose name is `=1+1` and who has an API token named `@SUM(1,2)`,
   when they export, then `profile.csv` holds `'=1+1`, `api_tokens.csv` holds
   `'@SUM(1,2)`, and `README.txt` explains the leading apostrophe. (covers R13)
@@ -139,9 +139,11 @@ before they delete their account, so nobody deletes without the chance to keep a
   scenarios.
 
 ## Changes
+- 2026-11-29: approved S9 on Pro.
 
 - 2026-11-28: `subscriptions.csv` added to the export (R3).
 - 2026-11-27: R5 names the billing days' time zone (wording; as approved for the API).
+- 2026-11-29: S9 runs on Pro (plan-entitlements).
 - 2026-11-27: approved connected apps and billing in the export.
 - 2026-11-27: connected apps and billing added to the export (R3).
 - 2026-11-18: drafted.

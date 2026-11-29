@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { startLoopback } from "./loopback";
+import { ensurePro } from "./plan-entitlements";
 import {
   authorizePath,
   exchangeCode,
@@ -18,6 +19,7 @@ export async function connectApp(
   request: APIRequestContext,
   options: { scope: string; name?: string },
 ): Promise<ConnectedApp> {
+  await ensurePro(page);
   const name = options.name ?? `App ${randomBytes(3).toString("hex")}`;
   const resource = new URL("/mcp", page.url()).href;
   const loopback = await startLoopback();

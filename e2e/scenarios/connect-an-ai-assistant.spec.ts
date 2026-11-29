@@ -23,6 +23,7 @@ import {
   revokeToken,
   type Tokens,
 } from "../support/oauth";
+import { subscribeToPro } from "../support/plan-entitlements";
 import { expect, test } from "../support/test";
 
 const DEVELOPER = "/account/developer";
@@ -43,6 +44,8 @@ type Client = { name: string; clientId: string; loopback: Loopback };
 type Authorization = { state: string; verifier: string };
 
 let loopbacks: Loopback[] = [];
+
+test.describe.configure({ timeout: 90_000 });
 
 test.afterEach(async () => {
   await Promise.all(loopbacks.map((loopback) => loopback.close()));
@@ -285,6 +288,7 @@ test("S2 approving a registered client with one scope unticked connects it with 
   request,
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Assistant Owner");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
 
   const authorization = await openApproval(page, client, "profile:read billing:read", testInfo);
@@ -316,7 +320,8 @@ test("S3 a write scope asks for the password before connecting", async ({
   page,
   request,
 }, testInfo) => {
-  await createAccount(page, testInfo, "Billing Delegator");
+  const email = await createAccount(page, testInfo, "Billing Delegator");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
   const authorization = await openApproval(page, client, "billing:write", testInfo);
   await expect(approvalHeading(page, client)).toBeVisible();
@@ -340,7 +345,8 @@ test("S3 a write scope asks for the password before connecting", async ({
 });
 
 test("S4 denying sends access_denied and connects nothing", async ({ page, request }, testInfo) => {
-  await createAccount(page, testInfo, "Cautious Owner");
+  const email = await createAccount(page, testInfo, "Cautious Owner");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
   const authorization = await openApproval(page, client, "profile:read", testInfo);
   await expect(approvalHeading(page, client)).toBeVisible();
@@ -358,7 +364,8 @@ test("S5 refreshing rotates tokens and reusing an old refresh token disconnects 
   page,
   request,
 }, testInfo) => {
-  await createAccount(page, testInfo, "Refresh Owner");
+  const email = await createAccount(page, testInfo, "Refresh Owner");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
   const first = await connect(page, request, client, "profile:read", testInfo);
 
@@ -382,7 +389,8 @@ test("S6 disconnecting an app ends its tokens and shows in recent activity", asy
   page,
   request,
 }, testInfo) => {
-  await createAccount(page, testInfo, "Disconnect Owner");
+  const email = await createAccount(page, testInfo, "Disconnect Owner");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
   const tokens = await connect(page, request, client, "profile:read", testInfo);
   await expectToolWorks(await callTool(request, tokens.access_token, "get_profile"));
@@ -417,34 +425,42 @@ test("S6 disconnecting an app ends its tokens and shows in recent activity", asy
   );
 });
 
-test("S7 a new visitor registers from the approval screen and comes back to it", async ({
-  browser,
-  request,
-}, testInfo) => {
-  const client = await newClient(request);
-  const first = await (await browser.newContext()).newPage();
-  const authorization = await openApproval(first, client, "profile:read", testInfo);
+test.describe("with a new Free account", () => {
+  test.use({ allowedConsoleErrors: [/status of 403/] });
 
-  await expect(first).toHaveURL(/\/login(\?|$)/);
-  await first.getByRole("main").getByRole("link", { name: "Register" }).click();
-  const email = uniqueEmail(testInfo, "assistant-newcomer");
-  await first.getByLabel("Name").fill("Assistant Newcomer");
-  await first.getByLabel("Email").fill(email);
-  await first.getByLabel("Email").press("Enter");
+  test("S7 a new visitor registers from the approval screen and comes back to it", async ({
+    browser,
+    request,
+  }, testInfo) => {
+    const client = await newClient(request);
+    const first = await (await browser.newContext()).newPage();
+    await openApproval(first, client, "profile:read", testInfo);
 
-  const second = await (await browser.newContext()).newPage();
-  await second.goto(verificationLink((await waitForEmails(email))[0]));
-  await setPassword(second, ACCOUNT_PASSWORD);
+    await expect(first).toHaveURL(/\/login(\?|$)/);
+    await first.getByRole("main").getByRole("link", { name: "Register" }).click();
+    const email = uniqueEmail(testInfo, "assistant-newcomer");
+    await first.getByLabel("Name").fill("Assistant Newcomer");
+    await first.getByLabel("Email").fill(email);
+    await first.getByLabel("Email").press("Enter");
 
-  await expect(approvalHeading(second, client)).toBeVisible();
-  await expect(second).toHaveURL(/\/oauth\/authorize/);
-  await second.getByRole("button", { name: "Allow access" }).click();
-  const tokens = await exchangeForTokens(request, client, authorization, testInfo);
-  const profile = await expectToolWorks(await callTool(request, tokens.access_token, "get_profile"));
-  expect(profile).toMatchObject({ name: "Assistant Newcomer", email });
+    const second = await (await browser.newContext()).newPage();
+    await second.goto(verificationLink((await waitForEmails(email))[0]));
+    await setPassword(second, ACCOUNT_PASSWORD);
 
-  await first.context().close();
-  await second.context().close();
+    await expect(second.getByRole("heading", { name: "Connected apps need Pro" })).toBeVisible();
+    await expect(second).toHaveURL(/\/oauth\/authorize/);
+    await expect(second.getByRole("button", { name: "Allow access" })).toHaveCount(0);
+    await subscribeToPro(second, email);
+    const again = await openApproval(second, client, "profile:read", testInfo);
+    await expect(approvalHeading(second, client)).toBeVisible();
+    await second.getByRole("button", { name: "Allow access" }).click();
+    const tokens = await exchangeForTokens(request, client, again, testInfo);
+    const profile = await expectToolWorks(await callTool(request, tokens.access_token, "get_profile"));
+    expect(profile).toMatchObject({ name: "Assistant Newcomer", email });
+
+    await first.context().close();
+    await second.context().close();
+  });
 });
 
 test("S8 connecting an app emails the account with the scopes and a link", async ({
@@ -452,6 +468,7 @@ test("S8 connecting an app emails the account with the scopes and a link", async
   request,
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Emailed Owner");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
   await connect(page, request, client, "profile:read", testInfo);
 
@@ -466,6 +483,7 @@ test("S9 a password change, signing out everywhere or a reset disconnects every 
   request,
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Reset Owner");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
   const first = await connect(page, request, client, "profile:read", testInfo);
 
@@ -527,6 +545,7 @@ test("S10 a sign-in token is refused on the JSON API while hand-made MCP tokens 
   request,
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Audience Owner");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
   const tokens = await connect(page, request, client, "profile:read", testInfo);
   await expectToolWorks(await callTool(request, tokens.access_token, "get_profile"));
@@ -548,6 +567,7 @@ test("S11 a signed-out person with an account signs in and lands on the approval
   request,
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Returning Owner");
+  await subscribeToPro(page, email);
   await logOut(page, "Returning Owner");
   const client = await newClient(request);
 
@@ -574,7 +594,8 @@ test.describe("with an unregistered redirect", () => {
     page,
     request,
   }, testInfo) => {
-    await createAccount(page, testInfo, "Strict Owner");
+    const email = await createAccount(page, testInfo, "Strict Owner");
+    await subscribeToPro(page, email);
     const client = await newClient(request);
     const stranger = await listen();
 
@@ -627,7 +648,8 @@ test("S13 connecting twice keeps one connection with the newer scopes; revoking 
   page,
   request,
 }, testInfo) => {
-  await createAccount(page, testInfo, "Repeat Owner");
+  const email = await createAccount(page, testInfo, "Repeat Owner");
+  await subscribeToPro(page, email);
   const client = await newClient(request);
   const first = await connect(page, request, client, "profile:read", testInfo);
   const current = await connect(page, request, client, "profile:read billing:read", testInfo);

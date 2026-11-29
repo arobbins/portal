@@ -1,0 +1,201 @@
+import type { Page, TestInfo } from "@playwright/test";
+import { openAdmin } from "../support/admin";
+import { bearer, createToken, getMe } from "../support/api";
+import { clearTerms } from "../support/console";
+import { parseCsv } from "../support/csv";
+import { ACCOUNT_PASSWORD, createAccount } from "../support/flows";
+import { expect, test } from "../support/test";
+import { readZip } from "../support/zip";
+
+const VERSION = "2026-11-29";
+const BANNER = "We've updated our Terms and Privacy policy.";
+const REGISTER_SENTENCE = "By registering, you agree to the Terms and Privacy policy.";
+const AGREED_ACTIVITY = `Agreed to the Terms (version ${VERSION})`;
+const SHOWN_ACTIVITY = `Shown the updated Terms (version ${VERSION})`;
+
+function banner(page: Page) {
+  return page.getByText(BANNER);
+}
+
+function activity(page: Page) {
+  return page.locator("#activity").getByRole("listitem");
+}
+
+function footer(page: Page) {
+  return page.getByRole("contentinfo");
+}
+
+async function signInWithoutTermsRecord(page: Page, testInfo: TestInfo): Promise<string> {
+  const email = await createAccount(page, testInfo, "Terms Returner");
+  clearTerms(email);
+  await page.reload();
+  return email;
+}
+
+async function openUser(page: Page, email: string) {
+  await page.getByLabel("Search by email or name").fill(email);
+  await page.getByLabel("Search by email or name").press("Enter");
+  const row = page.getByRole("row", { name: new RegExp(email) });
+  await expect(row).toHaveCount(1);
+  await row.getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+async function expectPolicyPage(page: Page, path: string, heading: string) {
+  await page.goto(path);
+  await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
+  await expect(page.getByText("Last updated November 29, 2026")).toBeVisible();
+  await expect(page.getByText("Replace before launch:")).toBeVisible();
+}
+
+test("S1 the Terms and Privacy pages are public and linked in the footer", async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  await expectPolicyPage(page, "/terms", "Terms");
+  await expectPolicyPage(page, "/privacy", "Privacy policy");
+
+  await page.goto("/");
+  await footer(page).getByRole("link", { name: "Terms", exact: true }).click();
+  await expect(page).toHaveURL("/terms");
+  await footer(page).getByRole("link", { name: "Privacy", exact: true }).click();
+  await expect(page).toHaveURL("/privacy");
+
+  const plain = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  const plainPage = await plain.newPage();
+  await expectPolicyPage(plainPage, "/terms", "Terms");
+  await expectPolicyPage(plainPage, "/privacy", "Privacy policy");
+  await plain.close();
+
+  await createAccount(page, testInfo, "Footer Reader");
+  await footer(page).getByRole("link", { name: "Terms", exact: true }).click();
+  await expect(page).toHaveURL("/terms");
+  await footer(page).getByRole("link", { name: "Privacy", exact: true }).click();
+  await expect(page).toHaveURL("/privacy");
+});
+
+test("S2 registering records agreement to the current Terms", async ({ page, browser, baseURL }, testInfo) => {
+  await page.goto("/register");
+  const sentence = page.getByText(REGISTER_SENTENCE);
+  await expect(sentence).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await sentence.getByRole("link", { name: "Terms", exact: true }).click();
+  await expect(page).toHaveURL("/terms");
+  await page.goto("/register");
+  await page.getByText(REGISTER_SENTENCE).getByRole("link", { name: "Privacy policy" }).click();
+  await expect(page).toHaveURL("/privacy");
+
+  const email = await createAccount(page, testInfo, "Terms Agreer");
+  await expect(banner(page)).toHaveCount(0);
+  await page.goto("/account/settings/devices");
+  await expect(activity(page).filter({ hasText: AGREED_ACTIVITY })).toHaveCount(1);
+  await expect(banner(page)).toHaveCount(0);
+
+  const admin = await browser.newContext({ baseURL });
+  const adminPage = await admin.newPage();
+  await openAdmin(adminPage);
+  await openUser(adminPage, email);
+  await expect(
+    adminPage.getByText(new RegExp(`Terms: agreed to ${VERSION} on .+`)),
+  ).toBeVisible();
+  await admin.close();
+});
+
+test("S3 an account with no record sees the banner until it dismisses it", async ({
+  page,
+}, testInfo) => {
+  await signInWithoutTermsRecord(page, testInfo);
+
+  for (const path of ["/account", "/account/settings", "/account/developer"]) {
+    await page.goto(path);
+    await expect(banner(page), `banner on ${path}`).toBeVisible();
+    await expect(page.getByRole("link", { name: "Read the Terms" })).toBeVisible();
+  }
+
+  await page.goto("/account/settings");
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(banner(page)).toHaveCount(0);
+  await page.reload();
+  await expect(banner(page)).toHaveCount(0);
+  await page.goto("/account");
+  await expect(banner(page)).toHaveCount(0);
+
+  await page.goto("/account/settings/devices");
+  await expect(activity(page).filter({ hasText: SHOWN_ACTIVITY })).toHaveCount(1);
+  await expect(activity(page).filter({ hasText: AGREED_ACTIVITY })).toHaveCount(0);
+});
+
+test("S4 reading the Terms from the banner clears it", async ({ page }, testInfo) => {
+  await signInWithoutTermsRecord(page, testInfo);
+  await page.goto("/account");
+  await expect(banner(page)).toBeVisible();
+
+  await page.getByRole("link", { name: "Read the Terms" }).click();
+  await expect(page).toHaveURL("/terms");
+
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test("S5 the banner never blocks pages, forms or the API", async ({ page, request }, testInfo) => {
+  await signInWithoutTermsRecord(page, testInfo);
+
+  await page.goto("/account");
+  await expect(banner(page)).toBeVisible();
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await page.getByLabel("Name").fill("Still Working");
+  await page.getByLabel("Name").press("Enter");
+  await expect(page.getByText("Profile saved.")).toHaveCSS("opacity", "1");
+
+  await page.goto("/account/settings/devices");
+  await expect(banner(page)).toBeVisible();
+  await expect(activity(page).first()).toBeVisible();
+
+  const token = await createToken(page, "Banner script");
+  const response = await getMe(request, bearer(token).Authorization);
+  expect(response.status()).toBe(200);
+
+  await page.goto("/account");
+  await expect(banner(page)).toBeVisible();
+});
+
+test("S6 Dismiss works without JavaScript", async ({ page, browser, baseURL }, testInfo) => {
+  await signInWithoutTermsRecord(page, testInfo);
+  const plain = await browser.newContext({
+    javaScriptEnabled: false,
+    baseURL,
+    storageState: await page.context().storageState(),
+  });
+  const plainPage = await plain.newPage();
+  await plainPage.goto("/account/settings");
+  await expect(banner(plainPage)).toBeVisible();
+
+  await plainPage.getByRole("button", { name: "Dismiss" }).click();
+
+  await expect(plainPage).toHaveURL("/account/settings");
+  await expect(banner(plainPage)).toHaveCount(0);
+  await plain.close();
+});
+
+test("S7 the data export includes the terms record", async ({ page }, testInfo) => {
+  await createAccount(page, testInfo, "Terms Exporter");
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Export data" }).click();
+  const dialog = page.getByRole("dialog", { name: "Export data" });
+  await expect(dialog).toBeVisible();
+  const download = page.waitForEvent("download");
+  await dialog.getByLabel("Current password").fill(ACCOUNT_PASSWORD);
+  await dialog.getByLabel("Current password").press("Enter");
+
+  const files = await readZip(await (await download).path());
+  const termsFile = files.get("terms.csv");
+  expect(termsFile, "terms.csv is in the export").toBeDefined();
+  const terms = parseCsv(termsFile!);
+  expect(terms.header).toEqual(expect.arrayContaining(["version", "kind", "recorded_at"]));
+  expect(terms.rows, "one terms record").toHaveLength(1);
+  expect.soft(terms.rows[0].version).toBe(VERSION);
+  expect.soft(terms.rows[0].kind).toBe("agreed");
+  expect.soft(terms.rows[0].recorded_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/);
+});
