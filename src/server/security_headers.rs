@@ -7,6 +7,10 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::config::Config;
 
+#[expect(
+    clippy::expect_used,
+    reason = "Config validated the address at startup"
+)]
 pub fn with_security_headers(router: Router, config: &Config) -> Router {
     let policy = content_security_policy(config.dev_tools_origin.as_deref());
     let policy = HeaderValue::from_str(&policy).expect("Config validated TOPCOAT_DEV_URL");

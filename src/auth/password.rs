@@ -115,6 +115,10 @@ pub async fn check_current_password(
     Ok(Ok(()))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "argon2 hashes any password with valid parameters"
+)]
 static UNMATCHABLE_HASH: LazyLock<String> =
     LazyLock::new(|| hash(&random_base62(32)).expect("argon2 can hash a random password"));
 

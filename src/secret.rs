@@ -35,6 +35,7 @@ pub fn is_checked_secret(prefix: &str, length: usize, raw: &str) -> bool {
     checksum(secret) == given
 }
 
+#[expect(clippy::expect_used, reason = "base62 digits are ASCII")]
 fn checksum(secret: &str) -> String {
     let digest = Sha256::digest(secret.as_bytes());
     let mut value = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]);
@@ -87,6 +88,11 @@ impl PublicIdKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_checksum_is_the_first_four_hash_bytes_in_base62() {
+        assert_eq!(checksum("abc"), "3Pia9n");
+    }
 
     #[test]
     fn random_strings_are_base62_and_unique() {

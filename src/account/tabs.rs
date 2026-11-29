@@ -80,6 +80,10 @@ impl AccountPage {
         Self::Developer,
     ];
 
+    #[expect(
+        clippy::expect_used,
+        reason = "every page is listed under a tab, which a test checks"
+    )]
     pub fn tab(self) -> AccountTab {
         AccountTab::ALL
             .into_iter()
@@ -186,6 +190,10 @@ impl AccountSection {
         Self::DeleteAccount,
     ];
 
+    #[expect(
+        clippy::expect_used,
+        reason = "every page is listed under a tab, which a test checks"
+    )]
     pub fn page(self) -> AccountPage {
         AccountPage::ALL
             .into_iter()

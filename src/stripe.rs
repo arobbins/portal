@@ -127,6 +127,7 @@ impl<'a> Request<'a> {
 }
 
 impl Stripe {
+    #[expect(clippy::expect_used, reason = "the TLS backend is compiled in")]
     pub fn new(secret_key: String, webhook_secret: String, api_base: String) -> Self {
         Self {
             client: reqwest::Client::builder()

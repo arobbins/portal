@@ -1,3 +1,10 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "startup stops with a clear message when the server cannot start"
+)]
+
 mod cleanup;
 pub mod migrations;
 #[cfg(test)]

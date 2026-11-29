@@ -1,3 +1,10 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a command-line tool stops with the error"
+)]
+
 use sqlx::{PgPool, Postgres, migrate::MigrateDatabase};
 
 use crate::auth::password::hash_password;

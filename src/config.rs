@@ -33,6 +33,7 @@ fn parse_mailer(reader: &mut Reader<'_>) -> Mailer {
     }
 }
 
+#[expect(clippy::expect_used, reason = "the TLS backend is compiled in")]
 fn postmark_mailer(reader: &mut Reader<'_>) -> Mailer {
     let why = "when MAIL_TRANSPORT=postmark";
     Mailer::Postmark(Postmark {

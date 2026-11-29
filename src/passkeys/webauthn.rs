@@ -38,6 +38,10 @@ const PROVIDERS: &[(&str, &str)] = &[
     ("53414d53-554e-4700-0000-000000000000", "Samsung Pass"),
 ];
 
+#[expect(
+    clippy::expect_used,
+    reason = "Config validated the address at startup"
+)]
 pub fn relying_party(config: &Config) -> Webauthn {
     let origin = Url::parse(config.origin()).expect("Config validated APP_BASE_URL");
 

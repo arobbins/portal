@@ -1,3 +1,10 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a command-line tool stops with the error"
+)]
+
 use sqlx::PgPool;
 
 use super::log::{AdminLogAction, log_admin_action};

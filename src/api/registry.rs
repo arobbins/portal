@@ -18,6 +18,7 @@ fn has_body(method: HttpMethod) -> bool {
     method != HttpMethod::Get
 }
 
+#[expect(clippy::panic, reason = "a wrongly registered action stops startup")]
 pub fn endpoint<A: ApiAction>() -> Endpoint {
     let body = has_body(A::METHOD);
     let public = A::PERMISSION.token_access() == TokenAccess::Public;

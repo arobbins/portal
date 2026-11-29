@@ -1,3 +1,10 @@
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a build script stops the build by panicking"
+)]
+
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 

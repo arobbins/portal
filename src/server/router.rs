@@ -20,6 +20,10 @@ const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
 const FONTS_PATH: &str = "/assets/fonts";
 const FONT_CACHE: &str = "public, max-age=31536000, immutable";
 
+#[expect(
+    clippy::expect_used,
+    reason = "Config validated the address at startup"
+)]
 pub fn router(app: App, assets: AssetBundle) -> Router {
     let config = app.config.clone();
     let canonical_host =
