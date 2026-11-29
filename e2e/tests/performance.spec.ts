@@ -4,6 +4,8 @@ import { expect, test } from "../support/test";
 const KB = 1024;
 const PAGE_BUDGET = 20 * KB;
 const STYLES_AND_SCRIPTS_BUDGET = 60 * KB;
+const RESPONSE_BUDGET_MS = 100;
+const RESPONSE_SAMPLES = 7;
 
 type Download = { path: string; type: string; bytes: number; cache: string | undefined };
 
@@ -34,6 +36,23 @@ for (const path of ["/", "/login", "/pricing"]) {
     expect(stylesAndScripts.length).toBeGreaterThan(1);
     expect(total(document)).toBeLessThanOrEqual(PAGE_BUDGET);
     expect(total(stylesAndScripts)).toBeLessThanOrEqual(STYLES_AND_SCRIPTS_BUDGET);
+  });
+}
+
+for (const path of ["/", "/login", "/pricing"]) {
+  test(`${path} is answered within its time budget`, async ({ request, browserName }) => {
+    test.skip(browserName !== "chromium", "The server's answer time doesn't depend on the browser");
+    const times: number[] = [];
+    for (let sample = 0; sample < RESPONSE_SAMPLES; sample++) {
+      const started = performance.now();
+      const response = await request.get(path);
+      await response.body();
+      times.push(performance.now() - started);
+      expect(response.status()).toBe(200);
+    }
+    const median = times.sort((a, b) => a - b)[Math.floor(RESPONSE_SAMPLES / 2)];
+
+    expect(median, `median of ${RESPONSE_SAMPLES} requests to ${path}`).toBeLessThanOrEqual(RESPONSE_BUDGET_MS);
   });
 }
 

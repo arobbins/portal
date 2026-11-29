@@ -36,7 +36,8 @@ paths:
   them as `<script src=(THEME_SCRIPT)>`, never by path. Only fonts are
   served from disk (`/assets/fonts`, `immutable`: `build.rs` adds
   `?v=<content hash>` to each font URL in the CSS). `performance.spec.ts` holds the budgets: 20 KB of HTML
-  and 60 KB of styles and scripts per page, as transferred.
+  and 60 KB of styles and scripts per page, as transferred, and a median
+  answer time of 100 ms for the public pages.
 - **Limits**: a request gets 30 s (`request_deadline` in
   `server/router.rs`), then a 503; its work still runs to completion, so
   a client that retries may run it twice (creating POSTs take an
