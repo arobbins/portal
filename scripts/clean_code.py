@@ -113,6 +113,10 @@ def boundary_problems(path, lines):
         yield f"{name}: read the time from `env.now()` / `app.clock.now()`, not `now_utc()`"
     if re.search(r"(?<!try_)context::<", code) and not name.startswith("src/web"):
         yield f"{name}: read shared values with `web::app(cx)` / `env(cx)` / `config(cx)`, not `context::<…>`"
+    if re.search(r"\benv::var(_os)?\(", code) and not name.startswith("src/config"):
+        yield f"{name}: read environment variables only in `src/config.rs` / `src/config/` (add a field or `config::…` function)"
+    if "get_all(COOKIE)" in code and name != "src/web/cookies.rs":
+        yield f"{name}: read cookies with `web::read_cookie` and write them with `web::cookie_header`"
     if "rewrite(" in code and name != "src/web/context.rs":
         yield f"{name}: send a form back with `web::redisplay(path, failure)`, not `rewrite(…)`"
     if "#[allow(dead_code)]" in code:

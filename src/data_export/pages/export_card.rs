@@ -2,7 +2,7 @@ use topcoat::{
     Result,
     context::Cx,
     router::href,
-    runtime::{Event, Signal, signal},
+    runtime::{Signal, signal},
     view::{View, component, view},
 };
 
@@ -12,7 +12,8 @@ use crate::auth::pages::reauth_field::reauth_field;
 use crate::auth::password::CURRENT_PASSWORD_FIELD;
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::form::{
-    DialogForm, ModalSubmit, ModalSuccess, dialog_input, dialog_opener, form_group, modal_form,
+    DialogForm, LinkOpener, ModalSubmit, ModalSuccess, dialog_input, dialog_link_opener,
+    dialog_opener, form_group, modal_form,
 };
 use crate::components::property_list::property;
 use crate::components::toaster::NO_TOAST;
@@ -112,33 +113,22 @@ pub async fn export_first_prompt(
     form: &DialogForm,
     drafts: &ExportDrafts,
 ) -> Result<impl View> {
-    let ExportDrafts { blank, password } = drafts;
-    let DialogForm {
-        error_field,
-        error_message,
-        ..
-    } = form;
-    let from_modal = from_modal.to_string();
-    let export_modal = EXPORT_MODAL.to_string();
+    let opener = dialog_link_opener(
+        cx,
+        form,
+        LinkOpener {
+            modal_id: EXPORT_MODAL,
+            closes: Some(from_modal),
+            clear: [&drafts.blank, &drafts.password],
+            remember: None,
+        },
+    );
 
     Ok(view! {
         form_group(
             <p>
                 "Want a copy first? "
-                <a
-                    href=(AccountSection::ExportData.path())
-                    @click=$(|e: Event| {
-                        e.prevent_default();
-                        blank.set("".to_owned());
-                        password.set("".to_owned());
-                        error_field.set("".to_owned());
-                        error_message.set("".to_owned());
-                        raw!(
-                            "document.getElementById(String(${from_modal})).close(); document.getElementById(String(${export_modal})).showModal()",
-                            (),
-                        );
-                    })
-                >
+                <a href=(AccountSection::ExportData.path()) (opener)>
                     "Export your data"
                 </a>
             </p>

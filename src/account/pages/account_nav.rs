@@ -2,14 +2,13 @@ use crate::routes::API_DOCS_PATH;
 use topcoat::{
     Result,
     context::Cx,
-    runtime::Event,
     view::{View, component, view},
 };
 
 use crate::account::tabs::{AccountArea, AccountTab};
 use crate::admin::pages::admin_unlock_dialog::{ADMIN_UNLOCK_MODAL, AdminUnlockDrafts};
 use crate::admin::sections::AdminSection;
-use crate::components::form::DialogForm;
+use crate::components::form::{DialogForm, LinkOpener, dialog_link_opener};
 use crate::components::icon::{IconName, icon};
 use crate::web::config;
 
@@ -159,33 +158,22 @@ async fn nav_link(
     } else {
         "l-nav__link"
     };
-    let target = href.to_string();
-    let modal_id = ADMIN_UNLOCK_MODAL.to_string();
-    let unlock = unlock.map(|(form, drafts)| {
-        [
-            drafts.next.clone(),
-            drafts.blank.clone(),
-            drafts.password.clone(),
-            form.error_field.clone(),
-            form.error_message.clone(),
-        ]
+    let opener = unlock.map(|(form, drafts)| {
+        dialog_link_opener(
+            cx,
+            form,
+            LinkOpener {
+                modal_id: ADMIN_UNLOCK_MODAL,
+                closes: None,
+                clear: [&drafts.blank, &drafts.password],
+                remember: Some((&drafts.next, href)),
+            },
+        )
     });
 
     Ok(view! {
-        if let Some([next, blank, password, error_field, error_message]) = &unlock {
-            <a
-                href=(href)
-                class=(class)
-                @click=$(|e: Event| {
-                    e.prevent_default();
-                    next.set(target.clone());
-                    blank.set("".to_owned());
-                    password.set("".to_owned());
-                    error_field.set("".to_owned());
-                    error_message.set("".to_owned());
-                    raw!("document.getElementById(String(${modal_id})).showModal()", ());
-                })
-            >
+        if let Some(opener) = opener {
+            <a href=(href) class=(class) (opener)>
                 if let Some(name) = leading_icon {
                     icon(name: name)
                 }

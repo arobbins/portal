@@ -18,7 +18,7 @@ use crate::ids::{ApiTokenId, ConnectionId, UserId};
 
 const RELAXED_SCALE: u32 = 1000;
 pub const API_CALLS_PER_MINUTE: u32 = 600;
-pub const SECURITY_EMAILS_PER_ADDRESS_PER_HOUR: u32 = 20;
+pub(super) const SECURITY_EMAILS_PER_ADDRESS_PER_HOUR: u32 = 20;
 pub const FEEDBACK_PER_TOKEN_PER_HOUR: u32 = 20;
 pub const FEEDBACK_PER_CONNECTION_PER_HOUR: u32 = 20;
 pub const FEEDBACK_PER_ACCOUNT_PER_DAY: u32 = 100;

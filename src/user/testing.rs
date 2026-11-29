@@ -2,8 +2,10 @@ use std::sync::Arc;
 
 use sqlx::PgPool;
 
-use super::model::User;
-use super::queries::{NewUser, query_insert_user, query_set_password_and_verify_user};
+use super::model::{Role, User};
+use super::queries::{
+    NewUser, query_insert_user, query_set_password_and_verify_user, query_set_role_by_email,
+};
 use crate::auth::password::hash_password;
 use crate::ids::UserId;
 
@@ -25,4 +27,11 @@ pub async fn activate(user_id: UserId, db: &PgPool) -> Arc<User> {
         .unwrap()
         .unwrap();
     Arc::new(user)
+}
+
+pub async fn make_admin(email: &str, db: &PgPool) {
+    query_set_role_by_email(email, Role::Admin, db)
+        .await
+        .unwrap()
+        .unwrap();
 }

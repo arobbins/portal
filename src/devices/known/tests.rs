@@ -6,6 +6,7 @@ use crate::action::Caller;
 use crate::env::App;
 use crate::preferences::actions::{UpdateNotifications, update_notifications};
 use crate::user::testing::active_user;
+use axum::http::header::COOKIE;
 
 const FIREFOX: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
 

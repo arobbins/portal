@@ -42,6 +42,17 @@ pub fn page_toast(cx: &Cx, form_failed: bool, flash: Option<Flash>) -> Signal<St
     }
 }
 
+fn draft_slots(cx: &Cx, clear: &[&Signal<String>]) -> [Signal<String>; 4] {
+    debug_assert!(
+        clear.len() <= 4,
+        "a dialog opener clears at most four drafts"
+    );
+    std::array::from_fn(|index| match clear.get(index) {
+        Some(draft) => (*draft).clone(),
+        None => signal(cx, String::new),
+    })
+}
+
 pub fn dialog_opener(
     cx: &Cx,
     form: &DialogForm,
@@ -53,12 +64,7 @@ pub fn dialog_opener(
         error_message,
         ..
     } = form;
-    debug_assert!(clear.len() <= 4, "dialog_opener clears at most four drafts");
-    let slot = |index: usize| match clear.get(index) {
-        Some(draft) => (*draft).clone(),
-        None => signal(cx, String::new),
-    };
-    let (first, second, third, fourth) = (slot(0), slot(1), slot(2), slot(3));
+    let [first, second, third, fourth] = draft_slots(cx, clear);
 
     attributes! {
         command="show-modal"
@@ -70,6 +76,43 @@ pub fn dialog_opener(
             fourth.set("".to_owned());
             error_field.set("".to_owned());
             error_message.set("".to_owned());
+        })
+    }
+}
+
+pub struct LinkOpener<'a> {
+    pub modal_id: &'a str,
+    pub closes: Option<&'a str>,
+    pub clear: [&'a Signal<String>; 2],
+    pub remember: Option<(&'a Signal<String>, &'a str)>,
+}
+
+pub fn dialog_link_opener(cx: &Cx, form: &DialogForm, opener: LinkOpener<'_>) -> Attributes {
+    let DialogForm {
+        error_field,
+        error_message,
+        ..
+    } = form;
+    let [first, second] = opener.clear.map(Signal::clone);
+    let (remembered, value) = match opener.remember {
+        Some((draft, value)) => (draft.clone(), value.to_string()),
+        None => (error_field.clone(), String::new()),
+    };
+    let opens = opener.modal_id.to_string();
+    let closes = opener.closes.unwrap_or_default().to_string();
+
+    attributes! {
+        @click=$(|e: Event| {
+            e.prevent_default();
+            remembered.set(value.clone());
+            first.set("".to_owned());
+            second.set("".to_owned());
+            error_field.set("".to_owned());
+            error_message.set("".to_owned());
+            raw!(
+                "const closes = String(${closes}); if (closes) document.getElementById(closes).close(); document.getElementById(String(${opens})).showModal()",
+                (),
+            );
         })
     }
 }

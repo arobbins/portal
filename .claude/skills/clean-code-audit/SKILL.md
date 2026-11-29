@@ -29,6 +29,8 @@ The automated rules (`scripts/clean_code.py`, which `check_conventions.py`,
 | File length before tests | ≤ `MAX_FILE_LINES` (270): split by responsibility (`token_routes.rs`, `token_fields.rs`, `auth/pages/password_routes.rs` are the pattern) |
 | Actions take `cx` or the session | take `env: &Env` + `Caller`; ceremony state goes behind a trait (`PasskeySession`) |
 | `now_utc()` outside `env.rs` | `env.now()` / `app.clock.now()` (tests use `Clock::Fixed`) |
+| `env::var` outside `src/config*` | a `Config` field or a `config::…` function (`config::database_url`) |
+| `get_all(COOKIE)` outside `web/cookies.rs` | `web::read_cookie` / `web::cookie_header` |
 | `context::<…>` outside `web/` | `web::app(cx)`, `env(cx)`, `config(cx)` |
 | `rewrite(` outside `web/context.rs` | `web::redisplay(path, failure)` |
 | `#[route]` / `#[procedure]` in a `*_tab.rs`, `*_card.rs` or `*_dialog.rs` | move it to the feature's `*_routes.rs` (`auth/pages/password_routes.rs`, `profile_routes.rs`, `passkey_routes.rs`, `token_routes.rs`) |

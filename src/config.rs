@@ -1,3 +1,4 @@
+mod database;
 mod log_format;
 mod reader;
 
@@ -10,12 +11,13 @@ use url::{Host, Url};
 use crate::mail::{Mailer, Postmark};
 use crate::rate_limit::RateLimitMode;
 use crate::stripe::{DEFAULT_API_BASE, Stripe};
+pub use database::database_url;
+use database::parse_database_connections;
 pub use log_format::LogFormat;
 use reader::Reader;
 
 const MAIL_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_JOB_WORKERS: usize = 2;
-const DEFAULT_DATABASE_CONNECTIONS: u32 = 10;
 
 fn parse_mailer(reader: &mut Reader<'_>) -> Mailer {
     match reader.optional("MAIL_TRANSPORT").as_deref() {
@@ -146,18 +148,6 @@ fn parse_dev_tools_origin(reader: &mut Reader<'_>, base: Option<&Url>) -> Option
         .map(|url| url.origin().ascii_serialization())
 }
 
-fn parse_database_connections(reader: &mut Reader<'_>) -> u32 {
-    let connections = reader
-        .parse_optional("DATABASE_MAX_CONNECTIONS", "a whole number, 1 or more")
-        .unwrap_or(DEFAULT_DATABASE_CONNECTIONS);
-    if connections == 0 {
-        reader
-            .problems
-            .push("DATABASE_MAX_CONNECTIONS must be 1 or more".to_string());
-    }
-    connections
-}
-
 fn check_log_format(reader: &mut Reader<'_>) {
     if let Err(problem) = LogFormat::parse(reader.optional(LogFormat::KEY).as_deref()) {
         reader.problems.push(problem);
@@ -181,7 +171,7 @@ fn parse_bind_address(reader: &mut Reader<'_>) -> String {
 
 #[derive(Debug, Clone)]
 pub struct Config {
-    pub app_base_url: String,
+    app_base_url: String,
     pub passkey_domain: String,
     pub bind_address: String,
     pub mailer: Mailer,
@@ -257,7 +247,7 @@ impl Config {
         format!("{}{path}", self.app_base_url)
     }
 
-    pub fn secure_cookies(&self) -> bool {
+    pub fn is_https(&self) -> bool {
         self.https
     }
 }
@@ -295,7 +285,7 @@ mod tests {
         assert_eq!(config.url("/login"), "http://localhost:3000/login");
         assert_eq!(config.bind_address, "127.0.0.1:3000");
         assert_eq!(config.rate_limit_mode, RateLimitMode::Strict);
-        assert!(!config.secure_cookies());
+        assert!(!config.is_https());
     }
 
     #[test]
@@ -319,14 +309,14 @@ mod tests {
     }
 
     #[test]
-    fn https_sites_get_secure_cookies() {
+    fn https_sites_get_secure_cookies_and_hsts() {
         let config = config(&[
             ("APP_BASE_URL", "https://example.com"),
             ("MAIL_TRANSPORT", "log"),
         ])
         .unwrap();
 
-        assert!(config.secure_cookies());
+        assert!(config.is_https());
     }
 
     fn with_base_url(base: &str) -> Result<Config, Vec<String>> {
@@ -339,7 +329,7 @@ mod tests {
 
         assert_eq!(config.origin(), "https://example.com");
         assert_eq!(config.url("/login"), "https://example.com/login");
-        assert!(config.secure_cookies());
+        assert!(config.is_https());
         assert_eq!(config.passkey_domain, "example.com");
         assert_eq!(
             with_base_url("http://localhost:3000").unwrap().origin(),
@@ -371,16 +361,8 @@ mod tests {
 
     #[test]
     fn only_an_https_scheme_makes_cookies_secure() {
-        assert!(
-            !with_base_url("http://example.com")
-                .unwrap()
-                .secure_cookies()
-        );
-        assert!(
-            with_base_url("Https://example.com")
-                .unwrap()
-                .secure_cookies()
-        );
+        assert!(!with_base_url("http://example.com").unwrap().is_https());
+        assert!(with_base_url("Https://example.com").unwrap().is_https());
     }
 
     #[test]

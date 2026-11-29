@@ -22,13 +22,7 @@ async fn admin(db: &PgPool) -> Caller {
 
 async fn admin_with(email: &str, db: &PgPool) -> Caller {
     let user = active_user(email, db).await;
-    sqlx::query!(
-        "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id.get()
-    )
-    .execute(db)
-    .await
-    .unwrap();
+    crate::user::testing::make_admin(&user.email, db).await;
     let user = query_get_user_by_public_id(&user.public_id, db)
         .await
         .unwrap()
@@ -249,13 +243,7 @@ async fn admins_cannot_disable_delete_or_sign_out_themselves_or_other_admins(db:
     let env = app.env(None);
     let admin = admin(&db).await;
     let other_admin = active_user("deputy@example.test", &db).await;
-    sqlx::query!(
-        "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        other_admin.id.get()
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    crate::user::testing::make_admin(&other_admin.email, &db).await;
     let me = target(&admin.user);
     let them = target(&other_admin);
 

@@ -79,13 +79,13 @@ async fn main() {
     match Command::from_args() {
         Command::Serve => server::serve().await,
         Command::Work => server::work().await,
-        Command::Migrate => server::migrations::run(&server::database_url()).await,
-        Command::Seed => seed::run(&server::database_url()).await,
+        Command::Migrate => server::migrations::run(&config::database_url()).await,
+        Command::Seed => seed::run(&config::database_url()).await,
         Command::Admin => {
             let args: Vec<String> = std::env::args().skip(2).collect();
-            admin::console::run(&server::database_url(), &args).await
+            admin::console::run(&config::database_url(), &args).await
         }
-        Command::Sql => sql_console::run(&server::database_url(), std::env::args().nth(2)).await,
+        Command::Sql => sql_console::run(&config::database_url(), std::env::args().nth(2)).await,
     }
 }
 

@@ -50,8 +50,8 @@ paths:
   field, error message and busy signals; inputs spread `dialog_input(cx,
   &form, FIELD, &value, &draft)`; the opening button takes `attrs:
   dialog_opener(cx, &form, MODAL_ID, &[drafts…])` (up to four drafts, and it
-  always clears both error signals; a link that calls `showModal()` must
-  clear them too). The page shows whichever dialog failed in one error toast,
+  always clears both error signals; a dialog-opening link uses
+  `dialog_link_opener`, which makes no signals, so it works in a `for` loop). The page shows whichever dialog failed in one error toast,
   `dialog_error_toast(failure: page_failure, toast: &toast)`, with the toast
   signal from `page_toast(cx, page_failure.is_some(), flash)`. The dialog itself is
   `modal_form(…, submit: ModalSubmit { … }, args: $((…)))`

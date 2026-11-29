@@ -366,13 +366,7 @@ impl Holder {
 
 async fn admin(db: &PgPool) -> Caller {
     let user = active_user("token-admin@example.test", db).await;
-    sqlx::query!(
-        "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id.get()
-    )
-    .execute(db)
-    .await
-    .unwrap();
+    crate::user::testing::make_admin(&user.email, db).await;
     let user = query_get_user_by_id(user.id, db).await.unwrap().unwrap();
     Caller::browser(Arc::new(user))
 }

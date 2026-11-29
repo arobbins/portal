@@ -7,6 +7,7 @@ use crate::app::SITE_NAME;
 use crate::secret::random_base62;
 
 pub const RECOVERY_CODE_COUNT: usize = 10;
+pub const RECOVERY_CODE_LENGTH: usize = 10;
 const STEP_SECONDS: u64 = 30;
 const DIGITS: u8 = 6;
 const SECRET_LENGTH: usize = 32;
@@ -74,7 +75,7 @@ pub fn code_at(secret: &str, now: i64) -> String {
 pub fn new_recovery_codes() -> Vec<String> {
     (0..RECOVERY_CODE_COUNT)
         .map(|_| {
-            let raw = random_base62(10).to_lowercase();
+            let raw = random_base62(RECOVERY_CODE_LENGTH).to_lowercase();
             format!("{}-{}", &raw[..5], &raw[5..])
         })
         .collect()

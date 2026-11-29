@@ -17,7 +17,6 @@ mod shutdown;
 mod tests;
 pub mod tools;
 
-use std::env;
 use std::net::SocketAddr;
 use std::time::Duration;
 
@@ -35,7 +34,7 @@ use tower_sessions_sqlx_store::PostgresStore;
 
 use crate::auth::actions::{EmailChangeJob, PasswordResetJob, RegistrationJob};
 use crate::billing::jobs::{CancelStripeSubscription, UpdateStripeCustomerEmail};
-use crate::config::Config;
+use crate::config::{Config, database_url};
 use crate::devices::lifecycle::DEVICE_IDLE_LIMIT;
 use crate::env::App;
 use crate::jobs::{Handler, Worker};
@@ -78,10 +77,6 @@ pub async fn work() {
     let (_stop, stopping) = shutdown::listen();
     let workers = worker(&app).spawn(count, stopping.clone());
     shutdown::drain(stopping, shutdown::GRACE, workers.join_all()).await;
-}
-
-pub fn database_url() -> String {
-    env::var("DATABASE_URL").expect("DATABASE_URL must be set")
 }
 
 fn job_handlers() -> Vec<Handler> {
@@ -143,7 +138,7 @@ fn load_assets() -> AssetBundle {
 
 fn session_layer(config: &Config, sessions: PostgresStore) -> SessionManagerLayer<PostgresStore> {
     SessionManagerLayer::new(sessions)
-        .with_secure(config.secure_cookies())
+        .with_secure(config.is_https())
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_expiry(Expiry::OnInactivity(DEVICE_IDLE_LIMIT))

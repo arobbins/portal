@@ -1,5 +1,4 @@
 use axum::http::HeaderMap;
-use axum::http::header::COOKIE;
 use sqlx::PgConnection;
 use time::Duration;
 
@@ -15,6 +14,7 @@ use crate::preferences::notifications::{NotificationTopic, wants};
 use crate::rate_limit::Browser;
 use crate::secret::{hash_secret, random_base62};
 use crate::user::model::User;
+use crate::web::{CookieAttributes, cookie_header, read_cookie};
 use queries::{
     query_delete_known_devices, query_delete_stale_known_devices, query_insert_known_device,
     query_is_known_device, query_touch_known_device,
@@ -27,22 +27,20 @@ pub const KNOWN_DEVICE_LIFETIME: Duration = Duration::days(400);
 const TOKEN_LENGTH: usize = 32;
 
 pub fn known_device_token(headers: &HeaderMap) -> Option<String> {
-    headers
-        .get_all(COOKIE)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(';'))
-        .filter_map(|pair| pair.trim().split_once('='))
-        .find(|(name, _)| *name == KNOWN_DEVICE_COOKIE)
-        .map(|(_, value)| value.to_string())
+    read_cookie(headers, KNOWN_DEVICE_COOKIE)
         .filter(|token| is_well_formed(token))
+        .map(str::to_string)
 }
 
 pub fn known_device_cookie(token: &str, secure: bool) -> String {
-    let secure = if secure { "; Secure" } else { "" };
-    format!(
-        "{KNOWN_DEVICE_COOKIE}={token}; Path=/; Max-Age={}; HttpOnly; SameSite=Lax{secure}",
-        KNOWN_DEVICE_LIFETIME.whole_seconds()
+    cookie_header(
+        KNOWN_DEVICE_COOKIE,
+        token,
+        CookieAttributes {
+            max_age_seconds: KNOWN_DEVICE_LIFETIME.whole_seconds(),
+            http_only: true,
+            secure,
+        },
     )
 }
 

@@ -40,3 +40,6 @@ paths:
   changed", never "your"), because the same list appears on the admin
   user page (`summarize`, one per `AccountEventKind`: a new kind needs a
   summary, a test enforces it).
+- Cookies outside tower-sessions (`theme`, `known_device`) are read with
+  `web::read_cookie` and written with `web::cookie_header`; never hand-parse
+  the `Cookie` header.

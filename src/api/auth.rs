@@ -18,10 +18,10 @@ use crate::api::scope::{ApiScope, TokenAudience};
 use crate::api_tokens::lifecycle::{find_grant, record_use};
 use crate::env::Env;
 use crate::oauth::access::{app_caller, is_app_token, record_app_use};
+use crate::rate_limit::BAD_API_TOKEN_WINDOW_MINUTES;
 use crate::user::queries::query_get_user_by_id;
 use crate::web::env;
 
-const BAD_TOKEN_RETRY_SECS: &str = "600";
 const RATE_LIMIT_RETRY_SECS: &str = "1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,7 +53,10 @@ impl ApiAuthProblem {
                     self.message()
                 ),
             ),
-            Self::TooManyInvalidTokens => problem.header(RETRY_AFTER, BAD_TOKEN_RETRY_SECS),
+            Self::TooManyInvalidTokens => problem.header(
+                RETRY_AFTER,
+                &(BAD_API_TOKEN_WINDOW_MINUTES * 60).to_string(),
+            ),
             Self::RateLimited => problem.header(RETRY_AFTER, RATE_LIMIT_RETRY_SECS),
         };
 
@@ -201,7 +204,6 @@ mod tests {
     use crate::action::{Channel, Denied};
     use crate::api_tokens::testing::{delete_token, issue_token};
     use crate::ids::ApiTokenId;
-    use crate::rate_limit::BAD_API_TOKEN_WINDOW_MINUTES;
 
     use crate::user::model::User;
     use crate::user::testing::active_user;
@@ -259,10 +261,8 @@ mod tests {
                 .message()
                 .contains(&format!("{BAD_API_TOKEN_WINDOW_MINUTES} minutes"))
         );
-        assert_eq!(
-            BAD_TOKEN_RETRY_SECS,
-            (BAD_API_TOKEN_WINDOW_MINUTES * 60).to_string()
-        );
+        let (_, headers, _) = ApiAuthProblem::TooManyInvalidTokens.response();
+        assert_eq!(headers[RETRY_AFTER], "600");
     }
 
     #[test]

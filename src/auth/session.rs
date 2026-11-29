@@ -83,7 +83,7 @@ pub async fn sign_in(cx: &Cx, session: &Session, user: &User, method: SignInMeth
     start_session(&env, session, user, user_agent, method).await?;
     let known = known_device_token(headers);
     let token = recognize_device(&env, user, known.as_deref(), method, user_agent).await?;
-    set_response_cookie(cx, known_device_cookie(&token, config(cx).secure_cookies()));
+    set_response_cookie(cx, known_device_cookie(&token, config(cx).is_https()));
     Ok(())
 }
 

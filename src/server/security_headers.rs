@@ -19,7 +19,7 @@ pub fn with_security_headers(router: Router, config: &Config) -> Router {
         .layer(header(CONTENT_SECURITY_POLICY, policy))
         .layer(fixed(X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(fixed(REFERRER_POLICY, "strict-origin-when-cross-origin"));
-    if !config.secure_cookies() {
+    if !config.is_https() {
         return router;
     }
     router.layer(fixed(

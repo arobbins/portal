@@ -34,7 +34,7 @@ use crate::flash::{Flash, set_flash, take_flash};
 use crate::layout::page_heading::page_heading;
 use crate::web::{env, redisplay, session};
 
-pub const RETRY_AFTER_SECS: u64 = 10;
+const RETRY_AFTER_SECS: u64 = 10;
 const PURPOSE: TokenPurpose = TokenPurpose::PasswordReset;
 const FLASHES: &[Flash] = &[Flash::ResetLinkSent];
 

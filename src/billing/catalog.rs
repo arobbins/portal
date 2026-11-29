@@ -134,7 +134,7 @@ fn plan_price(price: &Value) -> Option<PaidPrice> {
     })
 }
 
-pub fn minor_units(currency: &str) -> u32 {
+fn minor_units(currency: &str) -> u32 {
     if ZERO_DECIMAL.contains(&currency) {
         0
     } else if THREE_DECIMAL.contains(&currency) {

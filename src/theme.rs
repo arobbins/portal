@@ -1,7 +1,9 @@
-use axum::http::{HeaderMap, header::COOKIE};
+use axum::http::HeaderMap;
+
+use crate::web::{CookieAttributes, cookie_header, read_cookie};
 
 pub const THEME_COOKIE: &str = "theme";
-const ONE_YEAR_SECONDS: u32 = 60 * 60 * 24 * 365;
+const ONE_YEAR_SECONDS: i64 = 60 * 60 * 24 * 365;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Theme {
@@ -43,21 +45,20 @@ impl Theme {
     }
 
     pub fn from_headers(headers: &HeaderMap) -> Self {
-        headers
-            .get_all(COOKIE)
-            .iter()
-            .filter_map(|value| value.to_str().ok())
-            .flat_map(|value| value.split(';'))
-            .filter_map(|pair| pair.trim().split_once('='))
-            .find(|(name, _)| *name == THEME_COOKIE)
-            .and_then(|(_, value)| Self::from_slug(value))
+        read_cookie(headers, THEME_COOKIE)
+            .and_then(Self::from_slug)
             .unwrap_or_default()
     }
 
     pub fn set_cookie(self) -> String {
-        format!(
-            "{THEME_COOKIE}={}; Path=/; Max-Age={ONE_YEAR_SECONDS}; SameSite=Lax",
-            self.as_str()
+        cookie_header(
+            THEME_COOKIE,
+            self.as_str(),
+            CookieAttributes {
+                max_age_seconds: ONE_YEAR_SECONDS,
+                http_only: false,
+                secure: false,
+            },
         )
     }
 }
@@ -65,7 +66,7 @@ impl Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::http::HeaderValue;
+    use axum::http::{HeaderValue, header::COOKIE};
 
     fn headers_with_cookie(cookie: &str) -> HeaderMap {
         let mut headers = HeaderMap::new();

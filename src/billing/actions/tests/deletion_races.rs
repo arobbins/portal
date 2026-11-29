@@ -37,13 +37,7 @@ async fn record_subscription(mut webhook: Transaction<'_, Postgres>, user_id: Us
 
 async fn admin_caller(db: &PgPool) -> Caller {
     let boss = active_user("boss@example.test", db).await;
-    sqlx::query!(
-        "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        boss.id.get()
-    )
-    .execute(db)
-    .await
-    .unwrap();
+    crate::user::testing::make_admin(&boss.email, db).await;
     let boss = query_get_user_by_id(boss.id, db).await.unwrap().unwrap();
     Caller::browser(Arc::new(boss))
 }

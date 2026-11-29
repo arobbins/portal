@@ -73,8 +73,8 @@ pub async fn enqueue<J: Job>(job: &J, db: impl PgExecutor<'_>) -> Result<(), sql
 type HandlerFuture<'a> = Pin<Box<dyn Future<Output = Result<(), JobError>> + Send + 'a>>;
 
 pub struct Handler {
-    pub kind: &'static str,
-    pub repeat_every: Option<time::Duration>,
+    kind: &'static str,
+    repeat_every: Option<time::Duration>,
     run: for<'a> fn(&'a App, Value) -> HandlerFuture<'a>,
 }
 

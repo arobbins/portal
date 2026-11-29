@@ -1,7 +1,7 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
-use super::super::codes::{matching_step, normalize_recovery_code};
+use super::super::codes::{RECOVERY_CODE_LENGTH, matching_step, normalize_recovery_code};
 use super::super::queries::{query_get_two_factor, query_use_recovery_code, query_use_step};
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::env::Env;
@@ -83,7 +83,7 @@ async fn accepts_recovery_code(
     tx: &mut PgConnection,
 ) -> topcoat::Result<bool> {
     let normalized = normalize_recovery_code(code);
-    if normalized.len() != 10 {
+    if normalized.len() != RECOVERY_CODE_LENGTH {
         return Ok(false);
     }
     let used =

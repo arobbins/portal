@@ -50,7 +50,7 @@ paths:
   `CancelStripeSubscription { refund: false }`, all in the deletion's
   transaction. A live subscription for an unknown customer is cancelled
   and refunded only when it isn't in `cancelled_subscriptions`
-  (`CancelledWithAccount`) and the customer's metadata names this app
+  (`AlreadyCancelledOnDeletion`) and the customer's metadata names this app
   (`app` = `Config::origin()`) and a `usr_…` that no longer exists.
 - An email change enqueues `UpdateStripeCustomerEmail`, which sends the
   email the account has when it runs (nothing if the customer is gone).

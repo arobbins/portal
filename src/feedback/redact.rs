@@ -4,13 +4,6 @@ use crate::oauth::secrets::SecretKind;
 const REDACTED: &str = "[redacted]";
 const BEARER: &str = "bearer";
 
-pub const SECRET_PREFIXES: [&str; 4] = [
-    TOKEN_PREFIX,
-    SecretKind::ALL[0].prefix(),
-    SecretKind::ALL[1].prefix(),
-    SecretKind::ALL[2].prefix(),
-];
-
 enum Bearer {
     Absent,
     ValueIsNextWord,
@@ -83,16 +76,27 @@ fn redact_tokens(word: &str) -> String {
     out
 }
 
+fn secret_prefixes() -> impl Iterator<Item = &'static str> {
+    std::iter::once(TOKEN_PREFIX).chain(SecretKind::ALL.iter().map(|kind| kind.prefix()))
+}
+
 fn first_secret(text: &str) -> Option<(usize, &'static str)> {
-    SECRET_PREFIXES
-        .iter()
-        .filter_map(|prefix| text.find(prefix).map(|start| (start, *prefix)))
+    secret_prefixes()
+        .filter_map(|prefix| text.find(prefix).map(|start| (start, prefix)))
         .min_by_key(|(start, _)| *start)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_secret_kind_is_redacted() {
+        for prefix in SecretKind::ALL.map(SecretKind::prefix) {
+            let text = format!("leaked {prefix}abc123 here");
+            assert_eq!(redact_secrets(&text), "leaked [redacted] here", "{prefix}");
+        }
+    }
 
     #[test]
     fn tokens_and_bearer_values_are_removed() {

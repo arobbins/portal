@@ -15,7 +15,7 @@ use crate::jobs::enqueue;
 use crate::user::events::{AccountEventKind, BillingEventKind};
 use crate::user::queries::query_get_user_by_public_id;
 use detail::{EventDetail, log};
-use invoice::apply_invoice;
+use invoice::{InvoiceOutcome, apply_invoice};
 
 mod detail;
 mod invoice;
@@ -26,7 +26,7 @@ pub enum Applied {
     Repeated,
     UnknownCustomer,
     CancelledForGoneAccount,
-    CancelledWithAccount,
+    AlreadyCancelledOnDeletion,
     UnknownSubscription,
     OutOfOrder,
     AlreadyEnded,
@@ -49,10 +49,10 @@ pub async fn apply_change(env: &Env<'_>, delivery: &Delivery<'_>) -> topcoat::Re
     let applied = match delivery.change {
         Change::Subscription(change) => apply_subscription(env, change, at, &mut tx).await?,
         Change::PaymentFailed { subscription } => {
-            apply_invoice(env, subscription, false, at, &mut tx).await?
+            apply_invoice(env, subscription, InvoiceOutcome::Failed, at, &mut tx).await?
         }
         Change::InvoicePaid { subscription } => {
-            apply_invoice(env, subscription, true, at, &mut tx).await?
+            apply_invoice(env, subscription, InvoiceOutcome::Paid, at, &mut tx).await?
         }
         Change::Nothing => Applied::Nothing,
     };
@@ -174,7 +174,7 @@ async fn cancel_for_gone_account(
     };
     let subscription = &change.state.stripe_subscription_id;
     if query_cancelled_subscription_seen(subscription, &mut *tx).await? {
-        return Ok(Applied::CancelledWithAccount);
+        return Ok(Applied::AlreadyCancelledOnDeletion);
     }
     if query_get_user_by_public_id(owner, &mut *tx)
         .await?

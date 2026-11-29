@@ -22,7 +22,7 @@ paths:
 - **Configuration is parsed once** (`src/config.rs`): `Config::from_env()`
   turns env vars into typed values (`Mailer`, `RateLimitMode`, …) at startup
   and lists every problem at once; nothing else reads env vars (except
-  `DATABASE_URL`, read by `server::database_url()` so `webserver seed` needs nothing else).
+  `DATABASE_URL`, read by `config::database_url()` so `webserver seed` needs nothing else).
   Read it with `web::config(cx)` / `app.config`; build absolute URLs with `app.url(path)`.
   `APP_BASE_URL` must be a bare http(s) origin (no path but `/`, query,
   fragment or user info) and is stored as `Url::origin()` (lowercase, no

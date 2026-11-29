@@ -100,13 +100,7 @@ async fn admin_scopes_and_unrequested_scopes_are_never_granted(db: PgPool) {
     let app = App::for_tests(db.clone());
     let env = app.env(None);
     let user = active_user("boss@example.test", &db).await;
-    sqlx::query!(
-        "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user.id.get()
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    crate::user::testing::make_admin(&user.email, &db).await;
     let admin = query_get_user_by_id(user.id, &db)
         .await
         .unwrap()

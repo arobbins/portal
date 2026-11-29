@@ -16,7 +16,7 @@ pub async fn run(database_url: &str) {
     tracing::info!("the database is up to date");
 }
 
-async fn apply(db: &PgPool) -> Result<(), MigrateError> {
+pub(crate) async fn apply(db: &PgPool) -> Result<(), MigrateError> {
     sqlx::migrate!().run(db).await
 }
 

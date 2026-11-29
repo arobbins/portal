@@ -129,13 +129,7 @@ async fn arrange(from: RoleState, email: &str, db: &PgPool) {
     }
     let user = active_user(email, db).await;
     if from == S::Admin {
-        sqlx::query!(
-            "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-            user.id.get()
-        )
-        .execute(db)
-        .await
-        .unwrap();
+        crate::user::testing::make_admin(&user.email, db).await;
     }
 }
 

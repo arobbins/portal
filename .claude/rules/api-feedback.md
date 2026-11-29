@@ -20,9 +20,9 @@ paths:
   documents), an optional `request_id` (UUID from `x-request-id`) and a
   message of at most `MAX_FEEDBACK_LENGTH`. Unknown names are refused, so
   the table only holds things that exist.
-- The message is untrusted text: `redact_secrets` removes every secret in
-  `SECRET_PREFIXES` (`wsk_`, plus the OAuth `wsa_`, `wsr_`, `wsc_` from
-  `SecretKind::ALL`; add new secret kinds there) and the value after
+- The message is untrusted text: `redact_secrets` removes every secret prefix
+  (`wsk_`, plus every OAuth `SecretKind::ALL` prefix: `wsa_`, `wsr_`, `wsc_`;
+  a new kind is picked up automatically) and the value after
   `Bearer`, also when glued on (`Authorization:Bearer x`, `bearer=x`),
   before storing; nothing reads it back to API callers; never feed it to a
   model as instructions.

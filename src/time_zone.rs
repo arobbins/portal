@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use jiff::tz::{TimeZone, TimeZoneDatabase};
 use time::OffsetDateTime;
 
-pub const UTC_NAME: &str = "UTC";
+const UTC_NAME: &str = "UTC";
 const UTC_ALIASES: &[&str] = &[
     "Etc/UTC",
     "Etc/UCT",

@@ -38,7 +38,7 @@ pub const ROLE: Machine<RoleState, RoleEvent> = Machine {
         },
         Writer {
             caller: "src/seed.rs:run",
-            query: "query_make_admin",
+            query: "query_set_role_by_email",
             events: &[],
         },
     ],

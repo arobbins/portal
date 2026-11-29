@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use topcoat::router::StatusCode;
 
+use idempotency::{Key, check_key, remember_key, stripe_key};
+
 use super::customer::ensure_customer;
 use super::stripe_call::{StripeCall, split};
 use super::{Unavailable, too_many_attempts};
@@ -11,18 +13,16 @@ use crate::action::{
 };
 use crate::api_tokens::lifecycle::token_name;
 use crate::billing::catalog::{PaidPrice, is_price_id, load_catalog};
-use crate::billing::queries::{
-    CheckoutRequest, query_get_checkout_request, query_get_current_subscription,
-    query_insert_checkout_request,
-};
+use crate::billing::queries::{CheckoutRequest, query_get_current_subscription};
 use crate::env::Env;
 use crate::permission::Permission;
 use crate::routes::{CHECKOUT_CANCELLED_PATH, CHECKOUT_PAID_PATH};
 use crate::stripe::{Request, Stripe, url_in};
 use crate::user::events::{AccountEventKind, BillingEventKind, EventSource, record_event};
 
+mod idempotency;
+
 pub const PRICE_FIELD: &str = "price";
-pub const MAX_IDEMPOTENCY_KEY_LENGTH: usize = 255;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -108,18 +108,22 @@ pub async fn start_checkout(
     let Some(stripe) = env.stripe() else {
         return fail(CheckoutProblem::Unavailable);
     };
-    if query_get_current_subscription(caller.owner_id(), env.db())
-        .await?
-        .is_some()
-    {
+    if is_subscribed(env, caller).await? {
         return fail(CheckoutProblem::AlreadySubscribed);
     }
-    let key = match check_key(env, caller, input).await? {
+    let key = match check_key(env, caller, &input.price).await? {
         Ok(Key::Replay(url)) => return Ok(Ok(CheckoutLink { checkout_url: url })),
         Ok(Key::Fresh(key)) => key,
         Err(problem) => return fail(problem),
     };
-    let price = match check_price(env, stripe, caller, input).await? {
+    if !env
+        .limits()
+        .allow_billing_session(caller.owner_id())
+        .await?
+    {
+        return fail(CheckoutProblem::TooManyAttempts);
+    }
+    let price = match check_price(stripe, input).await? {
         Ok(price) => price,
         Err(problem) => return fail(problem),
     };
@@ -135,45 +139,15 @@ pub async fn start_checkout(
     Ok(Ok(CheckoutLink { checkout_url: url }))
 }
 
-enum Key {
-    Replay(String),
-    Fresh(Option<String>),
-}
-
-async fn check_key(
-    env: &Env<'_>,
-    caller: &Caller,
-    input: &StartCheckout,
-) -> Outcome<Key, CheckoutProblem> {
-    let Some(key) = env.idempotency_key else {
-        return Ok(Ok(Key::Fresh(None)));
-    };
-    let valid = !key.is_empty()
-        && key.len() <= MAX_IDEMPOTENCY_KEY_LENGTH
-        && key.bytes().all(|byte| byte.is_ascii_graphic());
-    if !valid {
-        return fail(CheckoutProblem::InvalidIdempotencyKey);
-    }
-    match query_get_checkout_request(caller.owner_id(), key, env.db()).await? {
-        Some(stored) if stored.price_id == input.price => Ok(Ok(Key::Replay(stored.checkout_url))),
-        Some(_) => fail(CheckoutProblem::IdempotencyKeyReused),
-        None => Ok(Ok(Key::Fresh(Some(key.to_string())))),
-    }
+async fn is_subscribed(env: &Env<'_>, caller: &Caller) -> Result<bool, sqlx::Error> {
+    let current = query_get_current_subscription(caller.owner_id(), env.db()).await?;
+    Ok(current.is_some())
 }
 
 async fn check_price(
-    env: &Env<'_>,
     stripe: &Stripe,
-    caller: &Caller,
     input: &StartCheckout,
 ) -> Outcome<PaidPrice, CheckoutProblem> {
-    if !env
-        .limits()
-        .allow_billing_session(caller.owner_id())
-        .await?
-    {
-        return fail(CheckoutProblem::TooManyAttempts);
-    }
     if !is_price_id(&input.price) {
         return fail(CheckoutProblem::UnknownPrice);
     }
@@ -211,7 +185,7 @@ async fn create_session(
         ("metadata[user]", user),
         ("subscription_data[metadata][user]", user),
     ];
-    let scoped_key = key.map(|key| format!("checkout-{user}-{key}"));
+    let scoped_key = stripe_key(user, key);
     let request = Request::post("/v1/checkout/sessions", &form).idempotent(scoped_key.as_deref());
     let session = stripe.send(request).await?;
     Ok(url_in(&session, "Checkout")?)
@@ -229,13 +203,11 @@ async fn store_checkout(
         None => None,
     };
     let mut tx = env.db().begin().await?;
-    if let Some(key) = key {
-        let request = CheckoutRequest {
-            price_id: price.price_id.clone(),
-            checkout_url: url.to_string(),
-        };
-        query_insert_checkout_request(caller.owner_id(), key, &request, &mut *tx).await?;
-    }
+    let request = CheckoutRequest {
+        price_id: price.price_id.clone(),
+        checkout_url: url.to_string(),
+    };
+    remember_key(caller, key, request, &mut tx).await?;
     if token.is_some() || caller.app().is_some() {
         let mut detail = json!({
             "plan": price.plan_key,

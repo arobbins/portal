@@ -8,9 +8,12 @@
 use sqlx::{PgPool, Postgres, migrate::MigrateDatabase};
 
 use crate::auth::password::hash_password;
-use crate::ids::UserId;
 use crate::passkeys::actions::never_prompt_for_passkeys;
-use crate::user::queries::{NewUser, query_insert_user, query_set_password_and_verify_user};
+use crate::server::migrations;
+use crate::user::model::Role;
+use crate::user::queries::{
+    NewUser, query_insert_user, query_set_password_and_verify_user, query_set_role_by_email,
+};
 
 struct SeedUser {
     name: &'static str,
@@ -55,7 +58,7 @@ pub async fn run(database_url: &str) {
     }
 
     let db = PgPool::connect(database_url).await.unwrap();
-    sqlx::migrate!().run(&db).await.unwrap();
+    migrations::apply(&db).await.unwrap();
     query_reset_users(&db).await.unwrap();
 
     for user in SEED_USERS {
@@ -74,7 +77,9 @@ pub async fn run(database_url: &str) {
             never_prompt_for_passkeys(user_id, &db).await.unwrap();
         }
         if user.admin {
-            query_make_admin(user_id, &db).await.unwrap();
+            query_set_role_by_email(user.email, Role::Admin, &db)
+                .await
+                .unwrap();
         }
     }
 
@@ -84,17 +89,6 @@ pub async fn run(database_url: &str) {
 fn database_name(database_url: &str) -> &str {
     let path = database_url.rsplit('/').next().unwrap_or_default();
     path.split('?').next().unwrap_or_default()
-}
-
-async fn query_make_admin(user_id: UserId, db: &PgPool) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "UPDATE users SET role = 'admin', admin_granted_at = now() WHERE id = $1",
-        user_id.get()
-    )
-    .execute(db)
-    .await?;
-
-    Ok(())
 }
 
 async fn query_reset_users(db: &PgPool) -> Result<(), sqlx::Error> {
