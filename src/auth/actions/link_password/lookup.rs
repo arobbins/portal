@@ -27,14 +27,22 @@ pub async fn link_payload(
     Ok(found.map(|token| token.payload))
 }
 
-pub async fn link_needs_code(
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkState {
+    Invalid,
+    Valid { asks_code: bool },
+}
+
+pub async fn link_state(
     env: &Env<'_>,
     purpose: TokenPurpose,
     token: &str,
-) -> topcoat::Result<bool> {
+) -> topcoat::Result<LinkState> {
     match link_holder(env, purpose, token).await? {
-        Some(holder) => Ok(asks_for_code(env, purpose, &holder).await?),
-        None => Ok(false),
+        Some(holder) => Ok(LinkState::Valid {
+            asks_code: asks_for_code(env, purpose, &holder).await?,
+        }),
+        None => Ok(LinkState::Invalid),
     }
 }
 

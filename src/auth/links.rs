@@ -4,6 +4,7 @@ use topcoat::router::StatusCode;
 
 use crate::action::ProblemSpec;
 use crate::auth::emails::register_verification_email;
+use crate::auth::handoff::Handoff;
 use crate::auth::queries::{
     NewUserToken, query_delete_all_user_tokens, query_delete_expired_user_tokens,
     query_delete_user_tokens, query_insert_user_token,
@@ -128,14 +129,14 @@ pub async fn send_verification_link_for(
     app: &App,
     user_id: UserId,
     email: &str,
-    chosen_price: Option<&str>,
+    handoff: Option<&Handoff>,
 ) -> Result<(), sqlx::Error> {
     email_user_link(
         app,
         NewLink {
             user_id,
             purpose: TokenPurpose::EmailVerification,
-            payload: chosen_price,
+            payload: handoff.map(Handoff::value),
             email: &|url| register_verification_email(email, url),
         },
     )

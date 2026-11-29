@@ -9,6 +9,7 @@ use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::auth::emails::account_exists_email;
 use crate::auth::handoff::Handoff;
 use crate::auth::links::send_verification_link_for;
+use crate::email::parse_email;
 use crate::env::{App, Env};
 use crate::jobs::{Job, JobError, enqueue};
 use crate::mail::SendEmail;
@@ -20,7 +21,6 @@ use crate::user::name::{MAX_NAME_LENGTH, NameProblem, check_name};
 use crate::user::queries::{
     NewUser, query_get_user_by_email, query_insert_user, query_update_user_time_zone,
 };
-use crate::utils::parse_email;
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -95,7 +95,7 @@ pub async fn register(env: &Env<'_>, input: &Register) -> Outcome<(), RegisterPr
         name: name.to_string(),
         email,
         time_zone: known_zone(input).map(|zone| zone.name().to_string()),
-        handoff: handoff_payload(input),
+        handoff: Handoff::chosen(input.price.as_deref(), input.authorize.as_deref()),
         ip: env.ip,
     };
     enqueue(&job, env.db()).await?;
@@ -107,7 +107,8 @@ pub struct RegistrationJob {
     pub name: String,
     pub email: String,
     pub time_zone: Option<String>,
-    pub handoff: Option<String>,
+    #[serde(with = "crate::auth::handoff::as_payload")]
+    pub handoff: Option<Handoff>,
     pub ip: Option<IpAddr>,
 }
 
@@ -116,7 +117,7 @@ impl Job for RegistrationJob {
 
     async fn run(self, app: &App) -> Result<(), JobError> {
         let env = app.env(self.ip);
-        let handoff = self.handoff.as_deref();
+        let handoff = self.handoff.as_ref();
         match query_get_user_by_email(&self.email, &app.db).await? {
             Some(user) => remind_existing_user(&env, &user, handoff).await?,
             None => {
@@ -137,11 +138,6 @@ fn valid_details(input: &Register) -> Result<(&str, String), RegisterProblem> {
     Ok((name, email))
 }
 
-fn handoff_payload(input: &Register) -> Option<String> {
-    Handoff::chosen(input.price.as_deref(), input.authorize.as_deref())
-        .map(|handoff| handoff.value().to_string())
-}
-
 fn known_zone(input: &Register) -> Option<Zone> {
     input.time_zone.as_deref().and_then(Zone::parse)
 }
@@ -149,7 +145,7 @@ fn known_zone(input: &Register) -> Option<Zone> {
 async fn remind_existing_user(
     env: &Env<'_>,
     user: &User,
-    price: Option<&str>,
+    handoff: Option<&Handoff>,
 ) -> Result<(), sqlx::Error> {
     match user.status() {
         AccountStatus::Active { .. } => {
@@ -157,7 +153,7 @@ async fn remind_existing_user(
             enqueue(&SendEmail(email), env.db()).await
         }
         AccountStatus::AwaitingPassword => {
-            send_verification_link_for(env.app, user.id, &user.email, price).await
+            send_verification_link_for(env.app, user.id, &user.email, handoff).await
         }
         AccountStatus::Disabled { .. } => Ok(()),
     }
@@ -168,7 +164,7 @@ async fn start_new_account(
     name: &str,
     email: &str,
     time_zone: Option<Zone>,
-    price: Option<&str>,
+    handoff: Option<&Handoff>,
 ) -> topcoat::Result<()> {
     let mut tx = env.db().begin().await?;
     let Some(user_id) = query_insert_user(&NewUser { name, email }, &mut *tx).await? else {
@@ -188,7 +184,7 @@ async fn start_new_account(
     .await?;
     tx.commit().await?;
 
-    Ok(send_verification_link_for(env.app, user_id, email, price).await?)
+    Ok(send_verification_link_for(env.app, user_id, email, handoff).await?)
 }
 
 #[cfg(test)]

@@ -31,11 +31,12 @@ paths:
   `auth::links::email_user_link(app, NewLink { user_id, purpose, email: &|url| … })`:
   it replaces the user's older links for that purpose and enqueues the
   `SendEmail` job in the same transaction (the worker sends it, so no DB
-  connection is held across a network call). Postmark times out after 10 s. Add a
+  connection is held across a network call). Postmark times out in 10 s. Add a
   `TokenPurpose` variant for new flows with its `path`,
   `lifetime` and `lifetime_text` (emails and pages quote it; a test checks
   each path is a real page). Link pages share `expired_link` (400) and the
-  `link_is_valid` / `set_password_from_link` actions; new passwords share
+  `link_is_valid` / `link_state` / `set_password_from_link` actions
+  (failures: `link_password_failure`); new passwords share
   `new_password_form` + `password::check_new_password`.
 - **Account flows** (each is one action under `auth/actions/`; read the
   action and its `tests.rs` for the details). The invariants:

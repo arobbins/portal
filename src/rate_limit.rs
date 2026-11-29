@@ -5,6 +5,8 @@ use sqlx::{PgConnection, PgPool};
 mod key;
 mod limit;
 mod queries;
+#[cfg(test)]
+mod testing;
 mod window;
 
 use key::{account_key, client_and_ip_key, failed_login_key, ip_key};
@@ -13,24 +15,15 @@ use queries::{
     query_delete_newest_rate_limit_hit, query_delete_old_rate_limit_hits,
     query_delete_rate_limit_hits,
 };
+#[cfg(test)]
+pub use testing::*;
 
 use crate::ids::{ApiTokenId, ConnectionId, UserId};
 
 const RELAXED_SCALE: u32 = 1000;
-pub const API_CALLS_PER_MINUTE: u32 = 600;
-pub(super) const SECURITY_EMAILS_PER_ADDRESS_PER_HOUR: u32 = 20;
-pub const FEEDBACK_PER_TOKEN_PER_HOUR: u32 = 20;
-pub const FEEDBACK_PER_CONNECTION_PER_HOUR: u32 = 20;
-pub const FEEDBACK_PER_ACCOUNT_PER_DAY: u32 = 100;
-pub const EXPORTS_PER_ACCOUNT_PER_HOUR: u32 = 5;
-pub const BILLING_SESSIONS_PER_ACCOUNT_PER_HOUR: u32 = 10;
-pub const PLAN_LISTS_PER_IP_PER_MINUTE: u32 = 60;
-pub const CLIENT_REGISTRATIONS_PER_IP_PER_HOUR: u32 = 20;
-pub const AUTHORIZATION_STARTS_PER_IP_PER_HOUR: u32 = 30;
-pub const TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE: u32 = 60;
-pub const TOKEN_REQUESTS_PER_IP_PER_MINUTE: u32 = 300;
-pub const BAD_API_TOKENS_PER_WINDOW: u32 = 20;
-pub const BAD_API_TOKEN_WINDOW_MINUTES: u64 = 10;
+pub const API_CALLS_PER_MINUTE: u32 = Limit::ApiCallsByToken.rule().max;
+pub const BAD_API_TOKENS_PER_WINDOW: u32 = Limit::FailedApiAuthByIp.rule().max;
+pub const BAD_API_TOKEN_WINDOW_MINUTES: u64 = Limit::FailedApiAuthByIp.rule().window_minutes;
 const KEEP_HITS_FOR: time::Duration = time::Duration::days(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -318,12 +311,15 @@ mod tests {
         while limits.allow_email_to("owner@example.test").await.unwrap() {}
 
         assert!(
-            allowed_in_a_row(SECURITY_EMAILS_PER_ADDRESS_PER_HOUR as usize, async || {
-                limits
-                    .allow_security_email_to("Owner@example.test")
-                    .await
-                    .unwrap()
-            })
+            allowed_in_a_row(
+                Limit::SecurityEmailsToAddress.rule().max as usize,
+                async || {
+                    limits
+                        .allow_security_email_to("Owner@example.test")
+                        .await
+                        .unwrap()
+                }
+            )
             .await
         );
         assert!(
@@ -332,7 +328,7 @@ mod tests {
                 .await
                 .unwrap()
         );
-        assert_eq!(SECURITY_EMAILS_PER_ADDRESS_PER_HOUR, 20);
+        assert_eq!(Limit::SecurityEmailsToAddress.rule().max, 20);
     }
 
     #[sqlx::test]

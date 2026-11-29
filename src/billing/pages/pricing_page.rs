@@ -17,7 +17,8 @@ use crate::app::page_title;
 use crate::billing::actions::{
     Billing, BillingPage, PlanPrice, UNAVAILABLE, get_billing, list_plans,
 };
-use crate::billing::catalog::{FREE_PLAN_KEY, FREE_PLAN_NAME, money};
+use crate::billing::catalog::{FREE_PLAN_KEY, FREE_PLAN_NAME};
+use crate::billing::money::money;
 use crate::billing::period::BillingPeriod;
 use crate::components::card::{card, card_body, card_header};
 use crate::components::notice::notice;

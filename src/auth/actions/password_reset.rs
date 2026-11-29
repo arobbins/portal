@@ -5,11 +5,11 @@ use super::{EMAIL_FIELD, invalid_email};
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::auth::emails::password_reset_email;
 use crate::auth::links::{NewLink, TokenPurpose, email_user_link, send_verification_link};
+use crate::email::parse_email;
 use crate::env::{App, Env};
 use crate::jobs::{Job, JobError, enqueue};
 use crate::user::model::AccountStatus;
 use crate::user::queries::query_get_user_by_email;
-use crate::utils::parse_email;
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

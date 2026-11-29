@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 
+use super::money::{decimal_amount, money};
 use super::period::Interval;
 use crate::stripe::{Request, Stripe, StripeError, is_id};
 
@@ -8,11 +9,6 @@ pub const FREE_PLAN_NAME: &str = "Free";
 const PLAN_KEY_METADATA: &str = "plan_key";
 const PRICES_PATH: &str = "/v1/prices?active=true&type=recurring&limit=100&expand[]=data.product";
 const MAX_PRICE_PAGES: usize = 10;
-const ZERO_DECIMAL: &[&str] = &[
-    "bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga", "pyg", "rwf", "ugx", "vnd", "vuv",
-    "xaf", "xof", "xpf",
-];
-const THREE_DECIMAL: &[&str] = &["bhd", "jod", "kwd", "omr", "tnd"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PaidPrice {
@@ -35,12 +31,7 @@ impl PaidPrice {
     }
 
     pub fn decimal_amount(&self) -> String {
-        let units = minor_units(&self.currency);
-        let (whole, fraction) = split_amount(self.amount, units);
-        match units {
-            0 => whole.to_string(),
-            width => format!("{whole}.{fraction:0width$}", width = width as usize),
-        }
+        decimal_amount(self.amount, &self.currency)
     }
 }
 
@@ -134,37 +125,6 @@ fn plan_price(price: &Value) -> Option<PaidPrice> {
     })
 }
 
-fn minor_units(currency: &str) -> u32 {
-    if ZERO_DECIMAL.contains(&currency) {
-        0
-    } else if THREE_DECIMAL.contains(&currency) {
-        3
-    } else {
-        2
-    }
-}
-
-fn split_amount(amount: i64, units: u32) -> (i64, i64) {
-    let scale = 10_i64.pow(units);
-    (amount / scale, amount % scale)
-}
-
-pub fn money(amount: i64, currency: &str) -> String {
-    let units = minor_units(currency);
-    let (whole, fraction) = split_amount(amount, units);
-    let number = if fraction == 0 {
-        whole.to_string()
-    } else {
-        format!("{whole}.{fraction:0width$}", width = units as usize)
-    };
-    match currency {
-        "usd" => format!("${number}"),
-        "eur" => format!("€{number}"),
-        "gbp" => format!("£{number}"),
-        other => format!("{number} {}", other.to_uppercase()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,13 +164,6 @@ mod tests {
         assert!(catalog.price("price_addon").is_none());
     }
 
-    #[test]
-    fn amounts_show_cents_only_when_there_are_some() {
-        assert_eq!(money(1200, "usd"), "$12");
-        assert_eq!(money(1250, "usd"), "$12.50");
-        assert_eq!(money(900, "chf"), "9 CHF");
-    }
-
     fn paid(amount: i64, currency: &str) -> PaidPrice {
         PaidPrice {
             plan_key: "pro".to_string(),
@@ -224,17 +177,9 @@ mod tests {
     }
 
     #[test]
-    fn amounts_follow_the_currencys_minor_units() {
-        assert_eq!(money(1200, "jpy"), "1200 JPY");
-        assert_eq!(money(12345, "kwd"), "12.345 KWD");
-        assert_eq!(money(12000, "kwd"), "12 KWD");
-        assert_eq!(paid(1200, "jpy").decimal_amount(), "1200");
-        assert_eq!(paid(12345, "kwd").decimal_amount(), "12.345");
-        assert_eq!(paid(1205, "usd").decimal_amount(), "12.05");
+    fn a_price_labels_its_amount_in_its_own_currency() {
         assert_eq!(paid(1200, "jpy").label(), "1200 JPY / month");
-        assert_eq!(minor_units("bif"), 0);
-        assert_eq!(minor_units("omr"), 3);
-        assert_eq!(minor_units("eur"), 2);
+        assert_eq!(paid(12345, "kwd").decimal_amount(), "12.345");
     }
 
     #[tokio::test]

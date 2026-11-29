@@ -1,12 +1,4 @@
-use super::{
-    API_CALLS_PER_MINUTE, AUTHORIZATION_STARTS_PER_IP_PER_HOUR, BAD_API_TOKEN_WINDOW_MINUTES,
-    BAD_API_TOKENS_PER_WINDOW, BILLING_SESSIONS_PER_ACCOUNT_PER_HOUR,
-    CLIENT_REGISTRATIONS_PER_IP_PER_HOUR, EXPORTS_PER_ACCOUNT_PER_HOUR,
-    FEEDBACK_PER_ACCOUNT_PER_DAY, FEEDBACK_PER_CONNECTION_PER_HOUR, FEEDBACK_PER_TOKEN_PER_HOUR,
-    PLAN_LISTS_PER_IP_PER_MINUTE, RELAXED_SCALE, RateLimitMode,
-    SECURITY_EMAILS_PER_ADDRESS_PER_HOUR, TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE,
-    TOKEN_REQUESTS_PER_IP_PER_MINUTE,
-};
+use super::{RELAXED_SCALE, RateLimitMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Limit {
@@ -33,7 +25,57 @@ pub(super) enum Limit {
     TokenRequestsByIp,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Rule {
+    pub(super) max: u32,
+    pub(super) window_minutes: u64,
+    pub(super) relaxes: bool,
+}
+
+const fn rule(max: u32, window_minutes: u64) -> Rule {
+    Rule {
+        max,
+        window_minutes,
+        relaxes: true,
+    }
+}
+
+const fn strict(max: u32, window_minutes: u64) -> Rule {
+    Rule {
+        max,
+        window_minutes,
+        relaxes: false,
+    }
+}
+
+const MINUTE: u64 = 1;
+const HOUR: u64 = 60;
+const DAY: u64 = 24 * HOUR;
+
 impl Limit {
+    pub(super) const fn rule(self) -> Rule {
+        match self {
+            Self::PasswordSubmissionsByIp => rule(10, MINUTE),
+            Self::EmailRequestsByIp => rule(5, 10),
+            Self::PasskeyChallengesByIp => rule(30, MINUTE),
+            Self::EmailsToAddress => rule(3, HOUR),
+            Self::SecurityEmailsToAddress => rule(20, HOUR),
+            Self::ApiCallsByToken | Self::ApiCallsByApp => rule(600, MINUTE),
+            Self::FailedLoginsByAccountAndIp | Self::FailedSecondFactorsByAccount => strict(5, 15),
+            Self::FailedLoginsByAccount => strict(50, HOUR),
+            Self::FailedApiAuthByIp => rule(20, 10),
+            Self::FeedbackByToken | Self::FeedbackByConnection => rule(20, HOUR),
+            Self::FeedbackByAccount => rule(100, DAY),
+            Self::ExportsByAccount => rule(5, HOUR),
+            Self::BillingSessionsByAccount => rule(10, HOUR),
+            Self::PlanListsByIp => rule(60, MINUTE),
+            Self::ClientRegistrationsByIp => rule(20, HOUR),
+            Self::AuthorizationStartsByIp => rule(30, HOUR),
+            Self::TokenRequestsByClientAndIp => rule(60, MINUTE),
+            Self::TokenRequestsByIp => rule(300, MINUTE),
+        }
+    }
+
     pub(super) fn bucket(self) -> &'static str {
         match self {
             Self::PasswordSubmissionsByIp => "password_submissions_by_ip",
@@ -61,64 +103,15 @@ impl Limit {
     }
 
     pub(super) fn window_seconds(self) -> f64 {
-        let minutes: u64 = match self {
-            Self::PasswordSubmissionsByIp
-            | Self::PasskeyChallengesByIp
-            | Self::ApiCallsByToken
-            | Self::ApiCallsByApp
-            | Self::TokenRequestsByClientAndIp
-            | Self::TokenRequestsByIp
-            | Self::PlanListsByIp => 1,
-            Self::EmailRequestsByIp => 10,
-            Self::FailedLoginsByAccountAndIp | Self::FailedSecondFactorsByAccount => 15,
-            Self::FailedApiAuthByIp => BAD_API_TOKEN_WINDOW_MINUTES,
-            Self::EmailsToAddress
-            | Self::SecurityEmailsToAddress
-            | Self::FeedbackByConnection
-            | Self::FailedLoginsByAccount
-            | Self::FeedbackByToken
-            | Self::ExportsByAccount
-            | Self::BillingSessionsByAccount
-            | Self::ClientRegistrationsByIp
-            | Self::AuthorizationStartsByIp => 60,
-            Self::FeedbackByAccount => 24 * 60,
-        };
-        (minutes * 60) as f64
+        (self.rule().window_minutes * 60) as f64
     }
 
     pub(super) fn max(self, mode: RateLimitMode) -> i64 {
-        let base: u32 = match self {
-            Self::PasswordSubmissionsByIp => 10,
-            Self::EmailRequestsByIp => 5,
-            Self::PasskeyChallengesByIp => 30,
-            Self::EmailsToAddress => 3,
-            Self::SecurityEmailsToAddress => SECURITY_EMAILS_PER_ADDRESS_PER_HOUR,
-            Self::ApiCallsByToken => API_CALLS_PER_MINUTE,
-            Self::FailedLoginsByAccountAndIp | Self::FailedSecondFactorsByAccount => 5,
-            Self::FailedLoginsByAccount => 50,
-            Self::FailedApiAuthByIp => BAD_API_TOKENS_PER_WINDOW,
-            Self::FeedbackByToken => FEEDBACK_PER_TOKEN_PER_HOUR,
-            Self::FeedbackByConnection => FEEDBACK_PER_CONNECTION_PER_HOUR,
-            Self::FeedbackByAccount => FEEDBACK_PER_ACCOUNT_PER_DAY,
-            Self::ExportsByAccount => EXPORTS_PER_ACCOUNT_PER_HOUR,
-            Self::BillingSessionsByAccount => BILLING_SESSIONS_PER_ACCOUNT_PER_HOUR,
-            Self::PlanListsByIp => PLAN_LISTS_PER_IP_PER_MINUTE,
-            Self::ApiCallsByApp => API_CALLS_PER_MINUTE,
-            Self::ClientRegistrationsByIp => CLIENT_REGISTRATIONS_PER_IP_PER_HOUR,
-            Self::AuthorizationStartsByIp => AUTHORIZATION_STARTS_PER_IP_PER_HOUR,
-            Self::TokenRequestsByClientAndIp => TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE,
-            Self::TokenRequestsByIp => TOKEN_REQUESTS_PER_IP_PER_MINUTE,
-        };
-        let scales = !matches!(
-            self,
-            Self::FailedLoginsByAccountAndIp
-                | Self::FailedLoginsByAccount
-                | Self::FailedSecondFactorsByAccount
-        );
+        let Rule { max, relaxes, .. } = self.rule();
         let scale = match mode {
-            RateLimitMode::Relaxed if scales => RELAXED_SCALE,
+            RateLimitMode::Relaxed if relaxes => RELAXED_SCALE,
             _ => 1,
         };
-        i64::from(base * scale)
+        i64::from(max * scale)
     }
 }

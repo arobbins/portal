@@ -305,10 +305,11 @@ async fn a_reset_with_two_factor_needs_the_code_from_the_app(db: PgPool) {
     let (user, secret, _) = with_two_factor("reset-totp@example.test", &db).await;
     insert_reset_link(user.id, RAW_TOKEN, &db).await;
 
-    assert!(
-        link_needs_code(&env, TokenPurpose::PasswordReset, RAW_TOKEN)
+    assert_eq!(
+        link_state(&env, TokenPurpose::PasswordReset, RAW_TOKEN)
             .await
-            .unwrap()
+            .unwrap(),
+        LinkState::Valid { asks_code: true }
     );
     let code = code_at(&secret, env.now().unix_timestamp());
     let reset_user = reset(&env, RAW_TOKEN, &code).await.unwrap();
@@ -329,10 +330,17 @@ async fn a_reset_without_two_factor_needs_no_code(db: PgPool) {
     let user = active_user("reset-plain@example.test", &db).await;
     insert_reset_link(user.id, RAW_TOKEN, &db).await;
 
-    assert!(
-        !link_needs_code(&env, TokenPurpose::PasswordReset, RAW_TOKEN)
+    assert_eq!(
+        link_state(&env, TokenPurpose::PasswordReset, RAW_TOKEN)
             .await
-            .unwrap()
+            .unwrap(),
+        LinkState::Valid { asks_code: false }
+    );
+    assert_eq!(
+        link_state(&env, TokenPurpose::PasswordReset, "not-a-link")
+            .await
+            .unwrap(),
+        LinkState::Invalid
     );
     assert!(reset(&env, RAW_TOKEN, "").await.is_ok());
 }

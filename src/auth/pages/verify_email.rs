@@ -15,9 +15,9 @@ use crate::auth::actions::{NewPassword, link_is_valid, link_payload, set_passwor
 use crate::auth::handoff::{Handoff, keep_handoff_alive, remember_handoff};
 use crate::auth::links::TokenPurpose;
 use crate::auth::pages::expired_link::expired_link;
+use crate::auth::pages::link_password_failure::{LinkPasswordFailed, link_password_failed};
 use crate::auth::pages::new_password_form::new_password_form;
 use crate::auth::pages::register::register_page;
-use crate::auth::pages::reset_password::{LinkPasswordFailed, link_password_failed};
 use crate::auth::session::sign_in;
 use crate::devices::lifecycle::SignInMethod;
 use crate::flash::{Flash, set_flash};

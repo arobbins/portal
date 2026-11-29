@@ -8,11 +8,11 @@
 use sqlx::PgPool;
 
 use super::log::{AdminLogAction, log_admin_action};
+use crate::email::parse_email;
 use crate::user::model::Role;
 use crate::user::queries::{
     query_get_user_by_email, query_get_user_by_id, query_set_role_by_email,
 };
-use crate::utils::parse_email;
 
 const USAGE: &str = "usage: webserver admin grant|revoke <email>";
 

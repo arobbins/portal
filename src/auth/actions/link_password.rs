@@ -27,8 +27,8 @@ use crate::user::queries::{
 
 mod lookup;
 
+pub use lookup::{LinkState, link_is_valid, link_payload, link_state};
 use lookup::{asks_for_code, link_holder};
-pub use lookup::{link_is_valid, link_needs_code, link_payload};
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

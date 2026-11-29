@@ -62,6 +62,26 @@ impl Handoff {
     }
 }
 
+pub mod as_payload {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::Handoff;
+
+    pub fn serialize<S: Serializer>(
+        handoff: &Option<Handoff>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        handoff.as_ref().map(Handoff::value).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<Handoff>, D::Error> {
+        let payload = Option::<String>::deserialize(deserializer)?;
+        Ok(payload.as_deref().and_then(Handoff::from_payload))
+    }
+}
+
 pub fn handoff_param(cx: &Cx) -> Option<Handoff> {
     let query = request::uri(cx).query()?;
     url::form_urlencoded::parse(query.as_bytes())
@@ -155,6 +175,34 @@ mod tests {
         assert_eq!(Handoff::parse("next", "price_pro"), None);
         assert_eq!(Handoff::from_payload(&request), authorize);
         assert_eq!(Handoff::from_payload("price_pro"), price);
+    }
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Queued {
+        #[serde(with = "as_payload")]
+        handoff: Option<Handoff>,
+    }
+
+    #[test]
+    fn a_queued_handoff_is_stored_as_its_plain_payload() {
+        let queued = Queued {
+            handoff: Some(Handoff::Checkout("price_pro".to_string())),
+        };
+        let stored = serde_json::to_value(&queued).unwrap();
+        assert_eq!(stored, serde_json::json!({ "handoff": "price_pro" }));
+        assert_eq!(serde_json::from_value::<Queued>(stored).unwrap(), queued);
+        let request = PublicIdKind::AuthorizationRequest.generate();
+        let queued = Queued {
+            handoff: Some(Handoff::Authorize(request.clone())),
+        };
+        let stored = serde_json::to_value(&queued).unwrap();
+        assert_eq!(stored, serde_json::json!({ "handoff": request }));
+        assert_eq!(serde_json::from_value::<Queued>(stored).unwrap(), queued);
+        let unknown = serde_json::json!({ "handoff": "https://evil.test" });
+        assert_eq!(
+            serde_json::from_value::<Queued>(unknown).unwrap(),
+            Queued { handoff: None }
+        );
     }
 
     #[tokio::test]

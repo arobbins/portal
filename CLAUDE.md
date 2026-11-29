@@ -52,7 +52,7 @@ rather than grow one (`check_conventions.py` enforces it).
 
 - Password change or sign-out-everywhere bumps `session_version`.
 - Account state only from `user.status()`; new users have no password.
-- Passwords only via `password_matches`; emails via `utils::parse_email`
+- Passwords only via `password_matches`; emails via `email::parse_email`
   first. Never reveal whether an account exists.
 - Emailed-link GETs never consume tokens; tokens are hashed, single use.
 - Signals and procedure/shard args are user input and bypass page guards:

@@ -17,7 +17,7 @@ use crate::app::page_title;
 use crate::auth::actions::{EMAIL_FIELD, SignIn, SignInProblem, sign_in_with_password};
 use crate::auth::handoff::{handoff_param, remember_handoff, with_handoff};
 use crate::auth::pages::register::register_page;
-use crate::auth::pages::reset_password::reset_password_page;
+use crate::auth::pages::reset_request::reset_request_page;
 use crate::auth::password::PASSWORD_FIELD;
 use crate::auth::session::{redirect_signed_in_users, sign_in};
 use crate::components::button::{ButtonType, ButtonVariant, button};
@@ -58,7 +58,7 @@ pub async fn login_page(cx: &Cx) -> Result<impl View> {
     let problem = failed.map(|failed| failed.problem);
     let is_submitting = signal(cx, || false);
     let invalid_credentials = problem == Some(SignInProblem::InvalidCredentials);
-    let reset_href = href!(reset_password_page).resolve(cx);
+    let reset_href = href!(reset_request_page).resolve(cx);
 
     Ok(view! {
         <section class="l-contain l-skinny">

@@ -5,7 +5,7 @@ paths:
   - "src/admin/**"
   - "src/two_factor/**"
   - "src/passkeys/actions/**"
-  - "src/utils.rs"
+  - "src/email.rs"
   - "src/seed.rs"
 ---
 
@@ -29,7 +29,8 @@ paths:
   users and `EmailChangeJob` / `PasswordResetJob` send nothing for them, so a
   job queued before disabling can't hand out a working link. Enabling
   restores sign-in, passkeys and API tokens.
-- **Untrusted input limits**: parse emails with `utils::parse_email` (trims,
+- **Untrusted input limits**: parse emails with `email::parse_email` (`email.rs` parses
+  addresses, `mail.rs` sends mail; it trims,
   lowercases, ≤254 chars, one `@`, a local part without whitespace, control
   characters or `,;<>"()[]\:`, a dotted domain of letters, digits and `-`) before they reach rate limiters,
   queries or the DB; names are capped by `check_name`, passwords by

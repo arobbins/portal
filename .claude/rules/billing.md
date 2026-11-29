@@ -23,7 +23,7 @@ paths:
   is the app's own. Checkout only accepts a price in the active catalog.
   `load_catalog` follows `has_more` / `starting_after` (at most 10 pages of
   100, each page cached). Amounts use the currency's minor units
-  (`minor_units`: 0 for `jpy` etc., 3 for `kwd` etc., else 2) in `money`
+  (`money.rs`: 0 for `jpy` etc., 3 for `kwd` etc., else 2) in `money`
   and `decimal_amount`.
 - Pricing shows one `BillingPeriod` (`period.rs`; yearly by default,
   `?billing=monthly` only for exactly `monthly`) everywhere at once:

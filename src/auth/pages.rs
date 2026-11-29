@@ -1,5 +1,6 @@
 mod confirm_email;
 pub mod expired_link;
+mod link_password_failure;
 mod link_sent;
 pub mod login;
 pub mod logout;
@@ -9,5 +10,6 @@ pub mod password_routes;
 pub mod reauth_field;
 pub mod register;
 pub mod reset_password;
+pub mod reset_request;
 mod switch_link;
 pub mod verify_email;

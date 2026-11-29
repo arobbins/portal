@@ -5,6 +5,17 @@ use super::actions::FeedbackCategory;
 
 use crate::ids::{ApiTokenId, ConnectionId, UserId};
 
+macro_rules! feedback_query {
+    ($after:literal $(, $argument:expr)* $(,)?) => {
+        sqlx::query_as!(
+            FeedbackRow,
+            r#"SELECT f.public_id, u.email, f.token_public_id, f.connection_public_id, f.category AS "category: FeedbackCategory", f.endpoint, f.problem_code, f.request_id, f.message, f.created_at FROM api_feedback f JOIN users u ON u.id = f.user_id "#
+                + $after
+            $(, $argument)*
+        )
+    };
+}
+
 pub struct NewFeedback<'a> {
     pub public_id: &'a str,
     pub user_id: UserId,
@@ -58,30 +69,17 @@ pub async fn query_list_recent_api_feedback(
     limit: i64,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<FeedbackRow>, sqlx::Error> {
-    sqlx::query_as!(
-        FeedbackRow,
-        r#"SELECT f.public_id, u.email, f.token_public_id, f.connection_public_id, f.category AS "category: FeedbackCategory",
-                  f.endpoint, f.problem_code, f.request_id, f.message, f.created_at
-           FROM api_feedback f JOIN users u ON u.id = f.user_id
-           ORDER BY f.created_at DESC, f.id DESC
-           LIMIT $1"#,
-        limit,
-    )
-    .fetch_all(db)
-    .await
+    feedback_query!("ORDER BY f.created_at DESC, f.id DESC LIMIT $1", limit)
+        .fetch_all(db)
+        .await
 }
 
 pub async fn query_list_user_api_feedback(
     user_id: UserId,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<FeedbackRow>, sqlx::Error> {
-    sqlx::query_as!(
-        FeedbackRow,
-        r#"SELECT f.public_id, u.email, f.token_public_id, f.connection_public_id, f.category AS "category: FeedbackCategory",
-                  f.endpoint, f.problem_code, f.request_id, f.message, f.created_at
-           FROM api_feedback f JOIN users u ON u.id = f.user_id
-           WHERE f.user_id = $1
-           ORDER BY f.created_at DESC, f.id DESC"#,
+    feedback_query!(
+        "WHERE f.user_id = $1 ORDER BY f.created_at DESC, f.id DESC",
         user_id.get(),
     )
     .fetch_all(db)

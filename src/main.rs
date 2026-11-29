@@ -12,6 +12,7 @@ mod components;
 mod config;
 mod data_export;
 mod devices;
+mod email;
 mod env;
 mod feedback;
 mod flash;

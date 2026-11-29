@@ -9,6 +9,7 @@ use crate::action::{
 use crate::auth::emails::{email_change_email, email_in_use_email};
 use crate::auth::links::{NewLink, TokenPurpose, email_user_link};
 use crate::auth::reauth::{PasskeyProof, ReauthProblem, check_reauth};
+use crate::email::parse_email;
 use crate::env::{App, Env};
 use crate::ids::UserId;
 use crate::jobs::{Job, JobError, enqueue};
@@ -16,7 +17,6 @@ use crate::mail::SendEmail;
 use crate::permission::Permission;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::queries::{query_get_user_by_email, query_get_user_by_id};
-use crate::utils::parse_email;
 
 pub const NEW_EMAIL_FIELD: &str = "new_email";
 

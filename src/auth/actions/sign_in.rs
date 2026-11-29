@@ -5,10 +5,10 @@ use topcoat::router::StatusCode;
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::auth::password::password_matches;
 use crate::devices::known::browser_for;
+use crate::email::parse_email;
 use crate::env::Env;
 use crate::user::model::{AccountStatus, User};
 use crate::user::queries::query_get_user_by_email;
-use crate::utils::parse_email;
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

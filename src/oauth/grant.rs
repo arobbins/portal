@@ -98,8 +98,8 @@ pub async fn issue_tokens(
         GrantType::RefreshToken => refresh(env, client_id, input, &mut tx).await?,
     };
     let connection_id = match granted {
-        Granted::Connection(id) => id,
-        refused => return refuse(env, refused, tx).await,
+        Ok(id) => id,
+        Err(refusal) => return refuse(env, refusal, tx).await,
     };
     let Some(response) = store_tokens(env, connection_id, &mut tx).await? else {
         return fail(TokenProblem::InvalidGrant);
@@ -113,32 +113,29 @@ enum GrantType {
     RefreshToken,
 }
 
-enum Granted {
-    Connection(ConnectionId),
-    Refused(TokenProblem),
+enum Refusal {
+    Problem(TokenProblem),
     CodeSpent,
     Reused(ConnectionId),
 }
 
+type Granted = Result<Result<ConnectionId, Refusal>, sqlx::Error>;
+
 async fn refuse(
     env: &Env<'_>,
-    granted: Granted,
+    refusal: Refusal,
     tx: Transaction<'_, Postgres>,
 ) -> Outcome<TokenResponse, TokenProblem> {
-    match granted {
-        Granted::Refused(problem) => {
+    match refusal {
+        Refusal::Problem(problem) => {
             tx.rollback().await?;
             fail(problem)
         }
-        Granted::Connection(_) => {
-            tx.rollback().await?;
-            fail(TokenProblem::InvalidGrant)
-        }
-        Granted::CodeSpent => {
+        Refusal::CodeSpent => {
             tx.commit().await?;
             fail(TokenProblem::InvalidGrant)
         }
-        Granted::Reused(connection_id) => {
+        Refusal::Reused(connection_id) => {
             tx.rollback().await?;
             end_connection(env, connection_id).await?;
             fail(TokenProblem::InvalidGrant)
@@ -151,25 +148,26 @@ async fn exchange_code(
     client_id: &str,
     input: &TokenRequest,
     tx: &mut PgConnection,
-) -> Result<Granted, sqlx::Error> {
+) -> Granted {
+    let refused = |problem| Ok(Err(Refusal::Problem(problem)));
     let (Some(code), Some(verifier)) = (input.code.as_deref(), input.code_verifier.as_deref())
     else {
-        return Ok(Granted::Refused(TokenProblem::InvalidRequest));
+        return refused(TokenProblem::InvalidRequest);
     };
     let Some(hash) = SecretKind::Code.hash_of(code) else {
-        return Ok(Granted::Refused(TokenProblem::InvalidGrant));
+        return refused(TokenProblem::InvalidGrant);
     };
     let Some(issued) = query_consume_code(&hash, &mut *tx).await? else {
-        return Ok(Granted::Refused(TokenProblem::InvalidGrant));
+        return refused(TokenProblem::InvalidGrant);
     };
     let valid = issued.client_id == client_id
         && input.redirect_uri.as_deref() == Some(issued.redirect_uri.as_str())
         && env.now() - issued.acted_at < CODE_LIFETIME
         && challenge_of(verifier) == issued.code_challenge;
     if !valid || active_owner(issued.user_id, &mut *tx).await?.is_none() {
-        return Ok(Granted::CodeSpent);
+        return Ok(Err(Refusal::CodeSpent));
     }
-    Ok(Granted::Connection(issued.connection_id))
+    Ok(Ok(issued.connection_id))
 }
 
 pub(crate) fn challenge_of(verifier: &str) -> String {
@@ -181,8 +179,8 @@ async fn refresh(
     client_id: &str,
     input: &TokenRequest,
     tx: &mut PgConnection,
-) -> Result<Granted, sqlx::Error> {
-    let refused = |problem| Ok(Granted::Refused(problem));
+) -> Granted {
+    let refused = |problem| Ok(Err(Refusal::Problem(problem)));
     let Some(raw) = input.refresh_token.as_deref() else {
         return refused(TokenProblem::InvalidRequest);
     };
@@ -196,15 +194,15 @@ async fn refresh(
         return refused(TokenProblem::InvalidGrant);
     }
     if token.replaced_at.is_some() {
-        return Ok(Granted::Reused(token.connection_id));
+        return Ok(Err(Refusal::Reused(token.connection_id)));
     }
     if active_owner(token.user_id, &mut *tx).await?.is_none() {
         return refused(TokenProblem::InvalidGrant);
     }
     if !query_replace_refresh_token(token.id, env.now(), &mut *tx).await? {
-        return Ok(Granted::Reused(token.connection_id));
+        return Ok(Err(Refusal::Reused(token.connection_id)));
     }
-    Ok(Granted::Connection(token.connection_id))
+    Ok(Ok(token.connection_id))
 }
 
 async fn store_tokens(

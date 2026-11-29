@@ -3,6 +3,7 @@ pub mod api;
 pub mod catalog;
 pub mod export;
 pub mod jobs;
+mod money;
 pub mod pages;
 mod period;
 mod queries;
@@ -32,14 +33,26 @@ use queries::{
 const STRIPE_EVENT_RETENTION: time::Duration = time::Duration::days(30);
 const CHECKOUT_REQUEST_RETENTION: time::Duration = time::Duration::days(1);
 
-pub async fn delete_expired(app: &App) -> Result<(u64, u64), sqlx::Error> {
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct BillingCleanup {
+    pub stripe_events: u64,
+    pub cancelled_subscriptions: u64,
+    pub checkout_requests: u64,
+}
+
+pub async fn delete_expired(app: &App) -> Result<BillingCleanup, sqlx::Error> {
     let now = app.clock.now();
-    let events = query_delete_old_stripe_events(now - STRIPE_EVENT_RETENTION, &app.db).await?;
-    let cancelled =
-        query_delete_old_cancelled_subscriptions(now - STRIPE_EVENT_RETENTION, &app.db).await?;
-    let requests =
-        query_delete_old_checkout_requests(now - CHECKOUT_REQUEST_RETENTION, &app.db).await?;
-    Ok((events + cancelled, requests))
+    let kept_from = now - STRIPE_EVENT_RETENTION;
+    Ok(BillingCleanup {
+        stripe_events: query_delete_old_stripe_events(kept_from, &app.db).await?,
+        cancelled_subscriptions: query_delete_old_cancelled_subscriptions(kept_from, &app.db)
+            .await?,
+        checkout_requests: query_delete_old_checkout_requests(
+            now - CHECKOUT_REQUEST_RETENTION,
+            &app.db,
+        )
+        .await?,
+    })
 }
 
 pub async fn lock_before_deleting(
