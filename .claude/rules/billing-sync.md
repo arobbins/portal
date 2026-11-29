@@ -2,6 +2,7 @@
 paths:
   - "src/billing.rs"
   - "src/billing/actions/sync.rs"
+  - "src/billing/actions/sync/**"
   - "src/billing/actions/webhook.rs"
   - "src/billing/webhook.rs"
   - "src/billing/jobs.rs"
@@ -10,7 +11,8 @@ paths:
 
 # Billing: webhook sync, deletion and jobs
 
-- The plan changes only in `actions/sync.rs`, from signed webhooks
+- The plan changes only in `actions/sync.rs` (subscription events) and
+  `actions/sync/invoice.rs` (invoice events), from signed webhooks
   (`POST /webhooks/stripe`): the network lookup of the price happens
   before the transaction; the event id is recorded in the same transaction
   as the change, so a failed apply is retried by Stripe. Events record

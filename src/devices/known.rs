@@ -5,10 +5,6 @@ use time::Duration;
 
 use super::emails::{SignInNotice, new_sign_in_email};
 use super::lifecycle::SignInMethod;
-use super::queries::{
-    query_delete_known_devices, query_delete_stale_known_devices, query_insert_known_device,
-    query_is_known_device, query_touch_known_device,
-};
 use super::user_agent::describe_user_agent;
 use crate::account::tabs::AccountSection;
 use crate::env::{App, Env};
@@ -19,6 +15,12 @@ use crate::preferences::notifications::{NotificationTopic, wants};
 use crate::rate_limit::Browser;
 use crate::secret::{hash_secret, random_base62};
 use crate::user::model::User;
+use queries::{
+    query_delete_known_devices, query_delete_stale_known_devices, query_insert_known_device,
+    query_is_known_device, query_touch_known_device,
+};
+
+mod queries;
 
 pub const KNOWN_DEVICE_COOKIE: &str = "known_device";
 pub const KNOWN_DEVICE_LIFETIME: Duration = Duration::days(400);

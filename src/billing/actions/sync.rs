@@ -4,9 +4,8 @@ use time::OffsetDateTime;
 use crate::billing::jobs::CancelStripeSubscription;
 use crate::billing::queries::{
     query_cancelled_subscription_seen, query_get_current_subscription, query_insert_subscription,
-    query_lock_customer, query_lock_customer_of_subscription, query_lock_subscription,
-    query_record_duplicate_subscription, query_record_stripe_event, query_update_subscription,
-    query_update_subscription_status,
+    query_lock_customer, query_lock_subscription, query_record_duplicate_subscription,
+    query_record_stripe_event, query_update_subscription,
 };
 use crate::billing::subscription::{Subscription, SubscriptionState, SubscriptionStatus};
 use crate::billing::webhook::{Change, Snapshot, SubscriptionChange};
@@ -16,8 +15,10 @@ use crate::jobs::enqueue;
 use crate::user::events::{AccountEventKind, BillingEventKind};
 use crate::user::queries::query_get_user_by_public_id;
 use detail::{EventDetail, log};
+use invoice::apply_invoice;
 
 mod detail;
+mod invoice;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Applied {
@@ -157,11 +158,7 @@ async fn refund_duplicate(
         return Ok(Applied::Duplicate);
     }
     tracing::warn!(user_id = user_id.get(), subscription = %subscription, "second subscription for one account: cancelling and refunding it at Stripe");
-    let job = CancelStripeSubscription {
-        subscription: subscription.clone(),
-        refund: true,
-    };
-    enqueue(&job, &mut *tx).await?;
+    cancel_and_refund(subscription, tx).await?;
     let kind = AccountEventKind::Billing(BillingEventKind::DuplicateRefunded);
     log(env, user_id, kind, EventDetail::of_state(state), &mut *tx).await?;
     Ok(Applied::Duplicate)
@@ -186,12 +183,17 @@ async fn cancel_for_gone_account(
         return Ok(Applied::UnknownCustomer);
     }
     tracing::warn!(subscription = %subscription, "subscription for a deleted account: cancelling and refunding it at Stripe");
+    cancel_and_refund(subscription, tx).await?;
+    Ok(Applied::CancelledForGoneAccount)
+}
+
+async fn cancel_and_refund(subscription: &str, tx: &mut PgConnection) -> topcoat::Result<()> {
     let job = CancelStripeSubscription {
-        subscription: subscription.clone(),
+        subscription: subscription.to_string(),
         refund: true,
     };
     enqueue(&job, &mut *tx).await?;
-    Ok(Applied::CancelledForGoneAccount)
+    Ok(())
 }
 
 fn refusal(before: &Subscription, at: OffsetDateTime, snapshot: Snapshot) -> Option<Applied> {
@@ -226,47 +228,6 @@ fn transitions(before: Option<&Subscription>, after: &SubscriptionState) -> Vec<
         ));
     }
     kinds
-}
-
-async fn apply_invoice(
-    env: &Env<'_>,
-    subscription: &str,
-    paid: bool,
-    at: OffsetDateTime,
-    tx: &mut PgConnection,
-) -> topcoat::Result<Applied> {
-    if query_lock_customer_of_subscription(subscription, &mut *tx)
-        .await?
-        .is_none()
-    {
-        return Ok(Applied::UnknownSubscription);
-    }
-    let Some(before) = query_lock_subscription(subscription, &mut *tx).await? else {
-        return Ok(Applied::UnknownSubscription);
-    };
-    if let Some(refused) = refusal(&before, at, Snapshot::AsSent) {
-        return Ok(refused);
-    }
-    let status = match (paid, before.status) {
-        (true, SubscriptionStatus::PastDue) if before.ends_at.is_some() => {
-            SubscriptionStatus::Cancelling
-        }
-        (true, SubscriptionStatus::PastDue) => SubscriptionStatus::Active,
-        (true, status) => status,
-        (false, _) => SubscriptionStatus::PastDue,
-    };
-    query_update_subscription_status(before.id, status, at, &mut *tx).await?;
-    if !paid && before.status != SubscriptionStatus::PastDue {
-        log(
-            env,
-            before.user_id,
-            AccountEventKind::Billing(BillingEventKind::PaymentFailed),
-            EventDetail::of_row(&before),
-            &mut *tx,
-        )
-        .await?;
-    }
-    Ok(Applied::Changed)
 }
 
 #[cfg(test)]

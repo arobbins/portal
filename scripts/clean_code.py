@@ -8,7 +8,7 @@ SRC = ROOT / "src"
 
 MAX_FUNCTION_LINES = 40
 MAX_VIEW_LINES = 75
-MAX_FILE_LINES = 275
+MAX_FILE_LINES = 270
 
 VIEW_ATTRIBUTES = ("#[component", "#[page", "#[layout")
 INFRASTRUCTURE = (

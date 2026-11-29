@@ -26,7 +26,7 @@ The automated rules (`scripts/clean_code.py`, which `check_conventions.py`,
 |---|---|
 | Plain function length | ≤ `MAX_FUNCTION_LINES` (40): extract named helpers |
 | Component / page length | ≤ `MAX_VIEW_LINES` (75): extract child components |
-| File length before tests | ≤ `MAX_FILE_LINES` (275): split by responsibility (`token_routes.rs`, `token_fields.rs`, `auth/pages/password_routes.rs` are the pattern) |
+| File length before tests | ≤ `MAX_FILE_LINES` (270): split by responsibility (`token_routes.rs`, `token_fields.rs`, `auth/pages/password_routes.rs` are the pattern) |
 | Actions take `cx` or the session | take `env: &Env` + `Caller`; ceremony state goes behind a trait (`PasskeySession`) |
 | `now_utc()` outside `env.rs` | `env.now()` / `app.clock.now()` (tests use `Clock::Fixed`) |
 | `context::<…>` outside `web/` | `web::app(cx)`, `env(cx)`, `config(cx)` |
