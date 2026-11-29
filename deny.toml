@@ -8,7 +8,6 @@ ignore = [
     { id = "RUSTSEC-2023-0071", reason = "rsa has no fixed release; webauthn-rs only verifies RSA signatures with public keys, and the attack needs a private-key operation" },
     { id = "RUSTSEC-2026-0235", reason = "rkyv is a build-time dependency of lightningcss (build.rs) and never reads untrusted archives" },
     { id = "RUSTSEC-2026-0592", reason = "Url::origin() is only called on APP_BASE_URL (src/config.rs); remove once url 2.5.9 passes the 3-day publish age" },
-    { id = "RUSTSEC-2026-0594", reason = "the server never forks and sets no private cookies; remove once cookie 0.18.3 passes the 3-day publish age" },
 ]
 
 [licenses]
@@ -36,7 +35,51 @@ allow = [
 ignore = true
 
 [bans]
-multiple-versions = "allow"
+multiple-versions = "deny"
+skip = [
+    "ahash@0.7.8",
+    "base64@0.21.7",
+    "base64@0.22.1",
+    "block-buffer@0.10.4",
+    "constant_time_eq@0.4.2",
+    "cpufeatures@0.2.17",
+    "crypto-common@0.1.7",
+    "digest@0.10.7",
+    "getrandom@0.2.17",
+    "getrandom@0.3.4",
+    "hashbrown@0.12.3",
+    "hashbrown@0.14.5",
+    "hashbrown@0.15.5",
+    "hkdf@0.12.4",
+    "hmac@0.12.1",
+    "matchit@0.8.4",
+    "r-efi@5.3.0",
+    "rand@0.8.6",
+    "rand@0.9.4",
+    "rand_chacha@0.3.1",
+    "rand_chacha@0.9.0",
+    "rand_core@0.6.4",
+    "rand_core@0.9.5",
+    "redox_syscall@0.5.18",
+    "sha1@0.10.6",
+    "sha2@0.10.9",
+    "syn@1.0.109",
+    "syn@2.0.117",
+    "synstructure@0.13.2",
+    "thiserror@1.0.69",
+    "thiserror-impl@1.0.69",
+    "tower-http@0.6.11",
+    "windows-sys@0.48.0",
+    "windows-sys@0.52.0",
+    "windows-targets@0.48.5",
+    "windows_aarch64_gnullvm@0.48.5",
+    "windows_aarch64_msvc@0.48.5",
+    "windows_i686_gnu@0.48.5",
+    "windows_i686_msvc@0.48.5",
+    "windows_x86_64_gnu@0.48.5",
+    "windows_x86_64_gnullvm@0.48.5",
+    "windows_x86_64_msvc@0.48.5",
+]
 wildcards = "deny"
 
 [sources]
