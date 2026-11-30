@@ -119,9 +119,16 @@ def enum_variants(code, name):
     return set(re.findall(r"^\s*(\w+)\s*(?:[,({]|$)", body, re.M))
 
 
-def listing_problems(path, lines):
+def code_before_tests(path):
+    if is_test_file(path):
+        return ""
+    text = path.read_text()
+    match = TEST_MODULE.search(text)
+    return text[: match.start()] if match else text
+
+
+def listing_problems(path, code):
     name = relative(path)
-    code = "\n".join(lines)
     for listed in LISTED_ALL.finditer(code):
         owners = list(re.finditer(r"^impl(?:<[^>]*>)? (\w+) \{", code[: listed.start()], re.M))
         variants = owners and enum_variants(code, owners[-1].group(1))
@@ -138,7 +145,7 @@ def problems():
         lines = production_lines(path)
         found.extend(size_problems(path, lines))
         found.extend(boundary_problems(path, lines))
-        found.extend(listing_problems(path, lines))
+        found.extend(listing_problems(path, code_before_tests(path)))
     return found
 
 

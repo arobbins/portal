@@ -54,6 +54,32 @@ const HOUR: u64 = 60;
 const DAY: u64 = 24 * HOUR;
 
 impl Limit {
+    #[cfg(test)]
+    pub(super) const ALL: [Self; 22] = [
+        Self::PasswordSubmissionsByIp,
+        Self::EmailRequestsByIp,
+        Self::PasskeyChallengesByIp,
+        Self::EmailsToAddress,
+        Self::SecurityEmailsToAddress,
+        Self::ApiCallsByToken,
+        Self::FailedLoginsByAccountAndIp,
+        Self::FailedLoginsByAccount,
+        Self::FailedSecondFactorsByAccount,
+        Self::FailedApiAuthByIp,
+        Self::FeedbackByToken,
+        Self::FeedbackByConnection,
+        Self::FeedbackByAccount,
+        Self::ExportsByAccount,
+        Self::BillingSessionsByAccount,
+        Self::PlanListsByIp,
+        Self::ApiCallsByApp,
+        Self::ClientRegistrationsByIp,
+        Self::AuthorizationStartsByIp,
+        Self::TokenRequestsByClientAndIp,
+        Self::TokenRequestsByIp,
+        Self::ReactivationsByAccount,
+    ];
+
     pub(super) const fn rule(self) -> Rule {
         match self {
             Self::PasswordSubmissionsByIp => rule(10, MINUTE),

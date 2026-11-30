@@ -591,4 +591,12 @@ mod tests {
             3
         );
     }
+
+    #[test]
+    fn every_limit_keeps_its_hits_in_its_own_bucket() {
+        let buckets: std::collections::HashSet<_> =
+            Limit::ALL.into_iter().map(Limit::bucket).collect();
+
+        assert_eq!(buckets.len(), Limit::ALL.len());
+    }
 }

@@ -54,3 +54,7 @@ paths:
   account, taken in one transaction so a refused account check gives the
   sender's slot back (`allow_feedback`; see `api-feedback.md`). Data exports: 5 per hour per
   account, counted after re-authentication (`allow_export`; `data-export.md`).
+- Others (`limit.rs` is the full table; `Limit::ALL` lists every one):
+  passkey challenges 30/min per IP, plan lists 60/min per IP, billing
+  sessions 10/hour per account, email reactivations 3/hour per account, and
+  600 calls per minute per connected app.
