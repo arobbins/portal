@@ -11,7 +11,7 @@ use crate::api_tokens::testing::issue_token;
 use crate::auth::actions::{ChangePassword, change_password};
 use crate::auth::queries::{NewUserToken, query_insert_user_token};
 use crate::devices::lifecycle::{SignInMethod, keep_device, start_device};
-use crate::env::App;
+use crate::env::{App, Clock};
 use crate::ids::UserId;
 use crate::oauth::testing::{app_still_works, connect_test_app};
 use crate::two_factor::actions::{
@@ -241,6 +241,10 @@ const WRONG_CODE_LINK: &str = "a-reset-token-for-a-wrong-code";
 
 async fn with_two_factor(email: &str, db: &PgPool) -> (Arc<User>, String, Vec<String>) {
     let app = App::for_tests(db.clone());
+    let app = App {
+        clock: Clock::Fixed(app.clock.now()),
+        ..app
+    };
     let env = app.env(None);
     let user = active_user(email, db).await;
     let secret = new_secret();
