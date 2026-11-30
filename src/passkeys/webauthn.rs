@@ -6,10 +6,10 @@ use tower_sessions::Session;
 use uuid::Uuid;
 use webauthn_rs::prelude::{CredentialID, Url, Webauthn, WebauthnBuilder};
 
-use crate::app::SITE_NAME;
 use crate::config::Config;
 use crate::env::{App, is_within};
 use crate::passkeys::queries::query_list_passkeys;
+use crate::site::SITE_NAME;
 use crate::user::model::User;
 
 const CEREMONY_LIFETIME: time::Duration = time::Duration::minutes(10);

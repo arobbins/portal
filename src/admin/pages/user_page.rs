@@ -16,13 +16,13 @@ use crate::action::ActionProblem;
 use crate::activity::pages::activity_card::activity_list;
 use crate::admin::actions::{TargetUser, UserOverview, get_user};
 use crate::admin::sections::AdminSection;
-use crate::app::page_title;
 use crate::components::card::{CardHeadingLevel, card, card_body, card_header};
 use crate::components::notice::notice;
 use crate::components::property_list::{PropertyTag, property, property_list};
 use crate::components::tone::Tone;
 use crate::deliverability::model::EmailDelivery;
 use crate::flash::{Flash, flash_toast, flash_toasts, take_flash};
+use crate::site::page_title;
 use crate::utils::count;
 use crate::web::env;
 

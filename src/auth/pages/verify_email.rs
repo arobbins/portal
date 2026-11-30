@@ -10,7 +10,6 @@ use topcoat::{
     view::{View, ViewExt, view},
 };
 
-use crate::app::page_title;
 use crate::auth::actions::{NewPassword, link_is_valid, link_payload, set_password_from_link};
 use crate::auth::handoff::{Handoff, keep_handoff_alive, remember_handoff};
 use crate::auth::links::TokenPurpose;
@@ -23,6 +22,7 @@ use crate::devices::lifecycle::SignInMethod;
 use crate::flash::{Flash, set_flash};
 use crate::layout::page_heading::page_heading;
 use crate::passkeys::pages::passkey_setup::after_password_sign_in;
+use crate::site::page_title;
 use crate::web::{env, session};
 
 const PURPOSE: TokenPurpose = TokenPurpose::EmailVerification;

@@ -13,11 +13,11 @@ use crate::action::ForPage;
 use crate::admin::actions::{LOG_ENTRIES_SHOWN, list_admin_log};
 use crate::admin::queries::LogEntry;
 use crate::admin::sections::AdminSection;
-use crate::app::page_title;
 use crate::auth::session::viewer_zone;
 use crate::components::table::{
     Column, TableLayout, table, table_cell, table_row, table_row_heading,
 };
+use crate::site::page_title;
 use crate::web::env;
 
 const SERVER_CONSOLE: &str = "Server console";

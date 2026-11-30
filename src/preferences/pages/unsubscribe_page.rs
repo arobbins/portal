@@ -14,13 +14,13 @@ use topcoat::{
 };
 
 use crate::action::ActionProblem;
-use crate::app::page_title;
 use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::form::{FormVariant, form, form_actions};
 use crate::layout::page_heading::page_heading;
 use crate::preferences::actions::{
     TopicChoice, UnsubscribeProblem, check_unsubscribe_link, set_topic_from_link,
 };
+use crate::site::page_title;
 use crate::web::{env, redisplay};
 
 path_param!(token);

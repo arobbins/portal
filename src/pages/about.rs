@@ -6,8 +6,8 @@ use topcoat::{
     view::{View, view},
 };
 
-use crate::app::page_title;
 use crate::layout::page_heading::page_heading;
+use crate::site::page_title;
 
 #[page("/about", with(Metadata::new().title(page_title("About"))))]
 pub async fn about_page(cx: &Cx) -> Result<impl View> {

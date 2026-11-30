@@ -8,8 +8,8 @@ use topcoat::{
 
 use super::policy_text::{PRIVACY_TEXT, TERMS_TEXT, policy_text};
 use crate::action::{ForPage, browser_caller};
-use crate::app::page_title;
 use crate::layout::page_heading::page_heading;
+use crate::site::page_title;
 use crate::terms::actions::note_terms_shown;
 use crate::terms::version::CURRENT_TERMS;
 use crate::web::env;

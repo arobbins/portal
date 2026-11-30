@@ -10,20 +10,20 @@ use topcoat::{
     view::{View, component, view},
 };
 
+use crate::account::area::AccountArea;
 use crate::account::pages::account_shell::account_shell;
 use crate::account::pages::devices_page::devices_page;
 use crate::account::pages::section_header::{SubPage, section_header};
 use crate::account::pages::sign_in_page::sign_in_page;
-use crate::account::area::AccountArea;
 use crate::account::tabs::{AccountPage, AccountTab};
 use crate::api_tokens::pages::developer_tab::developer_tab;
-use crate::app::page_title;
 use crate::auth::session::require_user;
 use crate::billing::pages::invoices_page::invoices_page;
 use crate::billing::pages::plan_page::plan_page;
 use crate::preferences::pages::notifications_page::notifications_page;
 use crate::preferences::pages::time_zone_page::time_zone_page;
 use crate::profile::pages::profile_tab::profile_tab;
+use crate::site::page_title;
 use crate::user::model::User;
 
 path_param!(pub tab);

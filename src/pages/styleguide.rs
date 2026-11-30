@@ -28,9 +28,9 @@ use topcoat::{
     view::{Child, View, component, view},
 };
 
-use crate::app::page_title;
 use crate::layout::docs_sidebar::{DocsNavGroup, DocsNavLink, docs_sidebar};
 use crate::layout::page_heading::{PageHeadingVariant, page_heading};
+use crate::site::page_title;
 
 const GROUPS: &[(&str, &[&str])] = &[
     (

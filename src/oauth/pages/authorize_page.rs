@@ -24,7 +24,6 @@ use crate::action::{
     require_entitled_browser_caller,
 };
 use crate::api::scope::ApiScope;
-use crate::app::page_title;
 use crate::auth::handoff::{Handoff, with_handoff};
 use crate::auth::password::CURRENT_PASSWORD_FIELD;
 use crate::auth::reauth::{return_passkey_proof, take_passkey_proof};
@@ -37,6 +36,7 @@ use crate::oauth::queries::RequestRow;
 use crate::oauth::redirect::return_host;
 use crate::permission::Permission;
 use crate::routes::LOGIN_PATH;
+use crate::site::page_title;
 use crate::web::{env, redisplay, session};
 
 pub const SCOPE_FIELD: &str = "scope";

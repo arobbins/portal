@@ -12,7 +12,6 @@ use topcoat::{
 
 use crate::account::tabs::AccountPage;
 use crate::action::{ActionProblem, page_status};
-use crate::app::page_title;
 use crate::auth::actions::{ConfirmEmailProblem, confirm_email_change, pending_email_change};
 use crate::auth::links::TokenPurpose;
 use crate::auth::pages::expired_link::expired_link;
@@ -21,6 +20,7 @@ use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
 use crate::flash::{Flash, set_flash};
 use crate::layout::page_heading::page_heading;
+use crate::site::page_title;
 use crate::web::{app, env, redisplay, session};
 
 path_param!(token);

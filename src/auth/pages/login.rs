@@ -13,7 +13,6 @@ use topcoat::{
 
 use super::switch_link::switch_link;
 use crate::action::{ActionProblem, page_status};
-use crate::app::page_title;
 use crate::auth::actions::{EMAIL_FIELD, SignIn, SignInProblem, sign_in_with_password};
 use crate::auth::handoff::{handoff_param, remember_handoff, with_handoff};
 use crate::auth::pages::register::register_page;
@@ -29,6 +28,7 @@ use crate::devices::lifecycle::SignInMethod;
 use crate::flash::{Flash, flash_toast, flash_toasts, take_flash};
 use crate::layout::page_heading::page_heading;
 use crate::passkeys::pages::passkey_setup::after_password_sign_in;
+use crate::site::page_title;
 use crate::two_factor::actions::needs_second_factor;
 use crate::two_factor::challenge::{begin_second_factor, end_second_factor};
 use crate::two_factor::pages::challenge_page::two_factor_page;

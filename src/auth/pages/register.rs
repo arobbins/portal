@@ -16,7 +16,6 @@ use super::link_sent::{link_sent_notice, remember_link_sent_to, take_link_sent_t
 use super::login::login_page;
 use super::switch_link::switch_link;
 use crate::action::{ActionProblem, page_status};
-use crate::app::page_title;
 use crate::auth::actions::{EMAIL_FIELD, Register, RegisterProblem, register};
 use crate::auth::handoff::{Handoff, handoff_param, keep_handoff_alive, with_handoff};
 use crate::auth::links::TokenPurpose;
@@ -27,6 +26,7 @@ use crate::components::form::{
 };
 use crate::flash::{Flash, set_flash, take_flash};
 use crate::layout::page_heading::page_heading;
+use crate::site::page_title;
 use crate::terms::pages::terms_pages::{privacy_page, terms_page};
 use crate::user::name::NAME_FIELD;
 use crate::web::{env, redisplay, session};

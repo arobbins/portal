@@ -3,8 +3,8 @@ use qrcode::QrCode;
 use qrcode::render::svg;
 use totp_rs::{Algorithm, Builder, Secret, Totp};
 
-use crate::app::SITE_NAME;
 use crate::secret::random_base62;
+use crate::site::SITE_NAME;
 
 pub const RECOVERY_CODE_COUNT: usize = 10;
 pub const RECOVERY_CODE_LENGTH: usize = 10;

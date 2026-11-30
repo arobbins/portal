@@ -17,6 +17,7 @@ use topcoat::metadata::Metadata;
 use crate::assets::{PASSKEYS_SCRIPT, STYLESHEET, THEME_SCRIPT, TIME_ZONE_SCRIPT};
 use crate::env::App;
 use crate::pages::not_found::not_found_page;
+use crate::site::{SITE_NAME, page_title};
 use crate::web::globals;
 use topcoat::router::TrustedProxies;
 
@@ -34,12 +35,6 @@ pub fn router(app: App, assets: AssetBundle) -> Router {
 #[page(* "/{*rest}", with(Metadata::new().title(page_title("Page not found"))))]
 async fn unknown_page(cx: &Cx) -> Result<()> {
     Err(not_found().into())
-}
-
-pub const SITE_NAME: &str = "Webserver";
-
-pub fn page_title(title: &str) -> String {
-    format!("{title} · {SITE_NAME}")
 }
 
 #[layout("/", with(Metadata::new().title(SITE_NAME)))]

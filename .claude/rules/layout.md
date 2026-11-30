@@ -11,8 +11,15 @@ paths:
   (`server/cleanup.rs`) and starts workers. Features plug in there; besides
   it, only `web/middleware.rs` (`inject_globals`), `api/v1/*.rs` (one route
   file per feature) and `api/auth.rs` (bearer lookup) may import a feature.
-- `src/app.rs` writes `unknown_page` out by hand instead of using
-  `not_found!`, because `not_found!` can't take `with(...)` (its own title).
+- `src/app.rs` is the page router (only `src/server/` imports it); it
+  writes `unknown_page` out by hand instead of using `not_found!`, because
+  `not_found!` can't take `with(...)` (its own title).
+- **Leaves** (nearly every feature imports them, so one import back closes
+  a cycle through all of them): `src/site.rs` (`SITE_NAME`, `page_title`)
+  imports nothing from the crate; `src/account/tabs.rs` (`AccountTab`,
+  `AccountPage`, `AccountSection`) only `routes`. `AccountArea`, which
+  needs `AdminSection`, lives in `src/account/area.rs`, and
+  `admin/sections.rs` never imports `account`. `clean_code.py` enforces all three.
 - `src/seed.rs` (`webserver seed`) refuses any database not named `*_test`.
 - `src/health.rs` (`/healthz`, `/readyz`) is plain axum, outside sessions and
   the canonical-host redirect.

@@ -16,12 +16,12 @@ use super::admin_access::{
 };
 use crate::action::ActionProblem;
 use crate::admin::actions::{ConfirmAdmin, confirm_admin};
-use crate::app::page_title;
 use crate::auth::pages::reauth_field::reauth_field;
 use crate::auth::reauth::{ReauthProblem, return_passkey_proof, take_passkey_proof};
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
 use crate::layout::page_heading::page_heading;
+use crate::site::page_title;
 use crate::web::{env, redisplay, session};
 
 struct AdminConfirmFailed {

@@ -14,7 +14,6 @@ use topcoat::{
 use super::link_sent::{link_sent_notice, remember_link_sent_to, take_link_sent_to};
 use super::switch_link::switch_link;
 use crate::action::{ActionProblem, page_status};
-use crate::app::page_title;
 use crate::auth::actions::{
     EMAIL_FIELD, RequestPasswordReset, ResetRequestProblem, request_password_reset,
 };
@@ -27,6 +26,7 @@ use crate::components::form::{
 };
 use crate::flash::{Flash, set_flash, take_flash};
 use crate::layout::page_heading::page_heading;
+use crate::site::page_title;
 use crate::web::{env, redisplay, session};
 
 const FLASHES: &[Flash] = &[Flash::ResetLinkSent];

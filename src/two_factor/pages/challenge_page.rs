@@ -14,7 +14,6 @@ use topcoat::{
 };
 
 use crate::action::{ActionProblem, page_status};
-use crate::app::page_title;
 use crate::auth::session::sign_in;
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{
@@ -23,6 +22,7 @@ use crate::components::form::{
 use crate::layout::page_heading::page_heading;
 use crate::passkeys::pages::passkey_setup::after_password_sign_in;
 use crate::routes::LOGIN_PATH;
+use crate::site::page_title;
 use crate::two_factor::actions::{CODE_FIELD, SecondFactorProblem, verify_second_factor};
 use crate::two_factor::challenge::{end_second_factor, pending_user};
 use crate::web::{env, redisplay, session};

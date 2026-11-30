@@ -13,7 +13,6 @@ use topcoat::{
 use super::link_password_failure::{CodeUsedUpLink, LinkPasswordFailed, link_password_failed};
 use super::reset_request::reset_request_page;
 use crate::action::{ActionProblem, page_status};
-use crate::app::page_title;
 use crate::auth::actions::{
     LinkPasswordProblem, LinkState, NewPassword, link_state, set_password_from_link,
 };
@@ -25,6 +24,7 @@ use crate::devices::lifecycle::SignInMethod;
 use crate::flash::{Flash, set_flash};
 use crate::layout::page_heading::page_heading;
 use crate::routes::ACCOUNT_PATH;
+use crate::site::page_title;
 use crate::web::{env, session};
 
 const PURPOSE: TokenPurpose = TokenPurpose::PasswordReset;

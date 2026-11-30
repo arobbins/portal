@@ -13,9 +13,9 @@ use crate::account::tabs::AccountSection;
 use crate::api::catalog::{Endpoint, HttpMethod, VERSION, common_errors, groups};
 use crate::api::registry::endpoints;
 use crate::api::v1::docs::openapi_document;
-use crate::app::page_title;
 use crate::components::tone::Tone;
 use crate::layout::docs_sidebar::{DocsNavGroup, DocsNavLink, docs_sidebar};
+use crate::site::page_title;
 use crate::web::config;
 use endpoints::endpoint_section;
 use guides::{

@@ -10,12 +10,12 @@ use super::admin_access::require_admin;
 use super::admin_shell::admin_shell;
 use crate::action::ForPage;
 use crate::admin::sections::AdminSection;
-use crate::app::page_title;
 use crate::auth::session::viewer_zone;
 use crate::components::table::{
     Column, TableLayout, table, table_cell, table_row, table_row_heading,
 };
 use crate::feedback::actions::{FEEDBACK_SHOWN, FeedbackView, list_api_feedback};
+use crate::site::page_title;
 use crate::web::env;
 
 #[page("/admin/feedback", with(Metadata::new().title(page_title("API feedback"))))]

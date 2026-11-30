@@ -14,7 +14,6 @@ use super::plan_offers::plan_offers;
 use super::pricing_periods::{offer_prices, picked_period};
 use super::routes::take_billing_problem;
 use crate::action::browser_caller;
-use crate::app::page_title;
 use crate::billing::actions::{
     Billing, BillingPage, PlanPrice, UNAVAILABLE, get_billing, list_plans,
 };
@@ -25,6 +24,7 @@ use crate::components::card::{card, card_body, card_header};
 use crate::components::notice::notice;
 use crate::components::tone::Tone;
 use crate::layout::page_heading::page_heading;
+use crate::site::page_title;
 use crate::web::env;
 
 const CURRENT_PLAN: &str = "Current plan";

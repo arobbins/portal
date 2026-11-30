@@ -38,6 +38,7 @@ mod scratch_databases;
 mod secret;
 mod seed;
 mod server;
+mod site;
 mod sql_console;
 #[cfg(test)]
 mod state_machines;

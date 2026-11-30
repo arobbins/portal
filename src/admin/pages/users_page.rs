@@ -14,7 +14,6 @@ use super::user_view::UserRow;
 use crate::action::ForPage;
 use crate::admin::actions::{FindUsers, UserSort, list_users};
 use crate::admin::sections::AdminSection;
-use crate::app::page_title;
 use crate::components::badge::badge;
 use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::form::{form, form_actions, form_field};
@@ -24,6 +23,7 @@ use crate::components::table::{
 };
 use crate::flash::{Flash, flash_toast, flash_toasts, take_flash};
 use crate::listing::{ListQuery, SortKey};
+use crate::site::page_title;
 use crate::web::env;
 
 const FLASHES: &[Flash] = &[Flash::UserDeleted];

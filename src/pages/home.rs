@@ -8,9 +8,9 @@ use topcoat::{
     view::{View, view},
 };
 
-use crate::app::{SITE_NAME, page_title};
 use crate::components::button::{ButtonVariant, button};
 use crate::pages::api_docs::api_docs_page;
+use crate::site::{SITE_NAME, page_title};
 
 #[page("/", with(Metadata::new().title(page_title("Home"))))]
 pub async fn home_page(cx: &Cx) -> Result<impl View> {

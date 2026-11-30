@@ -13,10 +13,10 @@ use crate::api::openapi::without_meta;
 use crate::api::problem::{no_store, or_internal_error};
 use crate::api::scope::TokenAudience;
 use crate::api::tool::{Tool, ToolOutcome};
-use crate::app::SITE_NAME;
 use crate::env::Env;
 use crate::routes::PROTECTED_RESOURCE_METADATA_PATH;
 use crate::server::tools::{feedback_tool, tools};
+use crate::site::SITE_NAME;
 use crate::web::env;
 use rpc::{McpResponse, RpcError, from_api, internal_error, rpc_error, rpc_result};
 

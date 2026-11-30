@@ -11,12 +11,12 @@ use crate::api::catalog::TITLE;
 use crate::api::problem::ApiFailure;
 use crate::api::registry::endpoints;
 use crate::api::v1::docs::openapi_document;
-use crate::app::SITE_NAME;
 use crate::billing::api::GetBillingAction;
 use crate::entitlement::Feature;
 use crate::mcp::{PROTOCOL_VERSION, mcp_endpoint};
 use crate::pages::api_docs::api_docs_page;
 use crate::server::tools::feedback_tool;
+use crate::site::SITE_NAME;
 use crate::web::app;
 
 fn endpoint_lines() -> Vec<String> {

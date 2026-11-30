@@ -14,7 +14,6 @@ use tower_sessions::Session;
 
 use crate::account::tabs::AccountSection;
 use crate::action::{ForPage, require_browser_caller};
-use crate::app::page_title;
 use crate::auth::handoff::destination_after_sign_in;
 use crate::auth::session::require_user;
 use crate::components::button::{ButtonType, ButtonVariant, button};
@@ -26,6 +25,7 @@ use crate::passkeys::actions::passkey_prompt_due;
 use crate::passkeys::actions::{PromptAnswer, answer_passkey_prompt};
 use crate::passkeys::pages::passkeys_card::ADD_ERROR_ID;
 use crate::passkeys::prompt_grant::{grant_passkey_prompt, passkey_prompt_granted};
+use crate::site::page_title;
 use crate::user::model::User;
 use crate::web::{app, env, session};
 

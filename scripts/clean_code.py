@@ -29,8 +29,9 @@ FN = re.compile(r"^\s*(?:pub(?:\([\w:]+\))? )?(?:async )?fn (\w+)")
 COMPOSITION = {"src/web/middleware.rs", "src/api/auth.rs"}
 COMPOSITION_FOLDERS = ("src/api/v1/",)
 VIEW_FILE = re.compile(r"_(tab|card|dialog)\.rs$")
-LEAVES = {"src/account/tabs.rs": ("routes",)}
+LEAVES = {"src/account/tabs.rs": ("routes",), "src/site.rs": ()}
 NEVER_IMPORTS = {"src/admin/sections.rs": ("account",)}
+ROUTER_USERS = ("src/server/",)
 TEST_MODULE = re.compile(r"^#\[cfg\(test\)\]\n(?:pub )?mod tests", re.M)
 
 
@@ -142,6 +143,8 @@ def boundary_problems(path, lines):
             allowed = ", ".join(f"`crate::{leaf}`" for leaf in LEAVES[name])
             rule = f"may import only {allowed}" if allowed else "must import nothing from the crate"
             yield f"{name}: most of the app imports this file, so it {rule}, not `crate::{module}` (that import closes a cycle through every feature)"
+    if re.search(r"\bcrate::app\b", code) and not name.startswith(ROUTER_USERS):
+        yield f"{name}: `app` is the page router; take `SITE_NAME` / `page_title` from `crate::site`"
     if module_of(path) in INFRASTRUCTURE and name not in COMPOSITION and not name.startswith(COMPOSITION_FOLDERS):
         for feature in FEATURES:
             if re.search(rf"\bcrate::{feature}\b", code):

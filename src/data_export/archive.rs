@@ -6,7 +6,7 @@ use zip::{CompressionMethod, ZipWriter};
 
 use super::dataset::Dataset;
 use super::datasets::LEFT_OUT;
-use crate::app::SITE_NAME;
+use crate::site::SITE_NAME;
 
 pub const README: &str = "README.txt";
 
