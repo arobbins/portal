@@ -30,8 +30,7 @@ pub async fn deliver_webhook(browser: &mut Browser, body: &str, secret: &str) ->
 }
 
 pub fn assets() -> AssetBundle {
-    AssetBundle::load_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/target/debug/assets"))
-        .expect("missing asset bundle: run `topcoat asset bundle` before `cargo test`")
+    crate::assets::bundle_for_tests()
 }
 
 pub struct Browser {

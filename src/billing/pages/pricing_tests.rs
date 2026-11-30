@@ -2,7 +2,6 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use serde_json::json;
 use sqlx::PgPool;
-use topcoat::asset::AssetBundle;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer};
 
@@ -10,8 +9,7 @@ use crate::billing::testing::{FakeStripe, price, price_every};
 use crate::server::router::router;
 
 async fn pricing_html(db: PgPool, stripe: &FakeStripe, path: &str) -> String {
-    let assets = AssetBundle::load_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/target/debug/assets"))
-        .expect("missing asset bundle: run `topcoat asset bundle` before `cargo test`");
+    let assets = crate::assets::bundle_for_tests();
     let app =
         router(stripe.app(&db), assets).layer(SessionManagerLayer::new(MemoryStore::default()));
     let request = Request::get(path)

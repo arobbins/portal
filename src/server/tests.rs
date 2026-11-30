@@ -8,7 +8,6 @@ use axum::{
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use std::net::SocketAddr;
-use topcoat::asset::AssetBundle;
 use tower::ServiceExt;
 use tower_sessions::MemoryStore;
 use tower_sessions::SessionManagerLayer;
@@ -22,8 +21,7 @@ fn test_app() -> Router {
 }
 
 pub(super) fn test_app_with(db: PgPool) -> Router {
-    let assets = AssetBundle::load_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/target/debug/assets"))
-        .expect("missing asset bundle: run `topcoat asset bundle` before `cargo test`");
+    let assets = crate::assets::bundle_for_tests();
 
     router(App::for_tests(db), assets).layer(SessionManagerLayer::new(MemoryStore::default()))
 }
