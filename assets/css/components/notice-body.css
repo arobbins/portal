@@ -1,0 +1,16 @@
+.a-notice-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.a-notice-body__message {
+  margin-block: 0;
+}
+
+.a-notice-body__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}

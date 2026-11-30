@@ -15,6 +15,7 @@
 @import "./components/button.css";
 @import "./components/form.css";
 @import "./components/notice.css";
+@import "./components/notice-body.css";
 @import "./components/property-list.css";
 @import "./components/toaster.css";
 @import "./components/modal.css";

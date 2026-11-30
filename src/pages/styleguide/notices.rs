@@ -5,7 +5,9 @@ use topcoat::{
 };
 
 use super::styleguide_section;
+use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::notice::notice;
+use crate::components::notice_body::notice_body;
 use crate::components::tone::Tone;
 
 #[component]
@@ -26,6 +28,18 @@ pub async fn notices_section(cx: &Cx) -> Result<impl View> {
             notice(
                 tone: Tone::Warning,
                 "This passkey only exists on one device. Add a second passkey so you can still sign in if you lose it. Longer messages wrap onto several lines, and the icon stays next to the first line."
+            )
+            notice(
+                tone: Tone::Info,
+                notice_body(
+                    message: "With actions: the message and its buttons share one row.",
+                    <a href="#notices">"Read more"</a>
+                    button(
+                        variant: ButtonVariant::Secondary,
+                        size: ButtonSize::Sm,
+                        "Dismiss"
+                    )
+                )
             )
         )
     })

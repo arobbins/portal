@@ -49,9 +49,9 @@ paths:
   `property_list` + `property` (name, badge tags, description, detail and
   actions: lists of fields, passkeys, tokens), `code_panel` + `code_block`
   (dark code with a copy button; `language: CodeLanguage::Json | Shell`
-  highlights it on the server via `src/syntax.rs`, its `<pre>` is focusable so keyboards can scroll it, `line_numbers: true`
+  highlights it on the server via `src/syntax.rs`, its `<pre>` is focusable, `line_numbers: true`
   adds CSS-only line numbers that are never copied; its Copy button is
   its own small dark-panel button on purpose, because `button` variants are
   styled for light surfaces, while `copy_field` uses a Secondary `button`),
   `toaster` (`persistent: true` keeps it open until its own buttons close it), `modal` (`locked: $(…)` sets `closedby="none"`), `confirm_dialog`
-  (destructive confirmations), `notice`, `icon`, `theme_switcher`. Use these before writing page-specific markup.
+  (destructive confirmations), `notice`, `notice_body` (a message and its buttons inside a notice), `icon`, `theme_switcher`. Use these before writing page-specific markup.

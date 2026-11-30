@@ -1,16 +1,3 @@
-.p-terms-toast {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-}
-
-.p-terms-toast__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
 .p-policy__updated {
   margin-bottom: var(--space-8);
 }

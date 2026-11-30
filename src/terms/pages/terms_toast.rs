@@ -9,6 +9,7 @@ use topcoat::{
 use super::terms_pages::terms_page;
 use super::terms_routes::dismiss_terms_notice;
 use crate::components::button::{ButtonSize, ButtonType, ButtonVariant, button};
+use crate::components::notice_body::notice_body;
 use crate::components::toaster::toaster;
 use crate::components::tone::Tone;
 use crate::terms::actions::terms_notice_due;
@@ -31,25 +32,23 @@ pub async fn terms_toast(cx: &Cx, user: &User) -> Result<impl View> {
                 name: TERMS_TOAST,
                 tone: Tone::Info,
                 persistent: true,
-                <div class="p-terms-toast">
-                    <p>(TOAST_TEXT)</p>
-                    <div class="p-terms-toast__actions">
-                        <a href=(href!(terms_page))>"Read the Terms"</a>
-                        <form method="post" action=(href!(dismiss_terms_notice))>
-                            <input
-                                type="hidden"
-                                name="return_to"
-                                value=(return_to.as_str())
-                            >
-                            button(
-                                button_type: ButtonType::Submit,
-                                variant: ButtonVariant::Secondary,
-                                size: ButtonSize::Sm,
-                                "Dismiss"
-                            )
-                        </form>
-                    </div>
-                </div>
+                notice_body(
+                    message: TOAST_TEXT,
+                    <a href=(href!(terms_page))>"Read the Terms"</a>
+                    <form method="post" action=(href!(dismiss_terms_notice))>
+                        <input
+                            type="hidden"
+                            name="return_to"
+                            value=(return_to.as_str())
+                        >
+                        button(
+                            button_type: ButtonType::Submit,
+                            variant: ButtonVariant::Secondary,
+                            size: ButtonSize::Sm,
+                            "Dismiss"
+                        )
+                    </form>
+                )
             )
         }
     })
