@@ -34,6 +34,7 @@ mod preferences;
 mod profile;
 mod rate_limit;
 mod routes;
+mod scratch_databases;
 mod secret;
 mod seed;
 mod server;
@@ -61,6 +62,7 @@ enum Command {
     Seed,
     Sql,
     Admin,
+    ScratchDatabases,
 }
 
 impl Command {
@@ -71,6 +73,7 @@ impl Command {
             Some("seed") => Self::Seed,
             Some("sql") => Self::Sql,
             Some("admin") => Self::Admin,
+            Some("scratch-databases") => Self::ScratchDatabases,
             _ => Self::Serve,
         }
     }
@@ -91,6 +94,10 @@ async fn main() {
             admin::console::run(&config::database_url(), &args).await
         }
         Command::Sql => sql_console::run(&config::database_url(), std::env::args().nth(2)).await,
+        Command::ScratchDatabases => {
+            let args: Vec<String> = std::env::args().skip(2).collect();
+            scratch_databases::run(&config::database_url(), &args).await
+        }
     }
 }
 

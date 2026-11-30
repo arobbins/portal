@@ -28,7 +28,7 @@ database_url_for() {
 main() {
   cd "$(git rev-parse --show-toplevel)"
   local slug dev url
-  slug=${2:-$(worktree_slug)}
+  slug=$(worktree_slug)
   [[ -n "$slug" ]] || exit 0
   dev=$(dev_database_url)
   [[ -n "$dev" ]] || { echo "No DATABASE_URL in .env to derive the worktree's database from" >&2; exit 1; }
@@ -39,12 +39,7 @@ main() {
       DATABASE_URL="$url" sqlx migrate run >&2
       printf '%s\n' "$url"
       ;;
-    drop)
-      for kind in build test; do
-        DATABASE_URL=$(database_url_for "$dev" "$slug" "$kind") sqlx database drop -y >&2 || true
-      done
-      ;;
-    *) echo "usage: scripts/worktree-database.sh [build | drop [worktree slug]]" >&2; exit 2 ;;
+    *) echo "usage: scripts/worktree-database.sh [build]" >&2; exit 2 ;;
   esac
 }
 

@@ -184,7 +184,8 @@ All in this window; give the user a one-line milestone as each step finishes.
    `git revert -m 1 <sha>` backs it out), then remove the worktree (`git worktree
    unlock` first if it's locked; if it refuses because of leftover files, look at them
    first, never `--force` blindly: uncommitted `.sqlx/` files go back to the builder) and
-   branch, drop its databases (`scripts/worktree-database.sh drop <worktree folder name>`)
+   branch, drop its databases (`scripts/scratch-databases.sh drop`: every scratch
+   database whose worktree is gone)
    and run `sqlx migrate run` if it added a migration. If the branch isn't based on the current
    HEAD, rerun `check` on the merged result and revert if it's red. Never push.
    Should-fix findings become a follow-up the user decides on; they don't block.

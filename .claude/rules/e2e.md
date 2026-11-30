@@ -14,6 +14,10 @@ each run), so it never touches the dev server or dev data. A git worktree
 gets its own port, `…_<worktree>_test` database and 25% of the cores (main
 75%; `support/environment.ts`), so parallel agents never collide or overload
 the machine; override with `E2E_PORT` / `TEST_DATABASE_URL` / `E2E_WORKERS`.
+A scratch database is always `<dev db>_<slug>_test` or `_build` (slug: lowercase
+letters, digits, `_`), so `scripts/scratch-databases.sh drop` can remove it;
+two e2e servers never share one test database (emailed links name whichever
+server sent them).
 
 Run Playwright plainly (`npx playwright test … --reporter=line`): rtk
 leaves it unfiltered (its filter once hid a server that failed to start). Use the `check` skill
