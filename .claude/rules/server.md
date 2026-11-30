@@ -26,7 +26,8 @@ paths:
   Read it with `web::config(cx)` / `app.config`; build absolute URLs with `app.url(path)`.
   `APP_BASE_URL` must be a bare http(s) origin (no path but `/`, query,
   fragment or user info) and is stored as `Url::origin()` (lowercase, no
-  default port). Cookies are `Secure` when its parsed scheme is `https`. Settings are listed in
+  default port). Cookies are `Secure` when its parsed scheme is `https`.
+  `APP_SECRET` (required, at least 32 bytes) signs links in emails. Settings are listed in
   `.env.example`. Optional `SUPPORT_URL` / `STATUS_URL` (full http(s) URLs)
   add Support / System status links to the account sidebar.
 - **Security headers** (`server/security_headers.rs`): every response gets
@@ -58,5 +59,7 @@ paths:
   reaches the logs.
 - **Email**: `MAIL_TRANSPORT` = `postmark` (default; needs
   `POSTMARK_SERVER_TOKEN`, `POSTMARK_BASE_URL`, `POSTMARK_FROM_EMAIL`),
-  `log` (prints emails, including links), or `file` (writes JSON to
-  `MAIL_DIR`). Unknown values stop the server at startup.
+  `log` (prints emails, including links), or `file` (writes JSON, with
+  extra `headers`, to `MAIL_DIR`). Unknown values stop the server at
+  startup. Bounce settings (`POSTMARK_API_BASE`, `POSTMARK_WEBHOOK_*`):
+  `email-deliverability.md`.

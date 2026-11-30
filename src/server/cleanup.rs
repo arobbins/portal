@@ -5,6 +5,7 @@ use tower_sessions_sqlx_store::PostgresStore;
 use crate::api_tokens::lifecycle::delete_long_expired;
 use crate::auth::links::delete_stale_sign_ups;
 use crate::billing::{BillingCleanup, delete_expired as delete_expired_billing_records};
+use crate::deliverability::delete_old_reports;
 use crate::devices::known::forget_unseen_devices;
 use crate::devices::lifecycle::delete_stale_devices;
 use crate::env::App;
@@ -79,11 +80,12 @@ async fn run(app: &App) -> Result<(), JobError> {
         delete_expired_billing_records(app).await,
     );
     let sign_ins = steps.count("expired app sign-ins", delete_expired_sign_ins(app).await);
+    let reports = steps.count("old Postmark report ids", delete_old_reports(app).await);
     let store = PostgresStore::new(app.db.clone());
     steps.count("expired sessions", store.delete_expired().await);
 
     tracing::info!(
-        "cleanup removed {links} expired links, {sign_ups} abandoned sign-ups, {api_tokens} expired API tokens, {hits} rate-limit hits, {events} old account events, {jobs} failed jobs, {devices} signed-out devices, {known} long-unseen browsers, {feedback} old API feedback messages, {stripe_events} old Stripe event ids, {cancelled_subscriptions} old cancelled-subscription markers, {checkout_requests} old checkout requests and {sign_ins} expired app sign-in records"
+        "cleanup removed {links} expired links, {sign_ups} abandoned sign-ups, {api_tokens} expired API tokens, {hits} rate-limit hits, {events} old account events, {jobs} failed jobs, {devices} signed-out devices, {known} long-unseen browsers, {feedback} old API feedback messages, {stripe_events} old Stripe event ids, {cancelled_subscriptions} old cancelled-subscription markers, {checkout_requests} old checkout requests, {sign_ins} expired app sign-in records and {reports} old Postmark report ids"
     );
     steps.finish()
 }

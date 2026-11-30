@@ -62,6 +62,7 @@ pub fn config_for(base: &str) -> Config {
     Config::from_lookup(|key| match key {
         "APP_BASE_URL" => Some("http://localhost".to_string()),
         "MAIL_TRANSPORT" => Some("log".to_string()),
+        "APP_SECRET" => Some(crate::config::TEST_APP_SECRET.to_string()),
         "STRIPE_SECRET_KEY" => Some(SECRET_KEY.to_string()),
         "STRIPE_WEBHOOK_SECRET" => Some(WEBHOOK_SECRET.to_string()),
         "STRIPE_API_BASE" => Some(base.to_string()),

@@ -7,6 +7,7 @@ use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetReques
 use tower_http::trace::TraceLayer;
 
 use crate::auth::links::TokenPurpose;
+use crate::routes::UNSUBSCRIBE_PATH;
 
 const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 const HIDDEN: &str = "[link]";
@@ -33,6 +34,12 @@ fn request_span(request: &Request) -> tracing::Span {
 }
 
 fn logged_path(path: &str) -> Cow<'_, str> {
+    if path
+        .strip_prefix(UNSUBSCRIBE_PATH)
+        .is_some_and(|rest| rest.starts_with('/'))
+    {
+        return Cow::Owned(format!("{UNSUBSCRIBE_PATH}/{HIDDEN}"));
+    }
     TokenPurpose::ALL
         .into_iter()
         .find(|purpose| path.starts_with(&purpose.path("")))
@@ -54,6 +61,13 @@ mod tests {
             assert!(!logged.contains("secret-token"), "{}", purpose.as_str());
             assert_eq!(logged, purpose.path(HIDDEN));
         }
+    }
+
+    #[test]
+    fn an_unsubscribe_link_is_logged_without_its_signature() {
+        let logged = logged_path("/unsubscribe/usr_x.sign-in-alerts.signature");
+
+        assert_eq!(logged, "/unsubscribe/[link]");
     }
 
     #[test]

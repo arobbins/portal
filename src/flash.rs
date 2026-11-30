@@ -41,6 +41,7 @@ pub enum Flash {
     NewslettersSaved,
     TwoFactorDisabled,
     CheckoutCancelled,
+    EmailReactivated,
 }
 
 impl Flash {
@@ -72,6 +73,7 @@ impl Flash {
             Self::NewslettersSaved => "newsletters-saved",
             Self::TwoFactorDisabled => "two-factor-disabled",
             Self::CheckoutCancelled => "checkout-cancelled",
+            Self::EmailReactivated => "email-reactivated",
         }
     }
 
@@ -111,6 +113,7 @@ impl Flash {
             Self::NewslettersSaved => "Newsletter preferences saved.",
             Self::TwoFactorDisabled => "Two-factor authentication is off.",
             Self::CheckoutCancelled => "Checkout cancelled. You haven't been charged.",
+            Self::EmailReactivated => "We'll send to your address again.",
         }
     }
 }

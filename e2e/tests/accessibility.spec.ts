@@ -195,6 +195,10 @@ for (const look of LOOKS) {
     test.describe("signed out", () => {
       test.use({ allowedConsoleErrors: [/status of 40[04]/] });
 
+      test("an unsubscribe link that isn't valid", async ({ page }) => {
+        await audit.pages(page, ["/unsubscribe/not-a-link"]);
+      });
+
       test("public pages, Pricing billed yearly and monthly, and the styleguide", async ({ page }) => {
         await audit.pages(page, [
           "/",

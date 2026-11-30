@@ -9,6 +9,8 @@ pub enum EventChannel {
     Admin,
     Console,
     Stripe,
+    Postmark,
+    EmailLink,
 }
 
 impl EventChannel {
@@ -20,6 +22,8 @@ impl EventChannel {
             Self::Admin => "admin",
             Self::Console => "console",
             Self::Stripe => "stripe",
+            Self::Postmark => "postmark",
+            Self::EmailLink => "email_link",
         }
     }
 
@@ -38,6 +42,8 @@ impl EventChannel {
             ("admin", None) => Some(Self::Admin),
             ("console", None) => Some(Self::Console),
             ("stripe", None) => Some(Self::Stripe),
+            ("postmark", None) => Some(Self::Postmark),
+            ("email_link", None) => Some(Self::EmailLink),
             _ => None,
         }
     }
@@ -91,6 +97,22 @@ impl EventSource {
         Self {
             user_id,
             channel: EventChannel::Stripe,
+            app: None,
+        }
+    }
+
+    pub fn postmark(user_id: UserId) -> Self {
+        Self {
+            user_id,
+            channel: EventChannel::Postmark,
+            app: None,
+        }
+    }
+
+    pub fn email_link(user_id: UserId) -> Self {
+        Self {
+            user_id,
+            channel: EventChannel::EmailLink,
             app: None,
         }
     }

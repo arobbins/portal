@@ -13,6 +13,8 @@ use crate::action::{
 };
 use crate::activity::actions::{ActivityView, activity_of};
 use crate::billing::actions::{AdminBilling, admin_billing};
+use crate::deliverability::actions::email_delivery_of;
+use crate::deliverability::model::EmailDelivery;
 use crate::env::Env;
 use crate::listing::{ListQuery, SortDirection, SortKey};
 use crate::permission::Permission;
@@ -86,6 +88,7 @@ pub struct UserOverview {
     pub activity: Vec<ActivityView>,
     pub newsletters: Vec<(Newsletter, bool)>,
     pub billing: AdminBilling,
+    pub email_delivery: EmailDelivery,
     pub terms: Option<TermsRecord>,
 }
 
@@ -166,6 +169,7 @@ pub async fn get_user(
     let counts = query_count_user_things(user.id, env.db()).await?;
     let activity = activity_of(env, user.id).await?;
     let newsletters = newsletters_of(user.id, env.db()).await?;
+    let email_delivery = email_delivery_of(env, user.id).await?;
     let terms = terms_records_of(env, user.id).await?.into_iter().next();
     let billing = match admin_billing(env, caller, user.id).await? {
         Ok(billing) => billing,
@@ -179,6 +183,7 @@ pub async fn get_user(
         activity,
         newsletters,
         billing,
+        email_delivery,
         terms,
     }))
 }

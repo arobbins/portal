@@ -21,6 +21,7 @@ use crate::components::card::{CardHeadingLevel, card, card_body, card_header};
 use crate::components::notice::notice;
 use crate::components::property_list::{PropertyTag, property, property_list};
 use crate::components::tone::Tone;
+use crate::deliverability::model::EmailDelivery;
 use crate::flash::{Flash, flash_toast, flash_toasts, take_flash};
 use crate::utils::count;
 use crate::web::env;
@@ -83,14 +84,31 @@ async fn account_card(cx: &Cx, overview: &UserOverview) -> Result<impl View> {
         count(counts.api_tokens, "API token", "API tokens"),
     ]
     .join(" · ");
-    let joined = crate::auth::session::viewer_zone(cx).date(counts.created_at);
+    let zone = crate::auth::session::viewer_zone(cx);
+    let joined = zone.date(counts.created_at);
+    let delivery = match overview.email_delivery {
+        EmailDelivery::Ok => "Email delivery: OK".to_string(),
+        EmailDelivery::Bouncing { since } => {
+            format!("Email delivery: Bouncing since {}", zone.date(since))
+        }
+        EmailDelivery::ReportedAsSpam { since } => {
+            format!(
+                "Email delivery: Reported as spam since {}",
+                zone.date(since)
+            )
+        }
+    };
 
     Ok(view! {
         card(
             card_header(title: "Account", level: CardHeadingLevel::H3)
             card_body(
                 property_list(
-                    property(name: "Email", description: Some(user.email.as_str()))
+                    property(
+                        name: "Email",
+                        description: Some(user.email.as_str()),
+                        detail: Some(delivery.as_str())
+                    )
                     property(name: "Status", tags: &status_tags)
                     property(name: "Role", description: Some(role_label(user.role)))
                     property(name: "Joined", description: Some(joined.as_str()))

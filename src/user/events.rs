@@ -4,6 +4,7 @@ use serde_json::Value;
 use sqlx::PgExecutor;
 use topcoat::Result;
 
+pub use super::event_retention::{EVENT_RETENTION, delete_old_events};
 pub use super::event_source::{EventChannel, EventSource};
 use crate::env::Env;
 
@@ -45,6 +46,7 @@ pub enum AccountEventKind {
     TimeZoneChanged,
     VerificationResent,
     Billing(BillingEventKind),
+    Delivery(DeliveryEventKind),
     Terms(TermsEventKind),
 }
 
@@ -53,7 +55,7 @@ impl AccountEventKind {
         Self::ALL.into_iter().find(|known| known.as_str() == kind)
     }
 
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 47] = [
         Self::AccountCreated,
         Self::ApiTokenCreated,
         Self::ApiTokenRevoked,
@@ -96,6 +98,9 @@ impl AccountEventKind {
         Self::Billing(BillingEventKind::SubscriptionCancelled),
         Self::Billing(BillingEventKind::SubscriptionEnded),
         Self::Billing(BillingEventKind::DuplicateRefunded),
+        Self::Delivery(DeliveryEventKind::Bouncing),
+        Self::Delivery(DeliveryEventKind::ReportedAsSpam),
+        Self::Delivery(DeliveryEventKind::Reactivated),
         Self::Terms(TermsEventKind::Agreed),
         Self::Terms(TermsEventKind::Shown),
     ];
@@ -103,6 +108,7 @@ impl AccountEventKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Billing(kind) => kind.as_str(),
+            Self::Delivery(kind) => kind.as_str(),
             Self::Terms(kind) => kind.as_str(),
             plain => plain.plain_name(),
         }
@@ -145,7 +151,7 @@ impl AccountEventKind {
             Self::SignedOutEverywhere => "signed_out_everywhere",
             Self::TimeZoneChanged => "time_zone_changed",
             Self::VerificationResent => "verification_resent",
-            Self::Billing(_) | Self::Terms(_) => "",
+            Self::Billing(_) | Self::Delivery(_) | Self::Terms(_) => "",
         }
     }
 }
@@ -171,6 +177,23 @@ impl BillingEventKind {
             Self::SubscriptionCancelled => "subscription_cancelled",
             Self::SubscriptionEnded => "subscription_ended",
             Self::DuplicateRefunded => "duplicate_subscription_refunded",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeliveryEventKind {
+    Bouncing,
+    ReportedAsSpam,
+    Reactivated,
+}
+
+impl DeliveryEventKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Bouncing => "email_bouncing",
+            Self::ReportedAsSpam => "email_reported_as_spam",
+            Self::Reactivated => "email_reactivated",
         }
     }
 }
@@ -240,23 +263,6 @@ pub async fn query_insert_account_event(
     .await?;
 
     Ok(())
-}
-
-pub const EVENT_RETENTION: time::Duration = time::Duration::days(395);
-
-pub async fn delete_old_events(app: &crate::env::App) -> Result<u64, sqlx::Error> {
-    query_delete_old_account_events(app.clock.now() - EVENT_RETENTION, &app.db).await
-}
-
-async fn query_delete_old_account_events(
-    cutoff: time::OffsetDateTime,
-    db: impl PgExecutor<'_>,
-) -> Result<u64, sqlx::Error> {
-    let result = sqlx::query!("DELETE FROM account_events WHERE created_at < $1", cutoff)
-        .execute(db)
-        .await?;
-
-    Ok(result.rows_affected())
 }
 
 #[cfg(test)]

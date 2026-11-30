@@ -1,5 +1,7 @@
+mod app_secret;
 mod database;
 mod log_format;
+mod postmark;
 mod reader;
 
 use std::env;
@@ -9,11 +11,15 @@ use std::time::Duration;
 use url::{Host, Url};
 
 use crate::mail::{Mailer, Postmark};
+use crate::postmark::{PostmarkApi, PostmarkWebhook};
 use crate::rate_limit::RateLimitMode;
 use crate::stripe::{DEFAULT_API_BASE, Stripe};
+pub use app_secret::AppSecret;
+use app_secret::parse_app_secret;
 pub use database::database_url;
 use database::parse_database_connections;
 pub use log_format::LogFormat;
+use postmark::{parse_postmark_api, parse_postmark_webhook};
 use reader::Reader;
 
 const MAIL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -169,6 +175,9 @@ fn parse_bind_address(reader: &mut Reader<'_>) -> String {
     format!("{host}:{port}")
 }
 
+#[cfg(test)]
+pub const TEST_APP_SECRET: &str = "test-app-secret-that-is-long-enough-0123456789";
+
 #[derive(Debug, Clone)]
 pub struct Config {
     app_base_url: String,
@@ -182,6 +191,9 @@ pub struct Config {
     pub support_url: Option<String>,
     pub status_url: Option<String>,
     pub stripe: Option<Stripe>,
+    pub postmark_webhook: Option<PostmarkWebhook>,
+    pub postmark_api: Option<PostmarkApi>,
+    pub app_secret: AppSecret,
     pub dev_tools_origin: Option<String>,
     https: bool,
 }
@@ -219,6 +231,9 @@ impl Config {
             support_url: reader.optional_url("SUPPORT_URL"),
             status_url: reader.optional_url("STATUS_URL"),
             stripe: parse_stripe(&mut reader),
+            postmark_webhook: parse_postmark_webhook(&mut reader),
+            postmark_api: parse_postmark_api(&mut reader),
+            app_secret: parse_app_secret(&mut reader),
             dev_tools_origin: parse_dev_tools_origin(&mut reader, base.as_ref()),
         };
 
@@ -234,6 +249,7 @@ impl Config {
         Self::from_lookup(|key| match key {
             "APP_BASE_URL" => Some("http://localhost".to_string()),
             "MAIL_TRANSPORT" => Some("log".to_string()),
+            "APP_SECRET" => Some(TEST_APP_SECRET.to_string()),
             _ => None,
         })
         .expect("the test configuration is valid")
@@ -267,11 +283,43 @@ mod tests {
     use std::collections::HashMap;
 
     fn config(pairs: &[(&str, &str)]) -> Result<Config, Vec<String>> {
-        let values: HashMap<String, String> = pairs
+        let mut values: HashMap<String, String> = pairs
             .iter()
             .map(|(key, value)| (key.to_string(), value.to_string()))
             .collect();
+        values
+            .entry("APP_SECRET".to_string())
+            .or_insert_with(|| TEST_APP_SECRET.to_string());
         Config::from_lookup(|key| values.get(key).cloned())
+    }
+
+    #[test]
+    fn the_app_secret_is_required_long_and_never_shown() {
+        let local = [
+            ("APP_BASE_URL", "http://localhost"),
+            ("MAIL_TRANSPORT", "log"),
+        ];
+        let without = Config::from_lookup(|key| {
+            local
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, value)| value.to_string())
+        })
+        .unwrap_err();
+        assert_eq!(without.len(), 1, "{without:?}");
+        assert!(
+            without[0].starts_with("APP_SECRET must be set"),
+            "{without:?}"
+        );
+
+        let short = config_problems(&[local[0], local[1], ("APP_SECRET", "too-short-secret")]);
+        assert_eq!(short.len(), 1, "{short:?}");
+        assert!(short[0].contains("at least 32 bytes"), "{short:?}");
+        assert!(!short[0].contains("too-short-secret"), "{short:?}");
+
+        let set = config(&local).unwrap();
+        assert_eq!(set.app_secret.as_bytes(), TEST_APP_SECRET.as_bytes());
+        assert!(!format!("{set:?}").contains(TEST_APP_SECRET));
     }
 
     #[test]
@@ -508,6 +556,54 @@ mod tests {
         let problems = config_problems(&[local[0], local[1], ("STRIPE_SECRET_KEY", "sk_live_abc")]);
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].starts_with("STRIPE_SECRET_KEY"), "{problems:?}");
+    }
+
+    #[test]
+    fn the_bounce_webhook_is_off_without_credentials_and_needs_both() {
+        let local = [
+            ("APP_BASE_URL", "http://localhost"),
+            ("MAIL_TRANSPORT", "log"),
+        ];
+        let unset = config(&local).unwrap();
+        assert!(unset.postmark_webhook.is_none());
+        assert!(unset.postmark_api.is_none());
+
+        let set = config(&[
+            local[0],
+            local[1],
+            ("POSTMARK_WEBHOOK_USER", "hook"),
+            ("POSTMARK_WEBHOOK_PASSWORD", "pass"),
+            ("POSTMARK_SERVER_TOKEN", "token"),
+            ("POSTMARK_API_BASE", "http://127.0.0.1:5100"),
+        ])
+        .unwrap();
+        assert!(set.postmark_webhook.is_some());
+        assert!(set.postmark_api.is_some());
+
+        let mailer_base = config(&[
+            local[0],
+            local[1],
+            ("POSTMARK_SERVER_TOKEN", "token"),
+            ("POSTMARK_BASE_URL", "http://127.0.0.1:5200"),
+        ])
+        .unwrap();
+        assert!(
+            format!("{:?}", mailer_base.postmark_api).contains("127.0.0.1:5200"),
+            "{:?}",
+            mailer_base.postmark_api
+        );
+
+        let half = config_problems(&[local[0], local[1], ("POSTMARK_WEBHOOK_USER", "hook")]);
+        assert_eq!(half.len(), 1, "{half:?}");
+        assert!(half[0].starts_with("POSTMARK_WEBHOOK_USER"), "{half:?}");
+
+        let plain = config_problems(&[
+            local[0],
+            local[1],
+            ("POSTMARK_API_BASE", "http://postmark.example.com"),
+        ]);
+        assert_eq!(plain.len(), 1, "{plain:?}");
+        assert!(plain[0].starts_with("POSTMARK_API_BASE"), "{plain:?}");
     }
 
     #[test]

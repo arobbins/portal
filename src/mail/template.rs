@@ -33,6 +33,7 @@ impl<'a> EmailTemplate<'a> {
             subject: self.subject.to_string(),
             text: self.text_body(),
             html: self.html_body(),
+            headers: std::collections::BTreeMap::new(),
         }
     }
 

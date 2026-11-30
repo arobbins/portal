@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO email_deliverability (user_id, email, reason, bounce_id, reported_at)\n        SELECT id, email, $3, $4, $5 FROM users WHERE id = $1 AND email = $2\n        ON CONFLICT (user_id) DO UPDATE\n            SET reason = EXCLUDED.reason, bounce_id = EXCLUDED.bounce_id, reported_at = EXCLUDED.reported_at\n            WHERE email_deliverability.reason = 'hard_bounce' AND EXCLUDED.reason = 'spam_complaint'\n        RETURNING user_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text",
+        "Text",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bd1c47cbe73704733fccae56361a3f6d162e110919211282741834146de3b00d"
+}

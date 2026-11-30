@@ -25,8 +25,8 @@ pub async fn query_insert_opt_out(
     user_id: UserId,
     topic: NotificationTopic,
     db: impl PgExecutor<'_>,
-) -> Result<(), sqlx::Error> {
-    sqlx::query!(
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query!(
         "INSERT INTO notification_opt_outs (user_id, topic) VALUES ($1, $2) ON CONFLICT DO NOTHING",
         user_id.get(),
         topic as NotificationTopic,
@@ -34,15 +34,15 @@ pub async fn query_insert_opt_out(
     .execute(db)
     .await?;
 
-    Ok(())
+    Ok(done.rows_affected() > 0)
 }
 
 pub async fn query_delete_opt_out(
     user_id: UserId,
     topic: NotificationTopic,
     db: impl PgExecutor<'_>,
-) -> Result<(), sqlx::Error> {
-    sqlx::query!(
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query!(
         "DELETE FROM notification_opt_outs WHERE user_id = $1 AND topic = $2",
         user_id.get(),
         topic as NotificationTopic,
@@ -50,7 +50,7 @@ pub async fn query_delete_opt_out(
     .execute(db)
     .await?;
 
-    Ok(())
+    Ok(done.rows_affected() > 0)
 }
 
 pub async fn query_get_newsletter_opt_out(

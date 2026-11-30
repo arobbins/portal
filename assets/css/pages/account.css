@@ -138,6 +138,23 @@
   flex: 1;
 }
 
+.p-account__delivery-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.p-account__delivery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  & form {
+    display: contents;
+  }
+}
+
 .p-account__profile-dropdown {
   width: 100%;
   background: none;

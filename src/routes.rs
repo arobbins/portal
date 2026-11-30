@@ -8,6 +8,7 @@ pub const PRICING_PATH: &str = "/pricing";
 pub const PRICE_PARAM: &str = "price";
 pub const CHECKOUT_PAID_PATH: &str = "/account/checkout/paid";
 pub const CHECKOUT_CANCELLED_PATH: &str = "/account/checkout/cancelled";
+pub const UNSUBSCRIBE_PATH: &str = "/unsubscribe";
 pub const MCP_PATH: &str = "/mcp";
 pub const OAUTH_AUTHORIZE_PATH: &str = "/oauth/authorize";
 pub const PROTECTED_RESOURCE_METADATA_PATH: &str = "/.well-known/oauth-protected-resource/mcp";

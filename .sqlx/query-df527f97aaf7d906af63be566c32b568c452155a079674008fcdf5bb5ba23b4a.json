@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_deliverability SET bounce_id = $2 WHERE user_id = $1 AND reason = 'hard_bounce'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df527f97aaf7d906af63be566c32b568c452155a079674008fcdf5bb5ba23b4a"
+}

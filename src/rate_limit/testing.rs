@@ -12,3 +12,4 @@ pub const PLAN_LISTS_PER_IP_PER_MINUTE: u32 = super::Limit::PlanListsByIp.rule()
 pub const TOKEN_REQUESTS_PER_CLIENT_AND_IP_PER_MINUTE: u32 =
     super::Limit::TokenRequestsByClientAndIp.rule().max;
 pub const TOKEN_REQUESTS_PER_IP_PER_MINUTE: u32 = super::Limit::TokenRequestsByIp.rule().max;
+pub const REACTIVATIONS_PER_ACCOUNT_PER_HOUR: u32 = super::Limit::ReactivationsByAccount.rule().max;

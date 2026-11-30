@@ -9,7 +9,7 @@ use crate::ids::UserId;
 use crate::permission::Permission;
 use crate::user::event_history::{PastEvent, query_list_recent_account_events};
 use crate::user::events::{
-    APP_DETAIL, AccountEventKind, BillingEventKind, EventChannel, TermsEventKind,
+    APP_DETAIL, AccountEventKind, BillingEventKind, DeliveryEventKind, EventChannel, TermsEventKind,
 };
 
 pub const RECENT_ACTIVITY_LIMIT: i64 = 20;
@@ -85,6 +85,7 @@ fn summarize(kind: AccountEventKind, detail: &Value) -> String {
         AccountEventKind::NewsletterSubscribed => format!("Subscribed to {name}"),
         AccountEventKind::NewsletterUnsubscribed => format!("Unsubscribed from {name}"),
         AccountEventKind::Billing(kind) => billing_summary(kind, detail),
+        AccountEventKind::Delivery(kind) => delivery_summary(kind).to_string(),
         AccountEventKind::Terms(TermsEventKind::Agreed) => {
             format!("Agreed to the Terms (version {version})")
         }
@@ -97,7 +98,8 @@ fn summarize(kind: AccountEventKind, detail: &Value) -> String {
 
 fn actor(channel: EventChannel, detail: &Value) -> Option<String> {
     let fixed = match channel {
-        EventChannel::Browser | EventChannel::Stripe => None,
+        EventChannel::Browser | EventChannel::Stripe | EventChannel::Postmark => None,
+        EventChannel::EmailLink => Some("From an emailed link"),
         EventChannel::ApiToken(_) => Some("API token"),
         EventChannel::App => return text(detail, APP_DETAIL).map(|app| format!("By {app}")),
         EventChannel::Admin => Some("By an admin"),
@@ -127,6 +129,14 @@ fn billing_summary(kind: BillingEventKind, detail: &Value) -> String {
                 (None, None) => format!("Checkout for {plan} started"),
             }
         }
+    }
+}
+
+fn delivery_summary(kind: DeliveryEventKind) -> &'static str {
+    match kind {
+        DeliveryEventKind::Bouncing => "Emails started bouncing",
+        DeliveryEventKind::ReportedAsSpam => "Emails were reported as spam",
+        DeliveryEventKind::Reactivated => "Emails reactivated",
     }
 }
 
