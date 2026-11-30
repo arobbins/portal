@@ -10,6 +10,7 @@ use sqlx::{PgPool, Postgres, migrate::MigrateDatabase};
 use crate::auth::password::hash_password;
 use crate::passkeys::actions::never_prompt_for_passkeys;
 use crate::server::migrations;
+use crate::terms::actions::seed_current_agreement;
 use crate::user::model::Role;
 use crate::user::queries::{
     NewUser, query_insert_user, query_set_password_and_verify_user, query_set_role_by_email,
@@ -62,28 +63,35 @@ pub async fn run(database_url: &str) {
     query_reset_users(&db).await.unwrap();
 
     for user in SEED_USERS {
-        let new_user = NewUser {
-            name: user.name,
-            email: user.email,
-        };
-        let user_id = query_insert_user(&new_user, &db).await.unwrap().unwrap();
-
-        if let Some(password) = user.password {
-            let password_hash = hash_password(password).await.unwrap();
-            query_set_password_and_verify_user(user_id, &password_hash, &db)
-                .await
-                .unwrap()
-                .unwrap();
-            never_prompt_for_passkeys(user_id, &db).await.unwrap();
-        }
-        if user.admin {
-            query_set_role_by_email(user.email, Role::Admin, &db)
-                .await
-                .unwrap();
-        }
+        seed_user(user, &db).await;
     }
 
     tracing::info!("seeded {} users into `{database_name}`", SEED_USERS.len());
+}
+
+async fn seed_user(user: &SeedUser, db: &PgPool) {
+    let new_user = NewUser {
+        name: user.name,
+        email: user.email,
+    };
+    let user_id = query_insert_user(&new_user, db).await.unwrap().unwrap();
+    seed_current_agreement(user_id, crate::env::Clock::System.now(), db)
+        .await
+        .unwrap();
+
+    if let Some(password) = user.password {
+        let password_hash = hash_password(password).await.unwrap();
+        query_set_password_and_verify_user(user_id, &password_hash, db)
+            .await
+            .unwrap()
+            .unwrap();
+        never_prompt_for_passkeys(user_id, db).await.unwrap();
+    }
+    if user.admin {
+        query_set_role_by_email(user.email, Role::Admin, db)
+            .await
+            .unwrap();
+    }
 }
 
 fn database_name(database_url: &str) -> &str {

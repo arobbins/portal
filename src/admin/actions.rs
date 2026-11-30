@@ -18,6 +18,8 @@ use crate::listing::{ListQuery, SortDirection, SortKey};
 use crate::permission::Permission;
 use crate::preferences::newsletters::{Newsletter, newsletters_of};
 use crate::secret::PublicIdKind;
+use crate::terms::actions::terms_records_of;
+use crate::terms::record::TermsRecord;
 use crate::user::model::{Role, User};
 use crate::user::queries::{query_get_user_by_public_id, query_lock_user_by_public_id};
 
@@ -84,6 +86,7 @@ pub struct UserOverview {
     pub activity: Vec<ActivityView>,
     pub newsletters: Vec<(Newsletter, bool)>,
     pub billing: AdminBilling,
+    pub terms: Option<TermsRecord>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,6 +166,7 @@ pub async fn get_user(
     let counts = query_count_user_things(user.id, env.db()).await?;
     let activity = activity_of(env, user.id).await?;
     let newsletters = newsletters_of(user.id, env.db()).await?;
+    let terms = terms_records_of(env, user.id).await?.into_iter().next();
     let billing = match admin_billing(env, caller, user.id).await? {
         Ok(billing) => billing,
         Err(ActionError::Denied(denied)) => return Ok(Err(ActionError::Denied(denied))),
@@ -175,6 +179,7 @@ pub async fn get_user(
         activity,
         newsletters,
         billing,
+        terms,
     }))
 }
 

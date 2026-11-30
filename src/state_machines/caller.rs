@@ -126,6 +126,7 @@ impl Labeled for Permission {
             P::ViewBilling => "view_billing",
             P::StartCheckout => "start_checkout",
             P::ManageBilling => "manage_billing",
+            P::AcknowledgeTerms => "acknowledge_terms",
         }
     }
 
@@ -150,6 +151,7 @@ impl Labeled for Permission {
             P::ViewBilling => "View billing",
             P::StartCheckout => "Start a checkout",
             P::ManageBilling => "Manage billing",
+            P::AcknowledgeTerms => "Acknowledge the terms",
         }
     }
 }
