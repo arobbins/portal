@@ -1,6 +1,6 @@
 ---
 name: clean-code-audit
-description: Run a repeatable clean-code audit of this codebase — measure function/file sizes and boundary violations, review every module against the clean-code checklist (single responsibility, injected dependencies, feature boundaries, typed data, duplication, testability), score it out of 100, fix findings in priority order, verify, and ratchet the automated limits tighter. Use when asked for a code-quality audit, a cleanup pass, or "make the codebase cleaner"; safe to run again and again.
+description: Run a repeatable clean-code audit of this codebase — measure function/file sizes and boundary violations, review every module against the clean-code checklist (single responsibility, injected dependencies, feature boundaries, typed data, duplication, testability), score it out of 100, fix findings in priority order, verify, and ratchet the module graph (cycles, upward imports) tighter. Use when asked for a code-quality audit, a cleanup pass, or "make the codebase cleaner"; safe to run again and again.
 ---
 
 # Clean-code audit
@@ -12,12 +12,14 @@ it never slides back. Work in this order.
 
 ```sh
 python3 scripts/clean_code.py --report
+python3 scripts/module_graph.py --report
 ```
 
-It prints the function-size distribution (plain functions vs components and
-pages), the largest functions and files (lines before tests), and every
-automated violation. Record the numbers in the report at the end; they are
-the baseline for the next run.
+The first prints the function-size distribution (plain functions vs
+components and pages), the largest functions and files (lines before tests),
+and every automated violation. The second prints the module graph: cycles,
+upward imports and mean transitive dependencies. Record both in the report at
+the end; they are the baseline for the next run.
 
 The automated rules (`scripts/clean_code.py`, which `check_conventions.py`,
 `./check.sh` and the Stop hook all run) are:
@@ -36,7 +38,10 @@ The automated rules (`scripts/clean_code.py`, which `check_conventions.py`,
 | `#[route]` / `#[procedure]` in a `*_tab.rs`, `*_card.rs` or `*_dialog.rs` | move it to the feature's `*_routes.rs` (`auth/pages/password_routes.rs`, `profile_routes.rs`, `passkey_routes.rs`, `token_routes.rs`) |
 | `#[allow(dead_code)]` | delete it, or `#[cfg(test)]` |
 | `pub mod queries` in a feature | keep private; expose a function (`api_tokens::lifecycle::revoke_all_for_user`) |
-| Infrastructure (`INFRASTRUCTURE`: `action`, `api`, `env`, `jobs`, `mail`, `mcp`, `rate_limit`, `stripe`, `web`, …) importing a feature (every `src/*/` with actions, queries or pages, except `user`) | invert: a trait, a `Job`, or registration in `server.rs` / `server/` (the composition root: `server/tools.rs`, `server/cleanup.rs`). Other allowed composition points: `web/middleware.rs`, `api/v1/*.rs`, `api/auth.rs` |
+| An `ALL` list missing a variant of its enum | list every variant (`#[cfg(test)]` variants excepted) |
+| Import to a higher layer (`scripts/module_graph.py`: kernel → infrastructure → feature → composition) not in `module_graph.json` | invert: a trait, a `Job`, or registration in `server.rs` / `server/` |
+| A module cycle not inside one recorded in `module_graph.json` | move the shared type to a module both sides can import (`account/area.rs`, `site.rs` are the pattern) |
+| `module_graph.json` lists a cycle or import that is gone | `python3 scripts/module_graph.py --update` |
 
 ## 2. Review what scripts can't see
 
@@ -109,9 +114,13 @@ Keep every change behaviour-preserving; move tests with the code they test.
 
 ## 6. Ratchet
 
-When the report shows headroom (the largest plain function well under the
-limit, no file near 300), lower the constant at the top of
-`scripts/clean_code.py` to just above the current maximum. Turn any new
+Ratchet structure, not size: remove an upward import or break a cycle from
+`scripts/module_graph.json`, then run `python3 scripts/module_graph.py
+--update` (it only ever shrinks the file; the check fails until you do).
+Leave the size limits where they are: the audit history shows no defects
+they would have prevented, and tightening them splits code into single-use
+helpers. A mutant that survives a filtered `cargo mutants` run counts only
+after a rerun against the full suite. Turn any new
 review finding that a script could catch into a rule in
 `scripts/clean_code.py` (with its fix in the message) and a row in the
 table above. Update CLAUDE.md / `.claude/rules/` when a pattern changed.

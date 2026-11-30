@@ -121,9 +121,11 @@ for path in sorted((ROOT / ".claude/rules").glob("*.md")):
 sys.path.insert(0, str(ROOT / "scripts"))
 import changed_specs
 import clean_code
+import module_graph
 import safety_checks
 
 problems.extend(clean_code.problems())
+problems.extend(module_graph.problems())
 problems.extend(safety_checks.problems())
 for spec in changed_specs.unmapped_specs():
     problems.append(f"e2e/tests/{spec}: add it to an area in scripts/changed_specs.py, or `check-summary.sh --changed` never runs it")
@@ -154,4 +156,4 @@ if problems:
     print("Convention check failed:")
     print("\n".join(f"  {problem}" for problem in problems))
     sys.exit(1)
-print("Conventions OK (paths, limits, components, event kinds, job kinds, API registry, clean code, procedure guards, problem tests, spec areas, feature specs, inline styles, rule files)")
+print("Conventions OK (paths, limits, components, event kinds, job kinds, API registry, clean code, module graph, procedure guards, problem tests, spec areas, feature specs, inline styles, rule files)")

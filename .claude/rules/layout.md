@@ -14,12 +14,13 @@ paths:
 - `src/app.rs` is the page router (only `src/server/` imports it); it
   writes `unknown_page` out by hand instead of using `not_found!`, because
   `not_found!` can't take `with(...)` (its own title).
-- **Leaves** (nearly every feature imports them, so one import back closes
-  a cycle through all of them): `src/site.rs` (`SITE_NAME`, `page_title`)
-  imports nothing from the crate; `src/account/tabs.rs` (`AccountTab`,
-  `AccountPage`, `AccountSection`) only `routes`. `AccountArea`, which
-  needs `AdminSection`, lives in `src/account/area.rs`, and
-  `admin/sections.rs` never imports `account`. `clean_code.py` enforces all three.
+- **Layers** (`scripts/module_graph.py`): kernel (`site`, `routes`, `ids`, …)
+  → infrastructure (`action`, `api`, `web`, `components`, `user`, …) →
+  features → composition (`server`, `app`, `pages`). Imports point down or
+  sideways; the exceptions and today's cycles are recorded in
+  `scripts/module_graph.json`, which may only shrink. Shared types that both
+  sides of a would-be cycle need go in a leaf: `site.rs` (`page_title`),
+  `account/tabs.rs` (only `routes`), `account/area.rs` (`AccountArea`).
 - `src/seed.rs` (`webserver seed`) refuses any database not named `*_test`.
 - `src/health.rs` (`/healthz`, `/readyz`) is plain axum, outside sessions and
   the canonical-host redirect.

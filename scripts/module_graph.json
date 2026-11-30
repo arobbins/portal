@@ -1,0 +1,94 @@
+{
+  "cycles": [
+    [
+      "account::area",
+      "account::pages::account_nav",
+      "account::pages::account_shell",
+      "admin::pages::admin_access",
+      "admin::pages::admin_confirm",
+      "admin::pages::admin_shell",
+      "admin::pages::admin_unlock_dialog",
+      "admin::pages::admin_unlock_routes",
+      "admin::pages::feedback_page",
+      "admin::pages::log_page",
+      "admin::pages::user_actions",
+      "admin::pages::user_page",
+      "admin::pages::user_routes",
+      "admin::pages::users_page",
+      "admin::sections"
+    ],
+    [
+      "admin::log",
+      "admin::queries"
+    ],
+    [
+      "api::registry",
+      "api::tool",
+      "feedback::actions",
+      "feedback::actions::list",
+      "feedback::actions::send",
+      "feedback::api",
+      "feedback::queries",
+      "server::tools"
+    ],
+    [
+      "auth::actions::change_password",
+      "auth::actions::link_password"
+    ],
+    [
+      "auth::emails",
+      "auth::links",
+      "auth::queries"
+    ],
+    [
+      "auth::pages::login",
+      "auth::pages::reauth_field",
+      "auth::pages::register",
+      "auth::pages::reset_request",
+      "auth::session",
+      "passkeys::pages::passkey_setup",
+      "passkeys::pages::passkeys_card",
+      "two_factor::pages::challenge_page"
+    ],
+    [
+      "billing::pages::pricing_page",
+      "billing::pages::pricing_periods"
+    ],
+    [
+      "config",
+      "env",
+      "jobs",
+      "jobs::worker",
+      "mail",
+      "mail::job"
+    ],
+    [
+      "oauth::client",
+      "oauth::metadata_document"
+    ],
+    [
+      "oauth::pages::approval_form",
+      "oauth::pages::authorize_page",
+      "oauth::pages::upgrade_needed"
+    ],
+    [
+      "preferences::newsletters",
+      "preferences::notifications",
+      "preferences::queries"
+    ]
+  ],
+  "upward_imports": [
+    "src/api/auth.rs -> api_tokens",
+    "src/api/auth.rs -> oauth",
+    "src/api/registry.rs -> server",
+    "src/api/v1/billing.rs -> billing",
+    "src/api/v1/feedback.rs -> feedback",
+    "src/api/v1/newsletters.rs -> preferences",
+    "src/api/v1/profile.rs -> profile",
+    "src/layout/footer.rs -> terms",
+    "src/layout/nav.rs -> pages",
+    "src/mcp.rs -> server",
+    "src/web/middleware.rs -> auth",
+    "src/web/middleware.rs -> billing"
+  ]
+}
