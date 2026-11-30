@@ -5,7 +5,8 @@ use topcoat::{
     view::{View, component, view},
 };
 
-use crate::account::tabs::{AccountArea, AccountTab};
+use crate::account::area::AccountArea;
+use crate::account::tabs::AccountTab;
 use crate::admin::pages::admin_unlock_dialog::{ADMIN_UNLOCK_MODAL, AdminUnlockDrafts};
 use crate::admin::sections::AdminSection;
 use crate::components::form::{DialogForm, LinkOpener, dialog_link_opener};

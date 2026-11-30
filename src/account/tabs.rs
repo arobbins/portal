@@ -1,11 +1,4 @@
-use crate::admin::sections::AdminSection;
 use crate::routes::ACCOUNT_PATH;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AccountArea {
-    Page(AccountPage),
-    Admin(AdminSection),
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccountTab {

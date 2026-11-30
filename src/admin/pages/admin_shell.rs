@@ -5,9 +5,9 @@ use topcoat::{
     view::{Child, View, component, view},
 };
 
+use crate::account::area::AccountArea;
 use crate::account::pages::account_shell::account_shell;
 use crate::account::pages::section_header::{SubPage, section_header};
-use crate::account::tabs::AccountArea;
 use crate::admin::sections::AdminSection;
 use crate::user::model::User;
 

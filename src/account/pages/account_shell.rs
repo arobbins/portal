@@ -5,9 +5,9 @@ use topcoat::{
     view::{Child, View, component, view},
 };
 
+use crate::account::area::AccountArea;
 use crate::account::pages::account_nav::account_nav;
 use crate::account::pages::profile_menu::profile_menu;
-use crate::account::tabs::AccountArea;
 use crate::admin::pages::admin_access::admin_is_locked;
 use crate::admin::pages::admin_unlock_dialog::{
     ADMIN_UNLOCK_MODAL, AdminUnlockDrafts, admin_unlock_dialog,

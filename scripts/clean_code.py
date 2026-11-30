@@ -29,6 +29,8 @@ FN = re.compile(r"^\s*(?:pub(?:\([\w:]+\))? )?(?:async )?fn (\w+)")
 COMPOSITION = {"src/web/middleware.rs", "src/api/auth.rs"}
 COMPOSITION_FOLDERS = ("src/api/v1/",)
 VIEW_FILE = re.compile(r"_(tab|card|dialog)\.rs$")
+LEAVES = {"src/account/tabs.rs": ("routes",)}
+NEVER_IMPORTS = {"src/admin/sections.rs": ("account",)}
 TEST_MODULE = re.compile(r"^#\[cfg\(test\)\]\n(?:pub )?mod tests", re.M)
 
 
@@ -103,6 +105,13 @@ def size_problems(path, lines):
             yield f"{name}:{line}: {kind} `{function}` is {length} lines (max {limit}); extract helpers or child components"
 
 
+def crate_imports(code):
+    modules = set(re.findall(r"\bcrate::(\w+)", code))
+    for group in re.findall(r"\bcrate::\{([^}]*)\}", code):
+        modules |= set(re.findall(r"(?:^|[,{]\s*)(\w+)", group))
+    return modules
+
+
 def boundary_problems(path, lines):
     name = relative(path)
     code = "\n".join(lines)
@@ -125,6 +134,14 @@ def boundary_problems(path, lines):
         yield f"{name}: keep `mod queries` private; other features call a function the feature exposes"
     if VIEW_FILE.search(name) and re.search(r"^#\[(route|procedure)\b", code, re.M):
         yield f"{name}: tabs, cards and dialogs only render; move routes and procedures to a `*_routes.rs` file"
+    imported = crate_imports(code)
+    for module in sorted(imported & set(NEVER_IMPORTS.get(name, ()))):
+        yield f"{name}: must not import `crate::{module}`; that module imports this one, so the import closes a cycle"
+    if name in LEAVES:
+        for module in sorted(imported - set(LEAVES[name])):
+            allowed = ", ".join(f"`crate::{leaf}`" for leaf in LEAVES[name])
+            rule = f"may import only {allowed}" if allowed else "must import nothing from the crate"
+            yield f"{name}: most of the app imports this file, so it {rule}, not `crate::{module}` (that import closes a cycle through every feature)"
     if module_of(path) in INFRASTRUCTURE and name not in COMPOSITION and not name.startswith(COMPOSITION_FOLDERS):
         for feature in FEATURES:
             if re.search(rf"\bcrate::{feature}\b", code):
