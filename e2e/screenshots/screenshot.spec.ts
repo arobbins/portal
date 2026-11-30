@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createAccount, createAccountAtPasskeyPrompt } from "../support/flows";
+import { addStyles } from "../support/styles";
 import { test } from "../support/test";
 
 const list = (value: string | undefined, fallback: string[]) =>
@@ -43,7 +44,7 @@ test("screenshots", async ({ page, baseURL }, testInfo) => {
         await page.setViewportSize({ width, height: width < 760 ? 844 : 900 });
         for (const [name, css] of Object.entries(variants)) {
           await page.goto(path);
-          await page.addStyleTag({ content: settle + css });
+          await addStyles(page, settle + css);
           await page.evaluate(() => document.fonts.ready);
           const file = `${outDir}/${slug(path)}-${name}-${theme}-${width}.png`;
           if (selector) {
