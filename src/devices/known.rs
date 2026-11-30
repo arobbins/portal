@@ -107,7 +107,8 @@ async fn queue_alert(
     tx: &mut PgConnection,
 ) -> topcoat::Result<()> {
     let ip = env.ip.map(|ip| ip.to_string());
-    let unsubscribe = unsubscribe_path(user, NotificationTopic::SignInAlerts, &mut *tx).await?;
+    let secret = &env.app.config.app_secret;
+    let unsubscribe = unsubscribe_path(secret, user, NotificationTopic::SignInAlerts);
     let notice = SignInNotice {
         device: &describe_user_agent(user_agent),
         ip: ip.as_deref(),

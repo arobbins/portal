@@ -21,6 +21,7 @@ env:
   CARGO_PROFILE_TEST_DEBUG: "0"
   DATABASE_URL: postgres://postgres:password@localhost/webserver
   TEST_DATABASE_URL: postgres://postgres:password@localhost/webserver_test
+  APP_SECRET: ci-app-secret-that-signs-emailed-links-0123456789
 
 jobs:
   lint:

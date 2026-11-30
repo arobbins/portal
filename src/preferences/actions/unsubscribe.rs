@@ -40,7 +40,9 @@ pub async fn check_unsubscribe_link(
     env: &Env<'_>,
     token: &str,
 ) -> Outcome<TopicChoice, UnsubscribeProblem> {
-    let Some(LinkTarget { user_id, topic }) = verify_link(token, env.db()).await? else {
+    let Some(LinkTarget { user_id, topic }) =
+        verify_link(&env.app.config.app_secret, token, env.db()).await?
+    else {
         return fail(UnsubscribeProblem::InvalidLink);
     };
     let on = wants(user_id, topic, env.db()).await?;
@@ -52,7 +54,9 @@ pub async fn set_topic_from_link(
     token: &str,
     on: bool,
 ) -> Outcome<TopicChoice, UnsubscribeProblem> {
-    let Some(LinkTarget { user_id, topic }) = verify_link(token, env.db()).await? else {
+    let Some(LinkTarget { user_id, topic }) =
+        verify_link(&env.app.config.app_secret, token, env.db()).await?
+    else {
         return fail(UnsubscribeProblem::InvalidLink);
     };
     let mut tx = env.db().begin().await?;

@@ -74,6 +74,7 @@ export default defineConfig({
         HOST: "127.0.0.1",
         PORT: String(port),
         APP_BASE_URL: baseURL,
+        APP_SECRET: "e2e-app-secret-that-signs-emailed-links-0123456789",
         MAIL_TRANSPORT: "file",
         MAIL_DIR,
         RATE_LIMITS: "relaxed",

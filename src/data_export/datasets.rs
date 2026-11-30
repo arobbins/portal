@@ -40,10 +40,6 @@ pub const LEFT_OUT: &[LeftOut] = &[
         why: "Requests from apps waiting for you to approve them. They expire within minutes.",
     },
     LeftOut {
-        table: "email_link_keys",
-        why: "A random key that signs the \"Turn off these alerts\" links in our emails. It's a secret and means nothing outside this app.",
-    },
-    LeftOut {
         table: "duplicate_subscriptions",
         why: "Stripe ids of any second subscription that was cancelled and refunded, so it's refunded only once. Your Recent activity lists each one.",
     },

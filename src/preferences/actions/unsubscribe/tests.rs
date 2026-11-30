@@ -26,10 +26,12 @@ async fn off_notices(db: &PgPool, user: &User) -> i64 {
     .unwrap()
 }
 
-async fn token_for(user: &User, db: &PgPool) -> String {
-    let path = unsubscribe_path(user, NotificationTopic::SignInAlerts, db)
-        .await
-        .unwrap();
+fn token_for(app: &App, user: &User) -> String {
+    let path = unsubscribe_path(
+        &app.config.app_secret,
+        user,
+        NotificationTopic::SignInAlerts,
+    );
     path.rsplit('/').next().unwrap().to_string()
 }
 
@@ -44,7 +46,7 @@ async fn the_link_turns_alerts_off_and_on_and_only_real_changes_count(db: PgPool
     let app = App::for_tests(db.clone());
     let env = app.env(None);
     let user = active_user("unsub@example.test", &db).await;
-    let token = token_for(&user, &db).await;
+    let token = token_for(&app, &user);
 
     let shown = check_unsubscribe_link(&env, &token).await.unwrap().unwrap();
     assert!(shown.on);
@@ -74,7 +76,7 @@ async fn a_tampered_link_is_refused_and_changes_nothing(db: PgPool) {
     let app = App::for_tests(db.clone());
     let env = app.env(None);
     let user = active_user("tampered@example.test", &db).await;
-    let token = format!("{}x", token_for(&user, &db).await);
+    let token = format!("{}x", token_for(&app, &user));
 
     let checked = check_unsubscribe_link(&env, &token).await.unwrap();
     let changed = set_topic_from_link(&env, &token, false).await.unwrap();

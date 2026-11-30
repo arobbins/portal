@@ -113,7 +113,7 @@ impl Flash {
             Self::NewslettersSaved => "Newsletter preferences saved.",
             Self::TwoFactorDisabled => "Two-factor authentication is off.",
             Self::CheckoutCancelled => "Checkout cancelled. You haven't been charged.",
-            Self::EmailReactivated => "We'll send to your email address again.",
+            Self::EmailReactivated => "We'll send to your address again.",
         }
     }
 }

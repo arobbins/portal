@@ -5,11 +5,12 @@ use sha2::Sha256;
 use sqlx::PgExecutor;
 
 use super::notifications::NotificationTopic;
-use super::queries::{query_get_email_link_key, query_get_email_link_key_by_public_id};
+use crate::config::AppSecret;
 use crate::ids::UserId;
 use crate::routes::UNSUBSCRIBE_PATH;
 use crate::secret::PublicIdKind;
 use crate::user::model::User;
+use crate::user::queries::query_get_user_by_public_id;
 
 const MAX_TOKEN_LENGTH: usize = 128;
 
@@ -18,39 +19,35 @@ pub struct LinkTarget {
     pub topic: NotificationTopic,
 }
 
-pub async fn unsubscribe_path(
-    user: &User,
-    topic: NotificationTopic,
-    db: impl PgExecutor<'_>,
-) -> Result<String, sqlx::Error> {
-    let key = query_get_email_link_key(user.id, db).await?;
-    let signature = URL_SAFE_NO_PAD.encode(
-        signature_of(&key, &user.public_id, topic)
-            .finalize()
-            .into_bytes(),
-    );
-    Ok(format!(
-        "{UNSUBSCRIBE_PATH}/{}.{}.{signature}",
+pub fn unsubscribe_path(secret: &AppSecret, user: &User, topic: NotificationTopic) -> String {
+    let signature = signature_of(secret, &user.public_id, topic)
+        .finalize()
+        .into_bytes();
+    format!(
+        "{UNSUBSCRIBE_PATH}/{}.{}.{}",
         user.public_id,
-        topic.slug()
-    ))
+        topic.slug(),
+        URL_SAFE_NO_PAD.encode(signature)
+    )
 }
 
 pub async fn verify_link(
+    secret: &AppSecret,
     token: &str,
     db: impl PgExecutor<'_>,
 ) -> Result<Option<LinkTarget>, sqlx::Error> {
     let Some((public_id, topic, signature)) = split(token) else {
         return Ok(None);
     };
-    let Some(found) = query_get_email_link_key_by_public_id(public_id, db).await? else {
-        return Ok(None);
-    };
-    let valid = signature_of(&found.signing_key, public_id, topic)
+    let signed = signature_of(secret, public_id, topic)
         .verify_slice(&signature)
         .is_ok();
-    Ok(valid.then_some(LinkTarget {
-        user_id: found.user_id,
+    if !signed {
+        return Ok(None);
+    }
+    let user = query_get_user_by_public_id(public_id, db).await?;
+    Ok(user.map(|user| LinkTarget {
+        user_id: user.id,
         topic,
     }))
 }
@@ -70,8 +67,8 @@ fn split(token: &str) -> Option<(&str, NotificationTopic, Vec<u8>)> {
 }
 
 #[expect(clippy::expect_used, reason = "HMAC takes a key of any length")]
-fn signature_of(key: &uuid::Uuid, public_id: &str, topic: NotificationTopic) -> Hmac<Sha256> {
-    let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).expect("any key length works");
+fn signature_of(secret: &AppSecret, public_id: &str, topic: NotificationTopic) -> Hmac<Sha256> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("any key length works");
     mac.update(b"unsubscribe\0");
     mac.update(public_id.as_bytes());
     mac.update(b"\0");
@@ -82,6 +79,7 @@ fn signature_of(key: &uuid::Uuid, public_id: &str, topic: NotificationTopic) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Config;
     use crate::user::testing::active_user;
     use sqlx::PgPool;
 
@@ -91,19 +89,20 @@ mod tests {
 
     #[sqlx::test]
     async fn a_link_names_one_account_and_topic_and_any_change_breaks_it(db: PgPool) {
+        let secret = Config::for_tests().app_secret;
         let user = active_user("links@example.test", &db).await;
         let other = active_user("other-links@example.test", &db).await;
         let topic = NotificationTopic::SignInAlerts;
-        let path = unsubscribe_path(&user, topic, &db).await.unwrap();
+        let path = unsubscribe_path(&secret, &user, topic);
         let token = token_of(&path);
 
-        assert_eq!(path, unsubscribe_path(&user, topic, &db).await.unwrap());
+        assert_eq!(path, unsubscribe_path(&secret, &user, topic));
         assert!(!path.contains("links@example.test"));
-        let target = verify_link(token, &db).await.unwrap().unwrap();
+        let target = verify_link(&secret, token, &db).await.unwrap().unwrap();
         assert_eq!(target.user_id, user.id);
         assert_eq!(target.topic, topic);
 
-        let other_path = unsubscribe_path(&other, topic, &db).await.unwrap();
+        let other_path = unsubscribe_path(&secret, &other, topic);
         let (_, other_signature) = token_of(&other_path).rsplit_once('.').unwrap();
         let (prefix, _) = token.rsplit_once('.').unwrap();
         let swapped = format!("{prefix}.{other_signature}");
@@ -120,7 +119,42 @@ mod tests {
             &format!("{token}.extra"),
             &token.replace("sign-in-alerts", "newsletters"),
         ] {
-            assert!(verify_link(bad, &db).await.unwrap().is_none(), "{bad}");
+            assert!(
+                verify_link(&secret, bad, &db).await.unwrap().is_none(),
+                "{bad}"
+            );
         }
+    }
+
+    #[sqlx::test]
+    async fn another_secret_or_a_deleted_account_makes_the_link_invalid(db: PgPool) {
+        let secret = Config::for_tests().app_secret;
+        let other_secret = Config::from_lookup(|key| match key {
+            "APP_BASE_URL" => Some("http://localhost".to_string()),
+            "MAIL_TRANSPORT" => Some("log".to_string()),
+            "APP_SECRET" => Some("a-different-secret-that-is-long-enough-xyz".to_string()),
+            _ => None,
+        })
+        .unwrap()
+        .app_secret;
+        let user = active_user("gone@example.test", &db).await;
+        let path = unsubscribe_path(&secret, &user, NotificationTopic::SignInAlerts);
+
+        assert!(
+            verify_link(&other_secret, token_of(&path), &db)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        sqlx::query!("DELETE FROM users WHERE id = $1", user.id.get())
+            .execute(&db)
+            .await
+            .unwrap();
+        assert!(
+            verify_link(&secret, token_of(&path), &db)
+                .await
+                .unwrap()
+                .is_none()
+        );
     }
 }

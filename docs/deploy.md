@@ -20,6 +20,7 @@ Set these in the host's environment (the image carries no settings file):
 |---|---|
 | `DATABASE_URL` | The Postgres connection string |
 | `APP_BASE_URL` | The site's public `https://` origin, with no path |
+| `APP_SECRET` | A random value of at least 32 bytes (`openssl rand -base64 48`) that signs links in emails, such as "Turn off these alerts". Keep it secret and stable: changing it breaks every link already sent |
 | `HOST`, `PORT` | Already `0.0.0.0` and `3000` in the image |
 | `TRUSTED_PROXY_HOPS` | The number of proxies in front of the app (usually `1`). Without it every visitor shares the proxy's IP and rate limits block everyone |
 | `MAIL_TRANSPORT` and `POSTMARK_*` | `postmark` with its token and sender |

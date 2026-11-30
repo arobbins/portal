@@ -105,3 +105,36 @@ fn only_a_well_formed_cookie_is_read() {
     assert!(known_device_cookie(&token, true).contains("HttpOnly"));
     assert!(known_device_cookie(&token, true).ends_with("; Secure"));
 }
+
+#[sqlx::test]
+async fn a_sign_in_alert_carries_a_one_click_unsubscribe_link(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("one-click@example.test", &db).await;
+
+    recognize_device(&env, &user, None, SignInMethod::Password, FIREFOX)
+        .await
+        .unwrap();
+
+    let email = sqlx::query_scalar!(
+        r#"SELECT payload AS "payload!" FROM jobs WHERE kind = 'send_email' AND payload->>'to' = $1 AND payload->>'subject' = 'New sign-in to your account'"#,
+        user.email
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let headers = &email["headers"];
+    let link = headers["List-Unsubscribe"].as_str().unwrap();
+    let url = link.trim_start_matches('<').trim_end_matches('>');
+    assert!(link.starts_with("<http://localhost/unsubscribe/"), "{link}");
+    assert!(link.ends_with('>'), "{link}");
+    assert_eq!(
+        headers["List-Unsubscribe-Post"],
+        "List-Unsubscribe=One-Click"
+    );
+    let text = email["text"].as_str().unwrap();
+    assert!(
+        text.contains(&format!("Turn off these alerts: {url}")),
+        "{text}"
+    );
+}

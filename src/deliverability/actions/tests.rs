@@ -62,6 +62,7 @@ fn app_at(base: &str, webhook: bool, db: &PgPool) -> App {
     let config = Config::from_lookup(move |key| match key {
         "APP_BASE_URL" => Some("http://localhost".to_string()),
         "MAIL_TRANSPORT" => Some("log".to_string()),
+        "APP_SECRET" => Some(crate::config::TEST_APP_SECRET.to_string()),
         "POSTMARK_SERVER_TOKEN" => Some("server-token".to_string()),
         "POSTMARK_API_BASE" => Some(base.clone()),
         "POSTMARK_WEBHOOK_USER" if webhook => Some(USER.to_string()),

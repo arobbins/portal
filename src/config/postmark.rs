@@ -20,6 +20,7 @@ pub(super) fn parse_postmark_webhook(reader: &mut Reader<'_>) -> Option<Postmark
 pub(super) fn parse_postmark_api(reader: &mut Reader<'_>) -> Option<PostmarkApi> {
     let api_base = reader
         .optional_url("POSTMARK_API_BASE")
+        .or_else(|| reader.optional("POSTMARK_BASE_URL"))
         .unwrap_or_else(|| DEFAULT_API_BASE.to_string());
     if !is_https_or_loopback(&api_base) {
         reader.problems.push(format!(
