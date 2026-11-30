@@ -10,9 +10,8 @@ use topcoat::{
 };
 
 use crate::action::{ForPage, require_browser_caller};
-use crate::components::theme_switcher::safe_return_path;
 use crate::terms::actions::note_terms_shown;
-use crate::web::env;
+use crate::web::{env, safe_return_path};
 
 #[derive(Deserialize)]
 pub struct DismissForm {

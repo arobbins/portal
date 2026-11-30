@@ -30,7 +30,8 @@ paths:
   one). A page using `l-docs`
   goes full width automatically (the `:has()` rules at the top of
   `layout/docs.css` widen `main`; the account
-  shell does the same at the top of `pages/account.css` to hide them: the
+  shell does the same at the top of `pages/account.css` to hide the header
+  (it keeps the footer, which holds the Terms and Privacy links): the
   only allowed structural selectors, because the root layout owns
   `l-contain`); asides drop below the prose under 1100px
   and the sidebar moves above the content at the phone breakpoint. Code

@@ -104,11 +104,11 @@ impl AccountEventKind {
         match self {
             Self::Billing(kind) => kind.as_str(),
             Self::Terms(kind) => kind.as_str(),
-            _ => self.account_name(),
+            plain => plain.plain_name(),
         }
     }
 
-    fn account_name(self) -> &'static str {
+    fn plain_name(self) -> &'static str {
         match self {
             Self::AccountCreated => "account_created",
             Self::ApiTokenCreated => "api_token_created",
@@ -145,7 +145,7 @@ impl AccountEventKind {
             Self::SignedOutEverywhere => "signed_out_everywhere",
             Self::TimeZoneChanged => "time_zone_changed",
             Self::VerificationResent => "verification_resent",
-            Self::Billing(_) | Self::Terms(_) => self.as_str(),
+            Self::Billing(_) | Self::Terms(_) => "",
         }
     }
 }

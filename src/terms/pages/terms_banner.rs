@@ -18,9 +18,7 @@ pub const BANNER_TEXT: &str = "We've updated our Terms and Privacy policy.";
 #[component]
 pub async fn terms_banner(cx: &Cx) -> Result<impl View> {
     let show = banner_due(cx).await?;
-    let return_to = request::uri(cx)
-        .path_and_query()
-        .map_or_else(|| "/".to_string(), |path| path.as_str().to_string());
+    let return_to = request::uri(cx).path().to_string();
 
     Ok(view! {
         if show {

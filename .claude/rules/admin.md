@@ -29,7 +29,8 @@ paths:
   self-service "if you didn't do this" email). Roles change only from the
   terminal: `webserver admin grant|revoke <email>` (channel `console`);
   `webserver admin clear-terms <email>` deletes an account's terms records
-  (`terms.md`; e2e: `clearTerms(email)`).
+  (`terms.md`; e2e: `clearTerms(email)`); it writes no `admin_log` row and
+  no account event, only what it prints.
   Every admin action and console role change also writes an `admin_log`
   row (`log_admin_action`, same transaction; `AdminLogAction`) holding the
   admin's and target's public id and email as text, with no foreign keys, so
