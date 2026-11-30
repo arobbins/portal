@@ -43,7 +43,8 @@
       "Bash(scripts/check-summary.sh*)",
       "Bash(npm run screenshot*)",
       "Bash(scripts/sql.sh*)",
-      "Bash(scripts/check-summary.sh --changed*)"
+      "Bash(scripts/check-summary.sh --changed*)",
+      "Bash(scripts/scratch-databases.sh*)"
     ],
     "deny": [
       "Bash(git push --force*)",
