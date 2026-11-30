@@ -20,8 +20,8 @@ use super::approval_form::{Approval, approval_form};
 use super::cant_connect::cant_connect;
 use super::upgrade_needed::upgrade_needed;
 use crate::action::{
-    ActionError, ActionResult, Caller, Denied, ID_FIELD, browser_caller, page_status,
-    require_browser_caller,
+    ActionError, ActionResult, Caller, Denied, ID_FIELD, entitled_browser_caller, page_status,
+    require_entitled_browser_caller,
 };
 use crate::api::scope::ApiScope;
 use crate::app::page_title;
@@ -87,12 +87,12 @@ pub async fn authorize_page(cx: &Cx) -> Result<impl View> {
     let Some(request) = live_request(&env, &request_id).await? else {
         return Ok(view! { cant_connect(reason: CantConnect::Expired) }.boxed());
     };
-    let Some(caller) = browser_caller(cx) else {
+    let Some(caller) = entitled_browser_caller(cx).await? else {
         let handoff = Handoff::Authorize(request.public_id.clone());
         return Err(see_other(with_handoff(LOGIN_PATH, Some(&handoff))).into());
     };
     keep_request_alive(&env, &request.public_id).await?;
-    if let Err(Denied::UpgradeRequired(_)) = caller.require(Permission::ConnectApps) {
+    if caller.lacks_feature_for(Permission::ConnectApps) {
         return Ok(view! {
             upgrade_needed(
                 request: &request.public_id,
@@ -124,7 +124,7 @@ fn approval_of(request: &RequestRow) -> Approval {
 
 #[route(POST "/oauth/authorize")]
 pub async fn authorize_submit(cx: &Cx, body: Body) -> Result<SeeOther> {
-    let caller = require_browser_caller(cx)?;
+    let caller = require_entitled_browser_caller(cx).await?;
     let bytes = Bytes::from_request(cx, body).await.unwrap_or_default();
     let fields: Vec<(String, String)> = url::form_urlencoded::parse(&bytes).into_owned().collect();
     let value = |name: &str| {

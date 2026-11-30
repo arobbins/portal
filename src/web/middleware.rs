@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use axum::{
     extract::{ConnectInfo, Request, State},
@@ -13,9 +14,9 @@ use topcoat::router::RemoteAddr;
 use tower_sessions::Session;
 
 use super::context::GlobalState;
+use super::features::LazyFeatures;
 use crate::auth::session::load_signed_in_user;
 use crate::billing::account_features;
-use crate::entitlement::Features;
 use crate::env::App;
 use crate::theme::Theme;
 use crate::user::model::User;
@@ -87,15 +88,15 @@ fn append_cookies(response: &mut Response, cookies: &std::sync::Mutex<Vec<String
     }
 }
 
-async fn signed_in(
-    session: &Session,
-    app: &App,
-) -> topcoat::Result<(Option<std::sync::Arc<User>>, Features)> {
-    let Some(user) = load_signed_in_user(session, app).await? else {
-        return Ok((None, Features::NONE));
+fn lazy_features(user: Option<&Arc<User>>, app: &App) -> LazyFeatures {
+    let Some(user) = user.cloned() else {
+        return LazyFeatures::default();
     };
-    let features = account_features(&user, &app.db).await?;
-    Ok((Some(user), features))
+    let db = app.db.clone();
+    LazyFeatures::new(move || {
+        let (user, db) = (user.clone(), db.clone());
+        async move { Ok(account_features(&user, &db).await?) }
+    })
 }
 
 pub async fn inject_globals(
@@ -104,13 +105,15 @@ pub async fn inject_globals(
     mut req: Request,
     next: Next,
 ) -> Response {
-    let (current_user, features) = match signed_in(&session, &app).await {
-        Ok(signed_in) => signed_in,
+    let current_user = match load_signed_in_user(&session, &app).await {
+        Ok(user) => user,
         Err(e) => {
             tracing::error!("Failed to load signed-in user: {e}");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
+
+    let features = Arc::new(lazy_features(current_user.as_ref(), &app));
     let theme = Theme::from_headers(req.headers());
     let is_signed_in = current_user.is_some();
 

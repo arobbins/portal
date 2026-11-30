@@ -10,14 +10,13 @@ paths:
 # Connected apps (OAuth sign-in for `/mcp`)
 
 - Spec: `specs/connect-an-ai-assistant.md` (approved; change it first).
-  Pro only: `plan-entitlements.md`.
 - The app is its own OAuth 2.1 authorization server for `/mcp` only:
   metadata at `/.well-known/oauth-protected-resource` (also `/…/mcp`) and
   `/.well-known/oauth-authorization-server` (`oauth/routes.rs`), Dynamic
   Client Registration (`POST /oauth/register`, public clients only, `cli_…`
   ids; unknown metadata is ignored as RFC 7591 requires) or an `https`
-  Client ID Metadata Document (`metadata_document.rs`: public hosts
-  only (no NAT64, 6to4, IPv4-compatible v6), no proxy,
+  Client ID Metadata Document (`metadata_document.rs`: public hosts only
+  (no NAT64, 6to4 or IPv4-compatible v6), no proxy,
   the checked address pinned for the fetch, 5 s, 5 KB, no redirects,
   cached an hour in `oauth_clients.fetched_at`). Unapproved clients are
   deleted by cleanup after 24 hours.
@@ -31,7 +30,8 @@ paths:
   carries it through sign-in, registration (the verification link's
   `payload`) and back, before the passkey prompt. A request lives 10
   minutes after it was last acted on (`keep_request_alive`).
-- Approving (`connect_app`, `Permission::ConnectApps`, browser only) grants only requested, ticked, non-admin scopes
+- Approving (`connect_app`, `Permission::ConnectApps`, browser
+  only) grants only requested, ticked, non-admin scopes
   (`offered_by_sign_in`), asks `check_reauth` when a granted scope
   `can_write` (the screen shows the field only while a ticked scope ends
   in `:write`, in a fieldset disabled otherwise), upserts one `oauth_connections` row per user and client
@@ -64,5 +64,5 @@ paths:
   `oauth_connections` as `connected_apps.csv` (no tokens); `oauth_requests`
   stays in the data export's `LEFT_OUT`.
 - Tests: `oauth/*/tests.rs` (helpers in `oauth/testing.rs`),
-  `server/oauth_tests.rs` (headers, metadata, anonymous MCP); e2e
-  `support/oauth.ts`, `loopback.ts`.
+  `server/oauth_tests.rs` (headers, metadata, anonymous MCP); e2e helpers
+  `e2e/support/oauth.ts` and `loopback.ts`.

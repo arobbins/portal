@@ -130,6 +130,10 @@ impl Caller {
         self.require_features(permission)
     }
 
+    pub fn lacks_feature_for(&self, permission: Permission) -> bool {
+        matches!(self.require(permission), Err(Denied::UpgradeRequired(_)))
+    }
+
     fn require_features(&self, permission: Permission) -> std::result::Result<(), Denied> {
         match permission
             .feature()
@@ -262,6 +266,9 @@ mod tests {
         assert_eq!(free.require(Permission::ManageConnectedApps), Ok(()));
         assert_eq!(free.require(Permission::ViewProfile), Ok(()));
         assert_eq!(pro.require(Permission::ConnectApps), Ok(()));
+        assert!(free.lacks_feature_for(Permission::ConnectApps));
+        assert!(!free.lacks_feature_for(Permission::ManageConnectedApps));
+        assert!(!pro.lacks_feature_for(Permission::ConnectApps));
     }
 
     #[test]

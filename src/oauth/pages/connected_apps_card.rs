@@ -7,7 +7,7 @@ use topcoat::{
 
 use super::disconnect_route::disconnect_app_submit;
 use crate::account::tabs::AccountSection;
-use crate::action::{Denied, ForPage, ID_FIELD, require_browser_caller};
+use crate::action::{ForPage, ID_FIELD, require_entitled_browser_caller};
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::confirm_dialog::confirm_dialog;
@@ -64,13 +64,10 @@ impl AppRow {
 
 #[component]
 pub async fn connected_apps_card(cx: &Cx) -> Result<impl View> {
-    let caller = require_browser_caller(cx)?;
+    let caller = require_entitled_browser_caller(cx).await?;
     let connections = list_connected_apps(&env(cx), &caller).await?.for_page()?;
     let zone = caller.user.zone();
-    let paused = matches!(
-        caller.require(Permission::ConnectApps),
-        Err(Denied::UpgradeRequired(_))
-    );
+    let paused = caller.lacks_feature_for(Permission::ConnectApps);
     let rows: Vec<AppRow> = connections
         .iter()
         .map(|connection| AppRow::new(connection, &zone, paused))

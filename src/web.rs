@@ -1,5 +1,6 @@
 mod context;
 mod cookies;
+mod features;
 mod middleware;
 
 pub use context::{app, config, env, globals, redisplay, session, set_response_cookie};
