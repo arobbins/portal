@@ -14,6 +14,7 @@ use crate::env::{App, Env};
 use crate::jobs::{Job, JobError, enqueue};
 use crate::mail::SendEmail;
 use crate::routes::LOGIN_PATH;
+use crate::terms::actions::{TermsAgreement, record_agreement};
 use crate::time_zone::Zone;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::model::{AccountStatus, User};
@@ -97,6 +98,7 @@ pub async fn register(env: &Env<'_>, input: &Register) -> Outcome<(), RegisterPr
         time_zone: known_zone(input).map(|zone| zone.name().to_string()),
         handoff: Handoff::chosen(input.price.as_deref(), input.authorize.as_deref()),
         ip: env.ip,
+        terms: Some(TermsAgreement::current(env)),
     };
     enqueue(&job, env.db()).await?;
     Ok(Ok(()))
@@ -110,6 +112,8 @@ pub struct RegistrationJob {
     #[serde(with = "crate::auth::handoff::as_payload")]
     pub handoff: Option<Handoff>,
     pub ip: Option<IpAddr>,
+    #[serde(default)]
+    pub terms: Option<TermsAgreement>,
 }
 
 impl Job for RegistrationJob {
@@ -121,8 +125,13 @@ impl Job for RegistrationJob {
         match query_get_user_by_email(&self.email, &app.db).await? {
             Some(user) => remind_existing_user(&env, &user, handoff).await?,
             None => {
-                let zone = self.time_zone.as_deref().and_then(Zone::parse);
-                start_new_account(&env, &self.name, &self.email, zone, handoff).await?
+                let account = NewAccount {
+                    name: &self.name,
+                    email: &self.email,
+                    time_zone: self.time_zone.as_deref().and_then(Zone::parse),
+                    terms: self.terms.as_ref(),
+                };
+                start_new_account(&env, &account, handoff).await?
             }
         }
         Ok(())
@@ -159,19 +168,31 @@ async fn remind_existing_user(
     }
 }
 
+struct NewAccount<'a> {
+    name: &'a str,
+    email: &'a str,
+    time_zone: Option<Zone>,
+    terms: Option<&'a TermsAgreement>,
+}
+
 async fn start_new_account(
     env: &Env<'_>,
-    name: &str,
-    email: &str,
-    time_zone: Option<Zone>,
+    account: &NewAccount<'_>,
     handoff: Option<&Handoff>,
 ) -> topcoat::Result<()> {
     let mut tx = env.db().begin().await?;
-    let Some(user_id) = query_insert_user(&NewUser { name, email }, &mut *tx).await? else {
+    let new_user = NewUser {
+        name: account.name,
+        email: account.email,
+    };
+    let Some(user_id) = query_insert_user(&new_user, &mut *tx).await? else {
         return Ok(());
     };
-    if let Some(zone) = time_zone {
+    if let Some(zone) = &account.time_zone {
         query_update_user_time_zone(user_id, zone.name(), &mut *tx).await?;
+    }
+    if let Some(terms) = account.terms {
+        record_agreement(env, user_id, terms, &mut tx).await?;
     }
     let source = EventSource::browser(user_id);
     record_event(
@@ -184,7 +205,7 @@ async fn start_new_account(
     .await?;
     tx.commit().await?;
 
-    Ok(send_verification_link_for(env.app, user_id, email, handoff).await?)
+    Ok(send_verification_link_for(env.app, user_id, account.email, handoff).await?)
 }
 
 #[cfg(test)]

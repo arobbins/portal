@@ -36,6 +36,7 @@ pub const PERMISSION: Machine<PermissionState, CallerState> = Machine {
         Asked(P::ViewBilling),
         Asked(P::StartCheckout),
         Asked(P::ManageBilling),
+        Asked(P::AcknowledgeTerms),
         Decided(C::Allowed),
         Decided(C::NeedsBrowser),
         Decided(C::MissingScope),
@@ -83,9 +84,10 @@ pub const SENSITIVE: [Permission; 14] = [
     P::ExportData,
     P::AdministerUsers,
     P::ManageBilling,
+    P::AcknowledgeTerms,
 ];
 
-pub const SENSITIVE_ARE_BROWSER_ONLY: &str = "Exactly the security-sensitive permissions (password, email, identity, passkeys, two-factor, devices, activity, tokens, connected apps, deleting or exporting the account, administering users, managing billing in Stripe's portal) are browser-only.";
+pub const SENSITIVE_ARE_BROWSER_ONLY: &str = "Exactly the security-sensitive permissions (password, email, identity, passkeys, two-factor, devices, activity, tokens, connected apps, deleting or exporting the account, administering users, managing billing in Stripe's portal, acknowledging the terms) are browser-only.";
 pub const ONLY_ADMINISTERING_IS_ADMIN_ONLY: &str =
     "Administering users is the only permission limited to admins.";
 pub const TOKEN_PERMISSIONS_HAVE_ENDPOINTS: &str =

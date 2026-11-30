@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO terms_records (user_id, version, kind, recorded_at) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, version) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Date",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9fc0de88ab640b4ce10f108bb62e58b8b5e389ce89203227590d81338a8d58d6"
+}

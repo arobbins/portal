@@ -1,5 +1,6 @@
 use crate::admin::queries::{ListedStatus, UserListing};
 use crate::components::tone::Tone;
+use crate::terms::record::TermsRecord;
 use crate::time_zone::Zone;
 use crate::user::model::{AccountStatus, Role, User};
 
@@ -16,6 +17,18 @@ pub(super) fn listed_status(user: &User) -> ListedStatus {
         AccountStatus::Active { .. } => ListedStatus::Active,
         AccountStatus::AwaitingPassword => ListedStatus::AwaitingPassword,
         AccountStatus::Disabled { .. } => ListedStatus::Disabled,
+    }
+}
+
+pub(super) fn terms_line(record: Option<&TermsRecord>, zone: &Zone) -> String {
+    match record {
+        Some(record) => format!(
+            "Terms: {} {} on {}",
+            record.kind.verb(),
+            record.version().name(),
+            zone.date(record.recorded_at)
+        ),
+        None => "Terms: no record".to_string(),
     }
 }
 
@@ -49,5 +62,34 @@ impl UserRow {
                 .last_active_at
                 .map_or_else(|| "Not signed in".to_string(), |at| zone.date(at)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use time::macros::datetime;
+
+    use super::*;
+    use crate::terms::record::TermsRecordKind;
+    use crate::terms::version::CURRENT_TERMS;
+
+    #[test]
+    fn the_terms_line_never_calls_being_shown_agreeing() {
+        let record = |kind| TermsRecord {
+            version: CURRENT_TERMS.date(),
+            kind,
+            recorded_at: datetime!(2026-11-29 10:00 UTC),
+        };
+        let utc = Zone::utc();
+
+        assert_eq!(
+            terms_line(Some(&record(TermsRecordKind::Agreed)), &utc),
+            "Terms: agreed to 2026-11-29 on Nov 29, 2026"
+        );
+        assert_eq!(
+            terms_line(Some(&record(TermsRecordKind::Shown)), &utc),
+            "Terms: shown 2026-11-29 on Nov 29, 2026"
+        );
+        assert_eq!(terms_line(None, &utc), "Terms: no record");
     }
 }

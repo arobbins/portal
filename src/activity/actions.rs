@@ -8,7 +8,9 @@ use crate::env::Env;
 use crate::ids::UserId;
 use crate::permission::Permission;
 use crate::user::event_history::{PastEvent, query_list_recent_account_events};
-use crate::user::events::{APP_DETAIL, AccountEventKind, BillingEventKind, EventChannel};
+use crate::user::events::{
+    APP_DETAIL, AccountEventKind, BillingEventKind, EventChannel, TermsEventKind,
+};
 
 pub const RECENT_ACTIVITY_LIMIT: i64 = 20;
 
@@ -64,6 +66,7 @@ impl ActivityView {
 
 fn summarize(kind: AccountEventKind, detail: &Value) -> String {
     let name = text(detail, "name").unwrap_or_default();
+    let version = text(detail, "version").unwrap_or_default();
     match kind {
         AccountEventKind::SignedIn => signed_in(detail),
         AccountEventKind::OtherDevicesSignedOut => match detail["devices"].as_u64() {
@@ -82,6 +85,12 @@ fn summarize(kind: AccountEventKind, detail: &Value) -> String {
         AccountEventKind::NewsletterSubscribed => format!("Subscribed to {name}"),
         AccountEventKind::NewsletterUnsubscribed => format!("Unsubscribed from {name}"),
         AccountEventKind::Billing(kind) => billing_summary(kind, detail),
+        AccountEventKind::Terms(TermsEventKind::Agreed) => {
+            format!("Agreed to the Terms (version {version})")
+        }
+        AccountEventKind::Terms(TermsEventKind::Shown) => {
+            format!("Shown the updated Terms (version {version})")
+        }
         other => fixed_summary(other).to_string(),
     }
 }

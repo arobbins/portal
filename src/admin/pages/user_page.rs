@@ -10,7 +10,7 @@ use super::admin_access::require_admin;
 use super::admin_shell::admin_shell;
 use super::user_actions::user_actions_card;
 use super::user_routes::admin_action_problem;
-use super::user_view::{listed_status, role_label, status_label};
+use super::user_view::{listed_status, role_label, status_label, terms_line};
 use super::users_page::admin_users_page;
 use crate::action::ActionProblem;
 use crate::activity::pages::activity_card::activity_list;
@@ -60,6 +60,7 @@ pub async fn admin_user_page(cx: &Cx) -> Result<impl View> {
             account_card(overview: &overview)
             newsletters_card(overview: &overview)
             billing_card(overview: &overview)
+            terms_card(overview: &overview)
             user_actions_card(user: &overview.user, is_self: is_self)
             card(
                 card_header(title: "Recent activity", level: CardHeadingLevel::H3)
@@ -130,6 +131,19 @@ async fn billing_card(cx: &Cx, overview: &UserOverview) -> Result<impl View> {
                     </p>
                 }
             )
+        )
+    })
+}
+
+#[component]
+async fn terms_card(cx: &Cx, overview: &UserOverview) -> Result<impl View> {
+    let zone = crate::auth::session::viewer_zone(cx);
+    let line = terms_line(overview.terms.as_ref(), &zone);
+
+    Ok(view! {
+        card(
+            card_header(title: "Terms and privacy", level: CardHeadingLevel::H3)
+            card_body(<p>(line.as_str())</p>)
         )
     })
 }

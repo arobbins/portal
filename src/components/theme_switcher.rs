@@ -15,7 +15,7 @@ use topcoat::{
 
 use super::icon::{IconName, icon};
 use crate::theme::Theme;
-use crate::web::globals;
+use crate::web::{globals, safe_return_path};
 
 fn theme_icon(theme: Theme) -> IconName {
     match theme {
@@ -85,9 +85,4 @@ pub async fn set_theme(
         [(SET_COOKIE, theme.set_cookie())],
         see_other(safe_return_path(&input.return_to)),
     ))
-}
-
-fn safe_return_path(path: &str) -> &str {
-    let is_local = path.starts_with('/') && !path.starts_with("//") && !path.contains('\\');
-    if is_local { path } else { "/" }
 }

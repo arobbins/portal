@@ -40,6 +40,7 @@ mod sql_console;
 mod state_machines;
 mod stripe;
 mod syntax;
+mod terms;
 mod theme;
 mod time_zone;
 mod two_factor;
