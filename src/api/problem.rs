@@ -7,6 +7,8 @@ use serde_json::{Map, Value, json};
 use topcoat::router::{StatusCode, content::Json};
 
 use crate::action::{ActionError, ActionProblem, Denied, ProblemSpec};
+use crate::env::Env;
+use crate::routes::PRICING_PATH;
 
 pub const REALM: &str = "api";
 
@@ -15,6 +17,7 @@ pub enum ApiFailure {
     Forbidden,
     InsufficientScope,
     BrowserOnly,
+    UpgradeRequired,
     NotFound,
     Internal,
 }
@@ -35,6 +38,11 @@ impl ActionProblem for ApiFailure {
             Self::BrowserOnly => ProblemSpec::new(
                 "browser_only",
                 "This can only be done in the app, not with an API token.",
+            )
+            .with_status(StatusCode::FORBIDDEN),
+            Self::UpgradeRequired => ProblemSpec::new(
+                "upgrade_required",
+                "The account's plan doesn't include this. Upgrade on the Pricing page.",
             )
             .with_status(StatusCode::FORBIDDEN),
             Self::NotFound => ProblemSpec::new(
@@ -133,7 +141,7 @@ pub fn ok(body: &impl Serialize) -> ApiResponse {
     (StatusCode::OK, no_store(), Json(body))
 }
 
-pub fn denied(denied: Denied) -> ApiResponse {
+pub fn denied(denied: Denied, pricing_url: &str) -> ApiResponse {
     match denied {
         Denied::MissingScope(scope) => ApiProblem::of(ApiFailure::InsufficientScope)
             .detail(format!(
@@ -149,23 +157,30 @@ pub fn denied(denied: Denied) -> ApiResponse {
             )
             .response(),
         Denied::BrowserOnly => ApiProblem::of(ApiFailure::BrowserOnly).response(),
+        Denied::UpgradeRequired(feature) => ApiProblem::of(ApiFailure::UpgradeRequired)
+            .detail(format!(
+                "{} Upgrade at {pricing_url}.",
+                feature.upgrade_notice()
+            ))
+            .response(),
         Denied::NotPermitted(_) => ApiProblem::of(ApiFailure::Forbidden).response(),
     }
 }
 
-pub fn action_failed<P: ActionProblem>(error: ActionError<P>) -> ApiResponse {
+pub fn action_failed<P: ActionProblem>(error: ActionError<P>, env: &Env<'_>) -> ApiResponse {
     match error {
-        ActionError::Denied(reason) => denied(reason),
+        ActionError::Denied(reason) => denied(reason, &env.app.url(PRICING_PATH)),
         ActionError::Problem(problem) => ApiProblem::of(problem).response(),
     }
 }
 
 pub fn respond<T: Serialize, P: ActionProblem>(
     outcome: std::result::Result<T, ActionError<P>>,
+    env: &Env<'_>,
 ) -> ApiResponse {
     match outcome {
         Ok(value) => ok(&value),
-        Err(error) => action_failed(error),
+        Err(error) => action_failed(error, env),
     }
 }
 
@@ -180,10 +195,29 @@ pub fn or_internal_error(result: topcoat::Result<ApiResponse>) -> ApiResponse {
 mod tests {
     use super::*;
     use crate::api::scope::ApiScope;
+    use crate::entitlement::Feature;
+
+    const PRICING: &str = "https://example.test/pricing";
+
+    #[test]
+    fn a_missing_feature_says_which_plan_and_where_to_upgrade() {
+        let (status, headers, Json(body)) =
+            denied(Denied::UpgradeRequired(Feature::ConnectedApps), PRICING);
+
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["code"], ApiFailure::UpgradeRequired.code());
+        assert_eq!(body["code"], "upgrade_required");
+        assert_eq!(
+            body["detail"],
+            "Connected apps need the Pro plan. Upgrade at https://example.test/pricing."
+        );
+        assert!(!headers.contains_key(WWW_AUTHENTICATE));
+    }
 
     #[test]
     fn a_missing_scope_names_it_in_the_body_and_the_challenge() {
-        let (status, headers, Json(body)) = denied(Denied::MissingScope(ApiScope::ProfileWrite));
+        let (status, headers, Json(body)) =
+            denied(Denied::MissingScope(ApiScope::ProfileWrite), PRICING);
 
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["code"], ApiFailure::InsufficientScope.code());
@@ -193,7 +227,7 @@ mod tests {
 
     #[test]
     fn browser_only_actions_are_refused_to_tokens() {
-        let (status, _, Json(body)) = denied(Denied::BrowserOnly);
+        let (status, _, Json(body)) = denied(Denied::BrowserOnly, PRICING);
 
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["code"], ApiFailure::BrowserOnly.code());
@@ -202,8 +236,7 @@ mod tests {
     #[test]
     fn a_role_that_does_not_allow_an_action_is_forbidden() {
         let not_permitted = Denied::NotPermitted(crate::permission::Permission::AdministerUsers);
-        let failed = action_failed::<std::convert::Infallible>(ActionError::Denied(not_permitted));
-        let (status, headers, Json(body)) = failed;
+        let (status, headers, Json(body)) = denied(not_permitted, PRICING);
 
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["code"], ApiFailure::Forbidden.code());

@@ -5,10 +5,15 @@ use topcoat::{
 };
 
 use crate::account::tabs::AccountSection;
+use crate::action::ActionProblem;
+use crate::api::action::ApiAction;
 use crate::api::catalog::TITLE;
+use crate::api::problem::ApiFailure;
 use crate::api::registry::endpoints;
 use crate::api::v1::docs::openapi_document;
 use crate::app::SITE_NAME;
+use crate::billing::api::GetBillingAction;
+use crate::entitlement::Feature;
 use crate::mcp::{PROTOCOL_VERSION, mcp_endpoint};
 use crate::pages::api_docs::api_docs_page;
 use crate::server::tools::feedback_tool;
@@ -40,6 +45,7 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
     let feedback_method = feedback.endpoint.method.as_str();
     let feedback_path = feedback.endpoint.path;
     let feedback_name = feedback.name();
+    let mcp_and_plans = mcp_and_plans(&mcp);
 
     Ok(format!(
         "# {SITE_NAME}\n\n\
@@ -52,10 +58,7 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
          stable `code`, a `detail` that says how to fix the request and, for field problems, \
          `errors[].field`. A missing scope is a 403 `insufficient_scope` naming the scope.\n\n\
          ## Endpoints\n\n{}\n\n\
-         ## MCP\n\n\
-         The same actions are MCP tools at `{mcp}` (Streamable HTTP, JSON-RPC 2.0, \
-         protocol `{PROTOCOL_VERSION}`). Create a token with \"Used by: AI assistants (MCP)\" \
-         and send it as a Bearer token; `tools/list` shows only the tools the token's scopes allow.\n\n\
+         {mcp_and_plans}\
          ## Feedback\n\n\
          If an endpoint, its schema, an error or these docs got in your way, tell us: \
          `{feedback_method} {feedback_path}` (MCP tool `{feedback_name}`) works with any token, whatever its \
@@ -63,4 +66,27 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
          the error `code` and the `x-request-id` header if you have them. Never include secrets.\n",
         endpoints.join("\n")
     ))
+}
+
+fn mcp_and_plans(mcp: &str) -> String {
+    let upgrade = ApiFailure::UpgradeRequired.code();
+    let billing_path = GetBillingAction::PATH;
+    let billing_tool = GetBillingAction::ID.replace('-', "_");
+    let features: Vec<String> = Feature::ALL
+        .iter()
+        .map(|feature| format!("`{}`", feature.key()))
+        .collect();
+    format!(
+        "## MCP\n\n\
+         The same actions are MCP tools at `{mcp}` (Streamable HTTP, JSON-RPC 2.0, \
+         protocol `{PROTOCOL_VERSION}`). Create a token with \"Used by: AI assistants (MCP)\" \
+         and send it as a Bearer token; `tools/list` shows only the tools the token's scopes allow. \
+         An app connected by signing in needs an account whose plan includes connected apps: \
+         otherwise its tool calls return `isError` with code `{upgrade}` until the account \
+         upgrades, and public tools keep working.\n\n\
+         ## Plans and features\n\n\
+         `GET {billing_path}` (MCP tool `{billing_tool}`) returns the account's plan and `features`, \
+         the features it has as keys ({}; `[]` on Free).\n\n",
+        features.join(", ")
+    )
 }

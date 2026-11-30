@@ -4,10 +4,13 @@ use sqlx::PgPool;
 use time::Duration;
 
 use super::*;
-use crate::action::{Caller, Denied};
+use crate::action::{Caller, ConnectedApp, Denied};
 use crate::api::scope::ApiScope;
 use crate::api_tokens::testing::issue_token;
+use crate::billing::account_features;
+use crate::billing::testing::{SubscriptionStatus, subscribe};
 use crate::env::App;
+use crate::ids::ConnectionId;
 use crate::server::tools::tools;
 use crate::state_machines::testing::{Browser, admin_caller, assets};
 use crate::state_machines::{CellResult, failures, write_results};
@@ -24,11 +27,18 @@ async fn every_caller_and_permission_is_decided_as_declared(db: PgPool) {
     let app = App::for_tests(db.clone());
     let assets = assets();
     let subscriber = active_user("caller@example.test", &db).await;
+    let pro = active_user("caller-pro@example.test", &db).await;
+    subscribe(pro.id, "pro", SubscriptionStatus::Active, &db).await;
     let admin = admin_caller("caller-admin@example.test", &db).await.user;
     let mut browser = Browser::new(&app, &assets, [198, 51, 121, 1]);
     let mut cells = Vec::new();
     for &from in CALLER.states {
-        let kind = kind(from, &subscriber, &admin, &db).await;
+        let users = Users {
+            subscriber: &subscriber,
+            pro: &pro,
+            admin: &admin,
+        };
+        let kind = kind(from, &users, &db).await;
         for &permission in CALLER.events {
             let expected = expect(from, permission);
             let Some(kind) = &kind else {
@@ -60,30 +70,55 @@ async fn every_caller_and_permission_is_decided_as_declared(db: PgPool) {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-async fn kind(
-    from: CallerState,
-    subscriber: &Arc<User>,
-    admin: &Arc<User>,
-    db: &PgPool,
-) -> Option<Kind> {
+struct Users<'a> {
+    subscriber: &'a Arc<User>,
+    pro: &'a Arc<User>,
+    admin: &'a Arc<User>,
+}
+
+async fn kind(from: CallerState, users: &Users<'_>, db: &PgPool) -> Option<Kind> {
+    let Users {
+        subscriber,
+        pro,
+        admin,
+    } = *users;
+    let features = async |user: &Arc<User>| account_features(user, db).await.unwrap();
     let token = async |user: &Arc<User>, scope: ApiScope| {
         let issued = issue_token(user.id, &[scope.as_str()], Duration::days(30), db).await;
         Kind {
-            caller: Caller::api_token(user.clone(), issued.id, vec![scope]),
+            caller: Caller::api_token(user.clone(), issued.id, vec![scope])
+                .with_features(features(user).await),
             token: Some(issued.raw),
         }
     };
-    let browser = |user: &Arc<User>| Kind {
-        caller: Caller::browser(user.clone()),
+    let browser = async |user: &Arc<User>| Kind {
+        caller: Caller::browser(user.clone()).with_features(features(user).await),
         token: None,
     };
+    let app = async |user: &Arc<User>| {
+        let connected = ConnectedApp {
+            connection_id: ConnectionId::new(1),
+            scopes: vec![ApiScope::ProfileRead],
+            label: "Claude (claude.ai)".to_string(),
+        };
+        Kind {
+            caller: Caller::connected_app(user.clone(), connected)
+                .with_features(features(user).await),
+            token: None,
+        }
+    };
     Some(match from {
-        S::SubscriberBrowser => browser(subscriber),
-        S::AdminBrowser => browser(admin),
+        S::SubscriberBrowser => browser(subscriber).await,
+        S::ProBrowser => browser(pro).await,
+        S::AdminBrowser => browser(admin).await,
+        S::ProApp => app(pro).await,
+        S::PausedApp => app(subscriber).await,
         S::ReadToken => token(subscriber, ApiScope::ProfileRead).await,
         S::WriteToken => token(subscriber, ApiScope::ProfileWrite).await,
         S::AdminWriteToken => token(admin, ApiScope::ProfileWrite).await,
-        S::Allowed | S::NeedsBrowser | S::MissingScope | S::NotPermitted => return None,
+        S::Allowed | S::NeedsBrowser | S::MissingScope | S::NotPermitted | S::UpgradeRequired => {
+            return None;
+        }
     })
 }
 
@@ -93,6 +128,7 @@ fn decide(caller: &Caller, permission: Permission) -> CallerState {
         Err(Denied::BrowserOnly) => S::NeedsBrowser,
         Err(Denied::MissingScope(_)) => S::MissingScope,
         Err(Denied::NotPermitted(_)) => S::NotPermitted,
+        Err(Denied::UpgradeRequired(_)) => S::UpgradeRequired,
     }
 }
 

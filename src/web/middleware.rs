@@ -14,8 +14,11 @@ use tower_sessions::Session;
 
 use super::context::GlobalState;
 use crate::auth::session::load_signed_in_user;
+use crate::billing::account_features;
+use crate::entitlement::Features;
 use crate::env::App;
 use crate::theme::Theme;
+use crate::user::model::User;
 
 #[derive(Debug, Clone)]
 pub struct CanonicalHost {
@@ -84,20 +87,30 @@ fn append_cookies(response: &mut Response, cookies: &std::sync::Mutex<Vec<String
     }
 }
 
+async fn signed_in(
+    session: &Session,
+    app: &App,
+) -> topcoat::Result<(Option<std::sync::Arc<User>>, Features)> {
+    let Some(user) = load_signed_in_user(session, app).await? else {
+        return Ok((None, Features::NONE));
+    };
+    let features = account_features(&user, &app.db).await?;
+    Ok((Some(user), features))
+}
+
 pub async fn inject_globals(
     State(app): State<App>,
     session: Session,
     mut req: Request,
     next: Next,
 ) -> Response {
-    let current_user = match load_signed_in_user(&session, &app).await {
-        Ok(user) => user,
+    let (current_user, features) = match signed_in(&session, &app).await {
+        Ok(signed_in) => signed_in,
         Err(e) => {
             tracing::error!("Failed to load signed-in user: {e}");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-
     let theme = Theme::from_headers(req.headers());
     let is_signed_in = current_user.is_some();
 
@@ -105,6 +118,7 @@ pub async fn inject_globals(
     req.extensions_mut().insert(GlobalState {
         year: app.clock.now().year(),
         current_user,
+        features,
         theme,
         response_cookies: std::sync::Arc::clone(&response_cookies),
     });

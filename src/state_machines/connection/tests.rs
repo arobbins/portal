@@ -8,6 +8,7 @@ use super::*;
 use crate::action::Caller;
 use crate::admin::actions::{TargetUser, delete_user, disable_user, enable_user, sign_out_user};
 use crate::api::scope::ApiScope;
+use crate::billing::testing::{SubscriptionStatus, subscribe};
 use crate::env::App;
 use crate::oauth::access::app_caller;
 use crate::oauth::testing::test_client;
@@ -105,6 +106,7 @@ impl Linked {
     ) -> Self {
         let email = format!("connector-{cell}@example.test");
         let user = active_user(&email, &app.db).await;
+        subscribe(user.id, "pro", SubscriptionStatus::Active, &app.db).await;
         let mut connected = Self {
             app: app.clone(),
             admin: admin.clone(),

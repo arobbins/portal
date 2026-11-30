@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::api::scope::{ApiScope, grants};
+use crate::entitlement::{Feature, Features};
 use crate::ids::{ApiTokenId, ConnectionId, UserId};
 use crate::permission::{Permission, TokenAccess, WorkspaceRole};
 use crate::user::model::{Role, User};
@@ -30,6 +31,13 @@ impl Channel {
         }
     }
 
+    fn feature(&self) -> Option<Feature> {
+        match self {
+            Self::App(_) => Some(Feature::ConnectedApps),
+            Self::Browser | Self::ApiToken { .. } => None,
+        }
+    }
+
     fn scopes(&self) -> Option<&[ApiScope]> {
         match self {
             Self::Browser => None,
@@ -48,6 +56,7 @@ pub struct Caller {
     pub user: Arc<User>,
     pub via: Channel,
     pub workspace: Workspace,
+    pub features: Features,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,11 +64,13 @@ pub enum Denied {
     NotPermitted(Permission),
     MissingScope(ApiScope),
     BrowserOnly,
+    UpgradeRequired(Feature),
 }
 
 impl Caller {
     pub fn browser(user: Arc<User>) -> Self {
         Self {
+            features: Features::baseline(user.role),
             user,
             via: Channel::Browser,
             workspace: Workspace::Personal,
@@ -68,6 +79,7 @@ impl Caller {
 
     pub fn api_token(user: Arc<User>, id: ApiTokenId, scopes: Vec<ApiScope>) -> Self {
         Self {
+            features: Features::baseline(user.role),
             user,
             via: Channel::ApiToken { id, scopes },
             workspace: Workspace::Personal,
@@ -76,10 +88,15 @@ impl Caller {
 
     pub fn connected_app(user: Arc<User>, app: ConnectedApp) -> Self {
         Self {
+            features: Features::baseline(user.role),
             user,
             via: Channel::App(app),
             workspace: Workspace::Personal,
         }
+    }
+
+    pub fn with_features(self, features: Features) -> Self {
+        Self { features, ..self }
     }
 
     pub fn owner_id(&self) -> UserId {
@@ -101,14 +118,27 @@ impl Caller {
         if permission.admins_only() && self.user.role != Role::Admin {
             return Err(Denied::NotPermitted(permission));
         }
-        let Some(scopes) = self.via.scopes() else {
-            return Ok(());
-        };
-        match permission.token_access() {
-            TokenAccess::AnyToken | TokenAccess::Public => Ok(()),
-            TokenAccess::BrowserOnly => Err(Denied::BrowserOnly),
-            TokenAccess::Scope(scope) if grants(scopes, scope) => Ok(()),
-            TokenAccess::Scope(scope) => Err(Denied::MissingScope(scope)),
+        if let Some(scopes) = self.via.scopes() {
+            match permission.token_access() {
+                TokenAccess::Public => return Ok(()),
+                TokenAccess::AnyToken => {}
+                TokenAccess::BrowserOnly => return Err(Denied::BrowserOnly),
+                TokenAccess::Scope(scope) if grants(scopes, scope) => {}
+                TokenAccess::Scope(scope) => return Err(Denied::MissingScope(scope)),
+            }
+        }
+        self.require_features(permission)
+    }
+
+    fn require_features(&self, permission: Permission) -> std::result::Result<(), Denied> {
+        match permission
+            .feature()
+            .into_iter()
+            .chain(self.via.feature())
+            .find(|feature| !self.features.has(*feature))
+        {
+            Some(feature) => Err(Denied::UpgradeRequired(feature)),
+            None => Ok(()),
         }
     }
 
@@ -137,7 +167,7 @@ mod tests {
 
     #[test]
     fn the_browser_has_every_scope() {
-        let browser = caller(Channel::Browser);
+        let browser = caller(Channel::Browser).with_features(Features::all());
 
         for permission in Permission::ALL.into_iter().filter(|p| !p.admins_only()) {
             assert_eq!(browser.require(permission), Ok(()));
@@ -208,5 +238,76 @@ mod tests {
             admin_token.require(Permission::AdministerUsers),
             Err(Denied::BrowserOnly)
         );
+    }
+
+    fn app(scopes: Vec<ApiScope>) -> Channel {
+        Channel::App(ConnectedApp {
+            connection_id: ConnectionId::new(1),
+            scopes,
+            label: "Claude (claude.ai)".to_string(),
+        })
+    }
+
+    #[test]
+    fn connecting_an_app_needs_the_feature_and_managing_apps_does_not() {
+        let free = caller(Channel::Browser);
+        let pro = free
+            .clone()
+            .with_features(Features::of(&[Feature::ConnectedApps]));
+
+        assert_eq!(
+            free.require(Permission::ConnectApps),
+            Err(Denied::UpgradeRequired(Feature::ConnectedApps))
+        );
+        assert_eq!(free.require(Permission::ManageConnectedApps), Ok(()));
+        assert_eq!(free.require(Permission::ViewProfile), Ok(()));
+        assert_eq!(pro.require(Permission::ConnectApps), Ok(()));
+    }
+
+    #[test]
+    fn a_paused_app_keeps_its_scopes_but_needs_an_upgrade_for_the_account() {
+        let paused = caller(app(vec![ApiScope::ProfileRead]));
+        let working = paused.clone().with_features(Features::all());
+
+        assert_eq!(
+            paused.require(Permission::ViewProfile),
+            Err(Denied::UpgradeRequired(Feature::ConnectedApps))
+        );
+        assert_eq!(
+            paused.require(Permission::SendApiFeedback),
+            Err(Denied::UpgradeRequired(Feature::ConnectedApps))
+        );
+        assert_eq!(
+            paused.require(Permission::EditProfile),
+            Err(Denied::MissingScope(ApiScope::ProfileWrite))
+        );
+        assert_eq!(paused.require(Permission::ViewPlans), Ok(()));
+        assert_eq!(working.require(Permission::ViewProfile), Ok(()));
+    }
+
+    #[test]
+    fn hand_made_tokens_never_need_a_paid_feature() {
+        let token = caller(Channel::ApiToken {
+            id: ApiTokenId::new(3),
+            scopes: ApiScope::ALL.to_vec(),
+        });
+
+        assert_eq!(token.features, Features::NONE);
+        assert_eq!(token.require(Permission::ViewProfile), Ok(()));
+        assert_eq!(token.require(Permission::StartCheckout), Ok(()));
+    }
+
+    #[test]
+    fn an_admins_app_is_never_paused() {
+        let admin = Arc::new(User {
+            role: Role::Admin,
+            ..User::default_for_tests()
+        });
+        let Channel::App(connected) = app(vec![ApiScope::ProfileRead]) else {
+            unreachable!()
+        };
+        let admin_app = Caller::connected_app(admin, connected);
+
+        assert_eq!(admin_app.require(Permission::ViewProfile), Ok(()));
     }
 }

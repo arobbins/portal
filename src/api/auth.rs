@@ -16,6 +16,7 @@ use crate::action::{ActionProblem, Caller, ProblemSpec};
 use crate::api::problem::{ApiProblem, ApiResponse, REALM};
 use crate::api::scope::{ApiScope, TokenAudience};
 use crate::api_tokens::lifecycle::{find_grant, record_use};
+use crate::billing::account_features;
 use crate::env::Env;
 use crate::oauth::access::{app_caller, is_app_token, record_app_use};
 use crate::rate_limit::BAD_API_TOKEN_WINDOW_MINUTES;
@@ -174,7 +175,10 @@ async fn check_bearer(
         .filter(|scope| scope.available_to(&user))
         .collect();
 
-    Ok(Ok(Caller::api_token(Arc::new(user), grant.id, scopes)))
+    let features = account_features(&user, db).await?;
+    Ok(Ok(
+        Caller::api_token(Arc::new(user), grant.id, scopes).with_features(features)
+    ))
 }
 
 enum Bearer<'a> {

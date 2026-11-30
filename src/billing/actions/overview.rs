@@ -6,10 +6,12 @@ use time::OffsetDateTime;
 
 use crate::action::{ActionResult, Caller, authorize};
 use crate::billing::catalog::{FREE_PLAN_KEY, FREE_PLAN_NAME};
+use crate::billing::entitlements::features_of;
 use crate::billing::queries::{
     query_get_current_subscription, query_get_customer_id, query_has_any_subscription,
 };
 use crate::billing::subscription::{Subscription, SubscriptionStatus};
+use crate::entitlement::Feature;
 use crate::env::Env;
 use crate::ids::UserId;
 use crate::permission::Permission;
@@ -60,6 +62,10 @@ pub struct Billing {
     pub renews_on: Option<String>,
     #[schemars(description = "When a cancelled plan ends (YYYY-MM-DD), or null.")]
     pub ends_on: Option<String>,
+    #[schemars(
+        description = "The features the account has, as keys: `connected_apps` (connecting AI assistants by signing in). Empty on Free; admins have every feature."
+    )]
+    pub features: Vec<Feature>,
     #[serde(skip)]
     pub renews_at: Option<OffsetDateTime>,
     #[serde(skip)]
@@ -78,6 +84,7 @@ pub async fn get_billing(env: &Env<'_>, caller: &Caller) -> ActionResult<Billing
     let mut billing = billing_of(current.as_ref(), &caller.user.zone());
     billing.configured = env.stripe().is_some();
     billing.ever_paid = ever_paid;
+    billing.features = features_of(caller.user.role, current.as_ref()).list();
 
     Ok(Ok(billing))
 }
@@ -90,6 +97,7 @@ pub(in crate::billing) fn billing_of(current: Option<&Subscription>, zone: &Zone
             status: BillingStatus::Free,
             renews_on: None,
             ends_on: None,
+            features: Vec::new(),
             renews_at: None,
             ends_at: None,
             configured: false,
@@ -109,6 +117,7 @@ pub(in crate::billing) fn billing_of(current: Option<&Subscription>, zone: &Zone
         status,
         renews_on: renews_at.map(|at| zone.iso_date(at)),
         ends_on: ends_at.map(|at| zone.iso_date(at)),
+        features: Vec::new(),
         renews_at,
         ends_at,
         configured: false,

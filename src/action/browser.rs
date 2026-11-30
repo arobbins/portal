@@ -5,7 +5,10 @@ use crate::routes::LOGIN_PATH;
 use crate::web::globals;
 
 pub fn browser_caller(cx: &Cx) -> Option<Caller> {
-    globals(cx).current_user.map(Caller::browser)
+    let globals = globals(cx);
+    globals
+        .current_user
+        .map(|user| Caller::browser(user).with_features(globals.features))
 }
 
 pub fn require_browser_caller(cx: &Cx) -> Result<Caller> {

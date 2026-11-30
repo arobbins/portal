@@ -8,6 +8,7 @@ use topcoat::{
 use tower_sessions::Session;
 
 use crate::config::Config;
+use crate::entitlement::Features;
 use crate::env::{App, Env};
 use crate::theme::Theme;
 use crate::user::model::User;
@@ -16,6 +17,7 @@ use crate::user::model::User;
 pub struct GlobalState {
     pub year: i32,
     pub current_user: Option<Arc<User>>,
+    pub features: Features,
     pub theme: Theme,
     pub response_cookies: Arc<std::sync::Mutex<Vec<String>>>,
 }

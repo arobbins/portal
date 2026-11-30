@@ -59,7 +59,7 @@ pub async fn connect_app(
     input: &ConnectApp,
     passkey: Option<PasskeyProof>,
 ) -> ActionResult<String, ConnectProblem> {
-    authorize!(caller.require(Permission::ManageConnectedApps));
+    authorize!(caller.require(Permission::ConnectApps));
     let Some(request) = live_request(env, &input.request).await? else {
         return fail(ConnectProblem::Expired);
     };

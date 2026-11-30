@@ -18,13 +18,16 @@ use topcoat::{
 
 use super::approval_form::{Approval, approval_form};
 use super::cant_connect::cant_connect;
-use crate::action::{ActionResult, Caller, ID_FIELD, page_status, require_browser_caller};
+use super::upgrade_needed::upgrade_needed;
+use crate::action::{
+    ActionError, ActionResult, Caller, Denied, ID_FIELD, browser_caller, page_status,
+    require_browser_caller,
+};
 use crate::api::scope::ApiScope;
 use crate::app::page_title;
 use crate::auth::handoff::{Handoff, with_handoff};
 use crate::auth::password::CURRENT_PASSWORD_FIELD;
 use crate::auth::reauth::{return_passkey_proof, take_passkey_proof};
-use crate::auth::session::current_user;
 use crate::oauth::actions::{ConnectApp, ConnectProblem, connect_app, deny_app};
 use crate::oauth::authorize::{
     AuthorizeParams, CantConnect, REQUEST_PARAM, Started, keep_request_alive, live_request,
@@ -32,6 +35,7 @@ use crate::oauth::authorize::{
 };
 use crate::oauth::queries::RequestRow;
 use crate::oauth::redirect::return_host;
+use crate::permission::Permission;
 use crate::routes::LOGIN_PATH;
 use crate::web::{env, redisplay, session};
 
@@ -83,11 +87,20 @@ pub async fn authorize_page(cx: &Cx) -> Result<impl View> {
     let Some(request) = live_request(&env, &request_id).await? else {
         return Ok(view! { cant_connect(reason: CantConnect::Expired) }.boxed());
     };
-    if current_user(cx).is_none() {
+    let Some(caller) = browser_caller(cx) else {
         let handoff = Handoff::Authorize(request.public_id.clone());
         return Err(see_other(with_handoff(LOGIN_PATH, Some(&handoff))).into());
-    }
+    };
     keep_request_alive(&env, &request.public_id).await?;
+    if let Err(Denied::UpgradeRequired(_)) = caller.require(Permission::ConnectApps) {
+        return Ok(view! {
+            upgrade_needed(
+                request: &request.public_id,
+                client_name: &request.client_name
+            )
+        }
+        .boxed());
+    }
     let problem = try_context::<ConnectFailed>(cx).map(|failed| failed.problem);
     let approval = approval_of(&request);
 
@@ -138,11 +151,21 @@ pub async fn authorize_submit(cx: &Cx, body: Body) -> Result<SeeOther> {
         };
         connect(cx, &caller, &input).await?
     };
+    after_decision(outcome, &request)
+}
+
+fn after_decision(
+    outcome: std::result::Result<String, ActionError<ConnectProblem>>,
+    request: &str,
+) -> Result<SeeOther> {
     match outcome {
         Ok(redirect) => Ok(see_other(redirect)),
+        Err(ActionError::Denied(Denied::UpgradeRequired(_))) => {
+            Ok(see_other(request_path(request)))
+        }
         Err(error) => {
             let problem = error.for_browser()?;
-            Err(redisplay(request_path(&request), ConnectFailed { problem }))
+            Err(redisplay(request_path(request), ConnectFailed { problem }))
         }
     }
 }
@@ -160,4 +183,24 @@ async fn connect(
         return_passkey_proof(&session, passkey).await?;
     }
     Ok(outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entitlement::Feature;
+
+    #[test]
+    fn allowing_access_without_the_feature_shows_the_upgrade_page_again() {
+        let denied = Err(ActionError::Denied(Denied::UpgradeRequired(
+            Feature::ConnectedApps,
+        )));
+
+        let redirect = after_decision(denied, "oar_abc").unwrap();
+
+        assert_eq!(
+            format!("{redirect:?}"),
+            format!("{:?}", see_other(request_path("oar_abc")))
+        );
+    }
 }

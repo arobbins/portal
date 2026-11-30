@@ -1,4 +1,5 @@
 use crate::api::scope::ApiScope;
+use crate::entitlement::Feature;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Permission {
@@ -13,6 +14,7 @@ pub enum Permission {
     ViewActivity,
     ManageApiTokens,
     ManageConnectedApps,
+    ConnectApps,
     DeleteAccount,
     ExportData,
     AdministerUsers,
@@ -32,7 +34,7 @@ pub enum TokenAccess {
 }
 
 impl Permission {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::ViewProfile,
         Self::EditProfile,
         Self::ManagePassword,
@@ -44,6 +46,7 @@ impl Permission {
         Self::ViewActivity,
         Self::ManageApiTokens,
         Self::ManageConnectedApps,
+        Self::ConnectApps,
         Self::DeleteAccount,
         Self::ExportData,
         Self::AdministerUsers,
@@ -71,6 +74,7 @@ impl Permission {
             | Self::ViewActivity
             | Self::ManageApiTokens
             | Self::ManageConnectedApps
+            | Self::ConnectApps
             | Self::DeleteAccount
             | Self::ExportData
             | Self::AdministerUsers
@@ -80,6 +84,10 @@ impl Permission {
 
     pub fn admins_only(self) -> bool {
         matches!(self, Self::AdministerUsers)
+    }
+
+    pub fn feature(self) -> Option<Feature> {
+        (self == Self::ConnectApps).then_some(Feature::ConnectedApps)
     }
 }
 
@@ -112,6 +120,7 @@ mod tests {
             Permission::ViewActivity,
             Permission::ManageApiTokens,
             Permission::ManageConnectedApps,
+            Permission::ConnectApps,
             Permission::DeleteAccount,
             Permission::ExportData,
             Permission::AdministerUsers,
@@ -144,6 +153,15 @@ mod tests {
                 "{}",
                 scope.as_str()
             );
+        }
+    }
+
+    #[test]
+    fn only_connecting_an_app_needs_a_paid_feature() {
+        for permission in Permission::ALL {
+            let expected =
+                (permission == Permission::ConnectApps).then_some(Feature::ConnectedApps);
+            assert_eq!(permission.feature(), expected, "{permission:?}");
         }
     }
 

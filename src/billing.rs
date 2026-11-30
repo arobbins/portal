@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod api;
 pub mod catalog;
+mod entitlements;
 pub mod export;
 pub mod jobs;
 mod money;
@@ -11,6 +12,8 @@ mod subscription;
 #[cfg(test)]
 pub mod testing;
 mod webhook;
+
+pub use entitlements::{account_features, plan_features};
 
 use std::sync::Arc;
 

@@ -6,7 +6,7 @@ use topcoat::{
     router::{Body, BodyLimit, StatusCode, route},
 };
 
-use crate::action::Caller;
+use crate::action::{Caller, Denied};
 use crate::api::auth::{ApiAuthProblem, authenticate};
 use crate::api::body::{MAX_JSON_BODY, read_json};
 use crate::api::openapi::without_meta;
@@ -120,7 +120,10 @@ fn initialize(params: &Value) -> Value {
 
 fn usable(caller: Option<&Caller>, tool: &Tool) -> bool {
     match caller {
-        Some(caller) => caller.require(tool.permission).is_ok(),
+        Some(caller) => matches!(
+            caller.require(tool.permission),
+            Ok(()) | Err(Denied::UpgradeRequired(_))
+        ),
         None => tool.run_public.is_some(),
     }
 }
@@ -267,6 +270,27 @@ mod tests {
                 "get_billing",
                 "start_checkout"
             ]
+        );
+    }
+
+    #[test]
+    fn a_paused_app_still_lists_the_tools_its_scopes_allow() {
+        use crate::action::ConnectedApp;
+        use crate::entitlement::Features;
+        use crate::ids::ConnectionId;
+        let connected = ConnectedApp {
+            connection_id: ConnectionId::new(1),
+            scopes: vec![ApiScope::ProfileRead],
+            label: "Claude (claude.ai)".to_string(),
+        };
+        let paused = Caller::connected_app(Arc::new(User::default_for_tests()), connected);
+        let working = paused.clone().with_features(Features::all());
+
+        assert_eq!(paused.features, Features::NONE);
+        assert_eq!(list_tools(Some(&paused)), list_tools(Some(&working)));
+        assert_eq!(
+            list_tools(Some(&paused))["tools"].as_array().unwrap().len(),
+            4
         );
     }
 
