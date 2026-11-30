@@ -152,6 +152,37 @@ async fn codes_expire_after_ten_minutes(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_code_is_refused_at_exactly_ten_minutes(db: PgPool) {
+    let issued_at = OffsetDateTime::now_utc().replace_nanosecond(0).unwrap();
+    let app = at(&App::for_tests(db.clone()), issued_at);
+    let env = app.env(None);
+    let user = active_user("boundary@example.test", &db).await;
+    let client = test_client(&db).await;
+    let exchange_at = async |code: &str, age: Duration| {
+        let later = at(&app, issued_at + age);
+        let exchange = code_exchange(&later.env(None), &client, code);
+        issue_tokens(&later.env(None), &exchange)
+            .await
+            .unwrap()
+            .err()
+    };
+
+    let request = start_request(&env, &client, "profile:read").await;
+    let code = approve(&env, &user, &request, &[ApiScope::ProfileRead]).await;
+    assert_eq!(
+        exchange_at(&code, CODE_LIFETIME).await,
+        Some(TokenProblem::InvalidGrant)
+    );
+
+    let request = start_request(&env, &client, "profile:read").await;
+    let code = approve(&env, &user, &request, &[ApiScope::ProfileRead]).await;
+    assert_eq!(
+        exchange_at(&code, CODE_LIFETIME - Duration::seconds(1)).await,
+        None
+    );
+}
+
+#[sqlx::test]
 async fn access_tokens_last_an_hour_and_refresh_tokens_thirty_idle_days(db: PgPool) {
     let app = App::for_tests(db.clone());
     let user = active_user("expiry@example.test", &db).await;

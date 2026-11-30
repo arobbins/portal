@@ -393,4 +393,56 @@ mod tests {
         assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(headers[RETRY_AFTER], RATE_LIMIT_RETRY_SECS);
     }
+
+    #[sqlx::test]
+    async fn guessing_tokens_locks_out_that_ip_even_for_a_real_token(db: PgPool) {
+        let user = active_user("guessed@example.test", &db).await;
+        let (raw, _, _) = issue(&user, &["profile:read"], time::Duration::days(1), &db).await;
+        let app = crate::env::App::for_tests(db);
+        let guesser = app.env(Some("203.0.113.7".parse().unwrap()));
+        let neighbour = app.env(Some("198.51.100.7".parse().unwrap()));
+        let call = async |env: &Env<'_>, raw: &str| {
+            let header = HeaderValue::from_str(&format!("Bearer {raw}")).unwrap();
+            authenticate_header(env, Some(&header), TokenAudience::Api)
+                .await
+                .unwrap()
+        };
+
+        for _ in 0..crate::rate_limit::BAD_API_TOKENS_PER_WINDOW {
+            assert_eq!(
+                call(&guesser, "wsk_guess").await.err(),
+                Some(ApiAuthProblem::InvalidToken)
+            );
+        }
+
+        assert_eq!(
+            call(&guesser, &raw).await.err(),
+            Some(ApiAuthProblem::TooManyInvalidTokens)
+        );
+        assert!(call(&neighbour, &raw).await.is_ok());
+    }
+
+    #[sqlx::test]
+    async fn a_connected_apps_calls_are_stamped_on_its_connection(db: PgPool) {
+        let app = crate::env::App::for_tests(db.clone());
+        let user = active_user("stamped@example.test", &db).await;
+        let (_, tokens) =
+            crate::oauth::testing::connect_test_app(&app, &user, &[ApiScope::ProfileRead]).await;
+        let env = app.env(None);
+        let header = HeaderValue::from_str(&format!("Bearer {}", tokens.access_token)).unwrap();
+        let last_used = async || {
+            crate::oauth::actions::list_connected_apps(&env, &Caller::browser(user.clone()))
+                .await
+                .unwrap()
+                .unwrap()[0]
+                .last_used_at
+        };
+
+        assert_eq!(last_used().await, None);
+        authenticate_header(&env, Some(&header), TokenAudience::Mcp)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(last_used().await.is_some());
+    }
 }

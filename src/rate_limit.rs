@@ -540,4 +540,55 @@ mod tests {
             1
         );
     }
+
+    #[sqlx::test]
+    async fn each_connected_app_has_its_own_call_budget(db: PgPool) {
+        let limits = RateLimits::new(db, RateLimitMode::Strict);
+        let busy = ConnectionId::new(1);
+
+        assert!(
+            allowed_in_a_row(API_CALLS_PER_MINUTE as usize, async || limits
+                .allow_app_call(busy)
+                .await
+                .unwrap())
+            .await
+        );
+        assert!(!limits.allow_app_call(busy).await.unwrap());
+        assert!(limits.allow_app_call(ConnectionId::new(2)).await.unwrap());
+    }
+
+    #[sqlx::test]
+    async fn a_correct_second_factor_gives_the_failed_attempts_back(db: PgPool) {
+        let limits = RateLimits::new(db, RateLimitMode::Strict);
+        let email = "two-step@example.test";
+
+        assert!(
+            allowed_in_a_row(
+                Limit::FailedSecondFactorsByAccount.rule().max as usize,
+                async || limits.take_second_factor_attempt(email).await.unwrap()
+            )
+            .await
+        );
+        assert!(!limits.take_second_factor_attempt(email).await.unwrap());
+        limits.clear_failed_second_factors(email).await.unwrap();
+        assert!(limits.take_second_factor_attempt(email).await.unwrap());
+    }
+
+    #[sqlx::test]
+    async fn cleanup_forgets_only_hits_older_than_a_day(db: PgPool) {
+        let limits = RateLimits::new(db, RateLimitMode::Strict);
+        for last in 1..=3 {
+            assert!(limits.allow_email_request(ip(last)).await.unwrap());
+        }
+        let now = time::OffsetDateTime::now_utc();
+
+        assert_eq!(limits.forget_old_hits(now).await.unwrap(), 0);
+        assert_eq!(
+            limits
+                .forget_old_hits(now + KEEP_HITS_FOR + time::Duration::minutes(1))
+                .await
+                .unwrap(),
+            3
+        );
+    }
 }
