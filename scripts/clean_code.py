@@ -151,12 +151,39 @@ def boundary_problems(path, lines):
                 yield f"{name}: infrastructure must not import the `{feature}` feature; invert it (a trait, a `Job`, or a registry in `server.rs`)"
 
 
+LISTED_ALL = re.compile(r"const ALL: \[Self; \d+\] = \[(.*?)\];", re.S)
+TEST_VARIANT = re.compile(r"#\[cfg\(test\)\]\s*\w+[^,]*,?")
+
+
+def enum_variants(code, name):
+    found = re.search(rf"\benum {name}\b[^{{]*\{{(.*?)\n\}}", code, re.S)
+    if not found:
+        return None
+    body = re.sub(r"#\[(?!cfg\(test\))[^\]]*\]", "", found.group(1))
+    body = TEST_VARIANT.sub("", body)
+    return set(re.findall(r"^\s*(\w+)\s*(?:[,({]|$)", body, re.M))
+
+
+def listing_problems(path, lines):
+    name = relative(path)
+    code = "\n".join(lines)
+    for listed in LISTED_ALL.finditer(code):
+        owners = list(re.finditer(r"^impl(?:<[^>]*>)? (\w+) \{", code[: listed.start()], re.M))
+        variants = owners and enum_variants(code, owners[-1].group(1))
+        if not variants:
+            continue
+        missing = sorted(variants - set(re.findall(r"Self::(\w+)", listed.group(1))))
+        if missing:
+            yield f"{name}: `{owners[-1].group(1)}::ALL` leaves out {', '.join(missing)}; list every variant (code that walks `ALL` skips the rest)"
+
+
 def problems():
     found = []
     for path in sorted(SRC.rglob("*.rs")):
         lines = production_lines(path)
         found.extend(size_problems(path, lines))
         found.extend(boundary_problems(path, lines))
+        found.extend(listing_problems(path, lines))
     return found
 
 
