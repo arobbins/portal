@@ -47,6 +47,7 @@ pub enum AccountEventKind {
     VerificationResent,
     Billing(BillingEventKind),
     Delivery(DeliveryEventKind),
+    Terms(TermsEventKind),
 }
 
 impl AccountEventKind {
@@ -54,7 +55,7 @@ impl AccountEventKind {
         Self::ALL.into_iter().find(|known| known.as_str() == kind)
     }
 
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 47] = [
         Self::AccountCreated,
         Self::ApiTokenCreated,
         Self::ApiTokenRevoked,
@@ -100,17 +101,20 @@ impl AccountEventKind {
         Self::Delivery(DeliveryEventKind::Bouncing),
         Self::Delivery(DeliveryEventKind::ReportedAsSpam),
         Self::Delivery(DeliveryEventKind::Reactivated),
+        Self::Terms(TermsEventKind::Agreed),
+        Self::Terms(TermsEventKind::Shown),
     ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Billing(kind) => kind.as_str(),
             Self::Delivery(kind) => kind.as_str(),
-            account => account.account_name(),
+            Self::Terms(kind) => kind.as_str(),
+            plain => plain.plain_name(),
         }
     }
 
-    fn account_name(self) -> &'static str {
+    fn plain_name(self) -> &'static str {
         match self {
             Self::AccountCreated => "account_created",
             Self::ApiTokenCreated => "api_token_created",
@@ -147,7 +151,7 @@ impl AccountEventKind {
             Self::SignedOutEverywhere => "signed_out_everywhere",
             Self::TimeZoneChanged => "time_zone_changed",
             Self::VerificationResent => "verification_resent",
-            Self::Billing(_) | Self::Delivery(_) => "",
+            Self::Billing(_) | Self::Delivery(_) | Self::Terms(_) => "",
         }
     }
 }
@@ -192,12 +196,19 @@ impl DeliveryEventKind {
             Self::Reactivated => "email_reactivated",
         }
     }
+}
 
-    pub fn summary(self) -> &'static str {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TermsEventKind {
+    Agreed,
+    Shown,
+}
+
+impl TermsEventKind {
+    pub fn as_str(self) -> &'static str {
         match self {
-            Self::Bouncing => "Emails started bouncing",
-            Self::ReportedAsSpam => "Emails were reported as spam",
-            Self::Reactivated => "Emails reactivated",
+            Self::Agreed => "terms_agreed",
+            Self::Shown => "terms_shown",
         }
     }
 }

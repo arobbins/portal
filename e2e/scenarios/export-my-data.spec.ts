@@ -26,6 +26,7 @@ const EXPORT_FILES = [
   "connected_apps.csv",
   "billing.csv",
   "subscriptions.csv",
+  "terms.csv",
 ];
 const DOWNLOADED_EMAIL = "Your account data was downloaded";
 const EXPORTED_ACTIVITY = "Account data exported";

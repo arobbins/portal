@@ -91,7 +91,7 @@ const ADMIN_ENABLE: &str = "src/admin/actions/manage.rs:enable_user";
 const ADMIN_DELETE: &str = "src/admin/actions/manage.rs:delete_user";
 const SELF_DELETE: &str = "src/auth/actions/delete_account.rs:delete_account";
 const CLEANUP: &str = "src/auth/links.rs:delete_stale_sign_ups";
-const SEED: &str = "src/seed.rs:run";
+const SEED: &str = "src/seed.rs:seed_user";
 
 pub const DISABLED_HAS_NO_ACCESS: &str =
     "A disabled account has no signed-in devices and no live emailed links.";

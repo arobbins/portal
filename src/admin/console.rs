@@ -9,12 +9,13 @@ use sqlx::PgPool;
 
 use super::log::{AdminLogAction, log_admin_action};
 use crate::email::parse_email;
+use crate::terms::actions::clear_terms;
 use crate::user::model::Role;
 use crate::user::queries::{
     query_get_user_by_email, query_get_user_by_id, query_set_role_by_email,
 };
 
-const USAGE: &str = "usage: webserver admin grant|revoke <email>";
+const USAGE: &str = "usage: webserver admin grant|revoke|clear-terms <email>";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Change {
@@ -47,6 +48,9 @@ impl Change {
 }
 
 pub async fn run(database_url: &str, args: &[String]) {
+    if args.first().map(String::as_str) == Some(CLEAR_TERMS) {
+        return run_clear_terms(database_url, args.get(1)).await;
+    }
     let (Some(change), Some(email)) = (
         args.first().and_then(|word| Change::parse(word)),
         args.get(1).and_then(|email| parse_email(email)),
@@ -65,6 +69,26 @@ pub async fn run(database_url: &str, args: &[String]) {
             eprintln!("no account uses {email}");
             std::process::exit(1);
         }
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+    }
+}
+
+const CLEAR_TERMS: &str = "clear-terms";
+
+async fn run_clear_terms(database_url: &str, email: Option<&String>) {
+    let Some(email) = email.and_then(|email| parse_email(email)) else {
+        eprintln!("{USAGE}");
+        std::process::exit(2);
+    };
+    let db = PgPool::connect(database_url)
+        .await
+        .expect("could not connect to DATABASE_URL");
+
+    match clear_terms(&db, &email).await {
+        Ok(cleared) => println!("{}", cleared.report(&email)),
         Err(error) => {
             eprintln!("{error}");
             std::process::exit(1);

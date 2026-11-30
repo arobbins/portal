@@ -8,7 +8,7 @@ use topcoat::{
 
 use super::delivery_routes::{FROM_FIELD, ReactivationFailed, reactivate_email_submit};
 use crate::account::tabs::AccountPage;
-use crate::action::{ForPage, browser_caller, page_status};
+use crate::action::{Caller, ForPage, browser_caller, page_status};
 use crate::components::button::{ButtonSize, ButtonType, ButtonVariant, button};
 use crate::components::form::form;
 use crate::components::notice::notice;
@@ -37,14 +37,19 @@ fn message(delivery: EmailDelivery, email: &str, failed: bool) -> Option<String>
     }
 }
 
+async fn load(cx: &Cx, caller: &Caller) -> Result<(EmailDelivery, Option<Flash>)> {
+    let delivery = get_email_delivery(&env(cx), caller).await?.for_page()?;
+    let flash = take_flash(cx, FLASHES).await?;
+    Ok((delivery, flash))
+}
+
 #[component]
 pub async fn email_delivery_notice(cx: &Cx, page: AccountPage) -> Result<impl View> {
     let Some(caller) = browser_caller(cx) else {
         return Ok(view! {}.boxed());
     };
-    let delivery = get_email_delivery(&env(cx), &caller).await?.for_page()?;
+    let (delivery, flash) = Box::pin(load(cx, &caller)).await?;
     let failure = try_context::<ReactivationFailed>(cx).map(|failed| failed.problem);
-    let flash = take_flash(cx, FLASHES).await?;
     let toast_name = flash.map_or(NO_TOAST, Flash::name);
     let toast = signal(cx, move || toast_name.to_string());
     let email = caller.user.email.as_str();

@@ -27,6 +27,7 @@ use crate::components::form::{
 };
 use crate::flash::{Flash, set_flash, take_flash};
 use crate::layout::page_heading::page_heading;
+use crate::terms::pages::terms_pages::{privacy_page, terms_page};
 use crate::user::name::NAME_FIELD;
 use crate::web::{env, redisplay, session};
 
@@ -209,6 +210,13 @@ async fn register_form(
             }
             <p class="p-auth__newsletters">
                 "We'll send you our newsletter and product updates. You can turn them off any time in Settings."
+            </p>
+            <p class="p-auth__terms">
+                "By registering, you agree to the "
+                <a href=(href!(terms_page))>"Terms"</a>
+                " and "
+                <a href=(href!(privacy_page))>"Privacy policy"</a>
+                "."
             </p>
             if let Some(problem) = problem {
                 form_error((problem.message()))

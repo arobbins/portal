@@ -101,7 +101,11 @@ pub const SIGNED_IN: Machine<SignedInState, SignedInEvent> = Machine {
             &[E::EmailChangeConfirmed],
         ),
         writer(STALE, "query_delete_stale_devices", &[E::IdleADay]),
-        writer("src/seed.rs:run", "query_set_password_and_verify_user", &[]),
+        writer(
+            "src/seed.rs:seed_user",
+            "query_set_password_and_verify_user",
+            &[],
+        ),
     ],
 };
 

@@ -60,7 +60,7 @@ async fn a_confirmed_export_is_recorded_and_emailed(db: PgPool) {
         .unwrap();
 
     let files = files_in(&export.zip);
-    assert_eq!(files.len(), 12);
+    assert_eq!(files.len(), 13);
     let profile = &files
         .iter()
         .find(|(name, _)| name == "profile.csv")
@@ -78,6 +78,8 @@ async fn a_confirmed_export_is_recorded_and_emailed(db: PgPool) {
         "billing.csv",
         "renews_on, ends_on, stripe_customer_id",
         "subscriptions.csv",
+        "terms.csv",
+        "version, kind, recorded_at",
         "every date and time is in UTC (ISO 8601, e.g. 2026-11-18T14:03:00Z), except billing.csv's renews_on and ends_on, which are days (e.g. 2026-12-24) in your account's time zone",
     ] {
         assert!(readme.contains(explained), "{explained}");

@@ -5,7 +5,8 @@
   color: var(--color-text-muted);
 }
 
-.p-auth__newsletters {
+.p-auth__newsletters,
+.p-auth__terms {
   margin: 0 0 var(--space-3);
   font-size: 0.875em;
   color: var(--color-text-muted);
