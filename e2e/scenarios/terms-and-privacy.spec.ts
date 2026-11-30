@@ -183,7 +183,7 @@ test("S5 the toast never blocks pages, forms or the API", async ({ page, request
   expect(response.status()).toBe(200);
 
   await page.goto("/account/developer");
-  await expect(page.getByText("Toast script")).toBeVisible();
+  await expect(page.locator("#api-tokens").getByText("Toast script")).toBeVisible();
   await expectTermsToast(page, "/account/developer");
 });
 

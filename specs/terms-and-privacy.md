@@ -100,6 +100,8 @@ essential cookies are set), translations, an API or MCP view of the records.
 - Server-tested: `clear-terms` output (R10), re-registering an existing address (R4), nothing recorded twice (R6).
 
 ## Changes
+- 2026-11-29: S5 finds the token in the API tokens card (its name also shows in the
+  confirmation).
 - 2026-11-29: approved the persistent toast.
 - 2026-11-29: the update notice is a persistent toast on account pages only, and
   yields to other toasts (was a banner on every signed-in page).
