@@ -3,9 +3,10 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use super::*;
-use crate::action::{Caller, Denied};
+use crate::action::{Caller, ConnectedApp, Denied};
 use crate::api::scope::ApiScope;
-use crate::ids::ApiTokenId;
+use crate::entitlement::{Feature, Features};
+use crate::ids::{ApiTokenId, ConnectionId};
 use crate::permission::TokenAccess;
 use crate::server::tools::tools;
 use crate::state_machines::testing::admin_caller;
@@ -61,9 +62,22 @@ async fn every_permission_is_decided_for_every_caller_as_declared(db: PgPool) {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
+fn app_of(user: &Arc<User>) -> Caller {
+    let connected = ConnectedApp {
+        connection_id: ConnectionId::new(1),
+        scopes: vec![ApiScope::ProfileRead],
+        label: "Claude (claude.ai)".to_string(),
+    };
+    Caller::connected_app(user.clone(), connected)
+}
+
 fn caller_of(kind: CallerState, subscriber: &Arc<User>, admin: &Arc<User>) -> Caller {
+    let pro = Features::of(&[Feature::ConnectedApps]);
     match kind {
         C::SubscriberBrowser => Caller::browser(subscriber.clone()),
+        C::ProBrowser => Caller::browser(subscriber.clone()).with_features(pro),
+        C::ProApp => app_of(subscriber).with_features(pro),
+        C::PausedApp => app_of(subscriber),
         C::AdminBrowser => Caller::browser(admin.clone()),
         C::ReadToken => Caller::api_token(
             subscriber.clone(),
@@ -90,6 +104,7 @@ fn decide(caller: &Caller, permission: Permission) -> CallerState {
         Err(Denied::BrowserOnly) => C::NeedsBrowser,
         Err(Denied::MissingScope(_)) => C::MissingScope,
         Err(Denied::NotPermitted(_)) => C::NotPermitted,
+        Err(Denied::UpgradeRequired(_)) => C::UpgradeRequired,
     }
 }
 

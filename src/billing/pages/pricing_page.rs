@@ -9,6 +9,7 @@ use topcoat::{
 };
 
 use super::plan_actions::{choose_free_link, manage_billing_button};
+use super::plan_includes::plan_includes;
 use super::plan_offers::plan_offers;
 use super::pricing_periods::{offer_prices, picked_period};
 use super::routes::take_billing_problem;
@@ -124,6 +125,7 @@ async fn plan_row(
                 card_header(title: name, status: status)
                 card_body(
                     (child)
+                    plan_includes(plan: key)
                     if manages {
                         manage_billing_button(from: BillingPage::Pricing)
                     }

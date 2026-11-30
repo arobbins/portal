@@ -9,8 +9,14 @@ use axum::response::Json;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
+use crate::billing::queries::{
+    query_insert_subscription, query_lock_subscription, query_update_subscription,
+};
+use crate::billing::subscription::SubscriptionState;
+pub use crate::billing::subscription::SubscriptionStatus;
 use crate::config::Config;
 use crate::env::App;
+use crate::ids::UserId;
 
 pub const SECRET_KEY: &str = "sk_test_rust_tests";
 pub const WEBHOOK_SECRET: &str = "whsec_rust_tests";
@@ -280,4 +286,55 @@ fn page_of(data: &Value, query: Option<&str>) -> Value {
     let page: Vec<Value> = all.iter().skip(start).take(limit).cloned().collect();
     let has_more = start + page.len() < all.len();
     json!({ "object": "list", "data": page, "has_more": has_more })
+}
+
+pub async fn subscribe(
+    user_id: UserId,
+    plan_key: &str,
+    status: SubscriptionStatus,
+    db: &PgPool,
+) -> String {
+    let now = time::OffsetDateTime::now_utc();
+    let id = format!("sub_{}", uuid::Uuid::new_v4().simple());
+    let renewal = now + time::Duration::days(30);
+    let state = SubscriptionState {
+        stripe_subscription_id: id.clone(),
+        customer_id: "cus_test".to_string(),
+        plan_key: plan_key.to_string(),
+        plan_name: plan_key.to_string(),
+        price_id: format!("price_{plan_key}"),
+        status,
+        current_period_end: renewal,
+        ends_at: (status == SubscriptionStatus::Cancelling).then_some(renewal),
+    };
+    query_insert_subscription(user_id, &state, now, None, db)
+        .await
+        .unwrap();
+    id
+}
+
+pub async fn set_subscription_status(
+    stripe_subscription_id: &str,
+    status: SubscriptionStatus,
+    db: &PgPool,
+) {
+    let row = query_lock_subscription(stripe_subscription_id, db)
+        .await
+        .unwrap()
+        .unwrap();
+    let cancelling = status == SubscriptionStatus::Cancelling;
+    let state = SubscriptionState {
+        stripe_subscription_id: row.stripe_subscription_id,
+        customer_id: "cus_test".to_string(),
+        plan_key: row.plan_key,
+        plan_name: row.plan_name,
+        price_id: row.price_id,
+        status,
+        current_period_end: row.current_period_end,
+        ends_at: cancelling.then_some(row.current_period_end),
+    };
+    let now = time::OffsetDateTime::now_utc();
+    query_update_subscription(row.id, &state, now, None, db)
+        .await
+        .unwrap();
 }

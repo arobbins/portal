@@ -22,6 +22,7 @@ import {
   randomState,
   registerClient,
 } from "../support/oauth";
+import { ensurePro } from "../support/plan-entitlements";
 import { addPasskeyToAccount, addVirtualAuthenticator, withoutPasskeyAutofill } from "../support/passkeys";
 import { totp, turnOnTwoFactor } from "../support/totp";
 import { adminUser, verifiedUser } from "../support/users";
@@ -247,61 +248,69 @@ for (const look of LOOKS) {
       await skipPasskeyPrompt(page);
     });
 
-    test("the OAuth approval screen, every account tab and its dialogs, and the two-factor step", async ({
-      page,
-      request,
-    }, testInfo) => {
-      await addVirtualAuthenticator(page);
-      await withoutPasskeyAutofill(page);
-      const email = await createAccount(page, testInfo, "Account Tester");
-      await createToken(page);
+    test.describe("signed in", () => {
+      test.use({ allowedConsoleErrors: [/status of 403/] });
 
-      const loopback = await startLoopback();
-      try {
-        const clientId = await registerClient(request, "Claude a11y", [loopback.redirectUri]);
-        const { verifier, challenge } = pkce();
-        const resource = `${testInfo.project.use.baseURL}/mcp`;
-        const approval = authorizePath({
-          clientId,
-          redirectUri: loopback.redirectUri,
-          scope: "profile:read",
-          state: randomState(),
-          challenge,
-          resource,
-        });
-        await audit.pages(page, [approval]);
-        await page.getByRole("button", { name: "Allow access" }).click();
-        const code = (await loopback.nextCallback()).get("code")!;
-        await expectTokens(
-          await exchangeCode(request, { clientId, redirectUri: loopback.redirectUri, code, verifier, resource }),
-        );
-      } finally {
-        await loopback.close();
-      }
+      test("the OAuth approval screen, every account tab and its dialogs, and the two-factor step", async ({
+        page,
+        request,
+      }, testInfo) => {
+        await addVirtualAuthenticator(page);
+        await withoutPasskeyAutofill(page);
+        const email = await createAccount(page, testInfo, "Account Tester");
+        await createToken(page);
 
-      const { secret } = await turnOnTwoFactor(page);
-      await addPasskeyToAccount(page);
+        const loopback = await startLoopback();
+        try {
+          const clientId = await registerClient(request, "Claude a11y", [loopback.redirectUri]);
+          const { verifier, challenge } = pkce();
+          const resource = `${testInfo.project.use.baseURL}/mcp`;
+          const approval = authorizePath({
+            clientId,
+            redirectUri: loopback.redirectUri,
+            scope: "profile:read",
+            state: randomState(),
+            challenge,
+            resource,
+          });
+          await page.goto(approval);
+          await expect(page.getByRole("heading", { name: "Connected apps need Pro" })).toBeVisible();
+          await audit.page(page, "/oauth/authorize upgrade");
+          await ensurePro(page);
+          await audit.pages(page, [approval]);
+          await page.getByRole("button", { name: "Allow access" }).click();
+          const code = (await loopback.nextCallback()).get("code")!;
+          await expectTokens(
+            await exchangeCode(request, { clientId, redirectUri: loopback.redirectUri, code, verifier, resource }),
+          );
+        } finally {
+          await loopback.close();
+        }
 
-      await audit.pages(page, [
-        "/account",
-        "/account/settings/authentication",
-        "/account/settings/devices",
-        "/account/settings/notifications",
-        "/account/settings/time-zone",
-        "/account/billing/plan",
-        "/account/billing/invoices",
-        "/account/developer",
-        "/pricing",
-      ]);
+        const { secret } = await turnOnTwoFactor(page);
+        await addPasskeyToAccount(page);
 
-      await page.goto("/account");
-      await logOut(page, "Account Tester");
-      await logIn(page, email, ACCOUNT_PASSWORD);
-      await expect(page).toHaveURL("/login/two-factor");
-      await audit.page(page, "/login/two-factor");
-      await page.getByLabel("Code").fill(totp(secret, Date.now() + 30_000));
-      await page.getByLabel("Code").press("Enter");
-      await expect(page).toHaveURL("/account");
+        await audit.pages(page, [
+          "/account",
+          "/account/settings/authentication",
+          "/account/settings/devices",
+          "/account/settings/notifications",
+          "/account/settings/time-zone",
+          "/account/billing/plan",
+          "/account/billing/invoices",
+          "/account/developer",
+          "/pricing",
+        ]);
+
+        await page.goto("/account");
+        await logOut(page, "Account Tester");
+        await logIn(page, email, ACCOUNT_PASSWORD);
+        await expect(page).toHaveURL("/login/two-factor");
+        await audit.page(page, "/login/two-factor");
+        await page.getByLabel("Code").fill(totp(secret, Date.now() + 30_000));
+        await page.getByLabel("Code").press("Enter");
+        await expect(page).toHaveURL("/account");
+      });
     });
 
     test("the admin area, locked and unlocked", async ({ page, browser }) => {

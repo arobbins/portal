@@ -4,6 +4,7 @@ use sqlx::{PgExecutor, PgPool};
 use time::OffsetDateTime;
 
 use crate::action::{Caller, ConnectedApp};
+use crate::billing::account_features;
 use crate::ids::{ConnectionId, UserId};
 use crate::oauth::app_label;
 use crate::oauth::queries::{query_get_access_grant, query_record_connection_use};
@@ -29,6 +30,7 @@ pub async fn app_caller(
     let Some(user) = active_owner(grant.user_id, db).await? else {
         return Ok(None);
     };
+    let features = account_features(&user, db).await?;
     let scopes = grant
         .scopes
         .into_iter()
@@ -39,7 +41,9 @@ pub async fn app_caller(
         scopes,
         label: app_label(&grant.name, &grant.return_host),
     };
-    Ok(Some(Caller::connected_app(Arc::new(user), app)))
+    Ok(Some(
+        Caller::connected_app(Arc::new(user), app).with_features(features),
+    ))
 }
 
 pub async fn active_owner(
@@ -57,3 +61,6 @@ pub async fn record_app_use(
 ) -> Result<(), sqlx::Error> {
     query_record_connection_use(connection_id, now, db).await
 }
+
+#[cfg(test)]
+mod tests;

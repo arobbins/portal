@@ -7,18 +7,23 @@ use topcoat::{
 
 use super::disconnect_route::disconnect_app_submit;
 use crate::account::tabs::AccountSection;
-use crate::action::{ForPage, ID_FIELD, require_browser_caller};
+use crate::action::{ForPage, ID_FIELD, require_entitled_browser_caller};
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::confirm_dialog::confirm_dialog;
+use crate::components::notice::notice;
 use crate::components::property_list::{PropertyTag, property, property_list};
 use crate::components::tone::Tone;
+use crate::entitlement::Feature;
 use crate::oauth::actions::{Connection, list_connected_apps};
 use crate::oauth::app_label;
+use crate::permission::Permission;
+use crate::routes::PRICING_PATH;
 use crate::time_zone::Zone;
 use crate::web::env;
 
 const DISCONNECT_MODAL: &str = "disconnect-app";
+const PAUSED: &str = "Paused";
 
 struct AppRow {
     id: String,
@@ -29,7 +34,7 @@ struct AppRow {
 }
 
 impl AppRow {
-    fn new(connection: &Connection, zone: &Zone) -> Self {
+    fn new(connection: &Connection, zone: &Zone, paused: bool) -> Self {
         let last_used = connection.last_used_at.map_or_else(
             || "never used".to_string(),
             |at| format!("last used {}", zone.date(at)),
@@ -38,10 +43,15 @@ impl AppRow {
             id: connection.id.clone(),
             name: connection.name.clone(),
             label: app_label(&connection.name, &connection.return_host),
-            tags: connection
-                .scopes
-                .iter()
-                .map(|scope| PropertyTag::new(scope.label(), Tone::Neutral))
+            tags: paused
+                .then(|| PropertyTag::new(PAUSED, Tone::Warning))
+                .into_iter()
+                .chain(
+                    connection
+                        .scopes
+                        .iter()
+                        .map(|scope| PropertyTag::new(scope.label(), Tone::Neutral)),
+                )
                 .collect(),
             detail: format!(
                 "Returns to {} · Connected {} · {last_used}",
@@ -54,12 +64,13 @@ impl AppRow {
 
 #[component]
 pub async fn connected_apps_card(cx: &Cx) -> Result<impl View> {
-    let caller = require_browser_caller(cx)?;
+    let caller = require_entitled_browser_caller(cx).await?;
     let connections = list_connected_apps(&env(cx), &caller).await?.for_page()?;
     let zone = caller.user.zone();
+    let paused = caller.lacks_feature_for(Permission::ConnectApps);
     let rows: Vec<AppRow> = connections
         .iter()
-        .map(|connection| AppRow::new(connection, &zone))
+        .map(|connection| AppRow::new(connection, &zone, paused))
         .collect();
 
     Ok(view! {
@@ -70,8 +81,13 @@ pub async fn connected_apps_card(cx: &Cx) -> Result<impl View> {
                 <p>
                     "AI assistants you connected by signing in. They can use your account within what you allowed until you disconnect them."
                 </p>
+                if paused {
+                    upgrade_notice()
+                }
                 if rows.is_empty() {
-                    <p>"No apps connected."</p>
+                    if !paused {
+                        <p>"No apps connected."</p>
+                    }
                 } else {
                     property_list(
                         #[key(row.id.as_str())]
@@ -86,6 +102,21 @@ pub async fn connected_apps_card(cx: &Cx) -> Result<impl View> {
         for row in &rows {
             disconnect_dialog(row: row)
         }
+    })
+}
+
+#[component]
+async fn upgrade_notice(cx: &Cx) -> Result<impl View> {
+    Ok(view! {
+        notice(tone: Tone::Warning, (Feature::ConnectedApps.upgrade_notice()))
+        <p>
+            button(
+                variant: ButtonVariant::Secondary,
+                size: ButtonSize::Sm,
+                href: Some(PRICING_PATH),
+                "See plans"
+            )
+        </p>
     })
 }
 

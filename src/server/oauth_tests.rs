@@ -172,3 +172,19 @@ async fn clients_register_with_json_and_get_a_client_id(db: PgPool) {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], "invalid_redirect_uri");
 }
+
+#[sqlx::test]
+async fn llms_txt_explains_paused_apps_and_the_billing_features(db: PgPool) {
+    let app = test_app_with(db);
+
+    let response = app.clone().oneshot(get("/llms.txt")).await.unwrap();
+    let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let text = String::from_utf8_lossy(&bytes);
+
+    assert!(text.contains("code `upgrade_required`"), "{text}");
+    assert!(
+        text.contains("`GET /api/v1/billing` (MCP tool `get_billing`)"),
+        "{text}"
+    );
+    assert!(text.contains("(`connected_apps`; `[]` on Free)"), "{text}");
+}
