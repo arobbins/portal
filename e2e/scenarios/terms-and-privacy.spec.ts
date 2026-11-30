@@ -5,16 +5,39 @@ import { clearTerms } from "../support/console";
 import { parseCsv } from "../support/csv";
 import { ACCOUNT_PASSWORD, createAccount } from "../support/flows";
 import { expect, test } from "../support/test";
+import { expectNotShown, expectShown, isShown } from "../support/toasts";
 import { readZip } from "../support/zip";
 
 const VERSION = "2026-11-29";
-const BANNER = "We've updated our Terms and Privacy policy.";
+const NOTICE = "We've updated our Terms and Privacy policy.";
 const REGISTER_SENTENCE = "By registering, you agree to the Terms and Privacy policy.";
 const AGREED_ACTIVITY = `Agreed to the Terms (version ${VERSION})`;
 const SHOWN_ACTIVITY = `Shown the updated Terms (version ${VERSION})`;
+const ACCOUNT_PAGES = ["/account", "/account/settings/devices", "/account/developer"];
 
-function banner(page: Page) {
-  return page.getByText(BANNER);
+const testWithLiveToasts = test.extend<{ holdToasts: boolean }>({
+  holdToasts: [false, { option: true }],
+});
+
+function termsToast(page: Page) {
+  return page.getByRole("status").filter({ hasText: NOTICE });
+}
+
+function readTheTerms(page: Page) {
+  const toast = termsToast(page);
+  return toast
+    .getByRole("button", { name: "Read the Terms" })
+    .or(toast.getByRole("link", { name: "Read the Terms" }));
+}
+
+function dismiss(page: Page) {
+  return termsToast(page).getByRole("button", { name: "Dismiss" });
+}
+
+async function expectTermsToast(page: Page, where: string) {
+  await expectShown(termsToast(page), `Terms toast on ${where}`);
+  await expect(readTheTerms(page)).toBeVisible();
+  await expect(dismiss(page)).toBeVisible();
 }
 
 function activity(page: Page) {
@@ -87,10 +110,10 @@ test("S2 registering records agreement to the current Terms", async ({ page, bro
   await expect(page).toHaveURL("/privacy");
 
   const email = await createAccount(page, testInfo, "Terms Agreer");
-  await expect(banner(page)).toHaveCount(0);
+  await expectNotShown(termsToast(page), "no Terms toast on /account");
   await page.goto("/account/settings/devices");
   await expect(activity(page).filter({ hasText: AGREED_ACTIVITY })).toHaveCount(1);
-  await expect(banner(page)).toHaveCount(0);
+  await expectNotShown(termsToast(page), "no Terms toast on Devices");
 
   const admin = await browser.newContext({ baseURL });
   const adminPage = await admin.newPage();
@@ -102,66 +125,69 @@ test("S2 registering records agreement to the current Terms", async ({ page, bro
   await admin.close();
 });
 
-test("S3 an account with no record sees the banner until it dismisses it", async ({
+testWithLiveToasts("S3 an account with no record sees the toast until it dismisses it", async ({
   page,
 }, testInfo) => {
   await signInWithoutTermsRecord(page, testInfo);
 
-  for (const path of ["/account", "/account/settings/devices", "/account/developer"]) {
+  for (const path of ACCOUNT_PAGES) {
     await page.goto(path);
-    await expect(banner(page), `banner on ${path}`).toBeVisible();
-    await expect(page.getByRole("link", { name: "Read the Terms" })).toBeVisible();
+    await expectTermsToast(page, path);
   }
 
   await page.goto("/account/settings/devices");
-  await page.getByRole("button", { name: "Dismiss" }).click();
-  await expect(banner(page)).toHaveCount(0);
+  await expectTermsToast(page, "Devices");
+  await dismiss(page).click();
+  await expectNotShown(termsToast(page), "Terms toast gone after Dismiss");
   await page.reload();
-  await expect(banner(page)).toHaveCount(0);
+  await expect(page.locator("#activity")).toBeVisible();
+  await expectNotShown(termsToast(page), "Terms toast gone after a reload");
   await page.goto("/account");
-  await expect(banner(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNotShown(termsToast(page), "Terms toast gone on /account");
 
   await page.goto("/account/settings/devices");
   await expect(activity(page).filter({ hasText: SHOWN_ACTIVITY })).toHaveCount(1);
   await expect(activity(page).first()).toContainText(SHOWN_ACTIVITY);
 });
 
-test("S4 reading the Terms from the banner clears it", async ({ page }, testInfo) => {
+testWithLiveToasts("S4 reading the Terms from the toast clears it", async ({ page }, testInfo) => {
   await signInWithoutTermsRecord(page, testInfo);
   await page.goto("/account");
-  await expect(banner(page)).toBeVisible();
+  await expectTermsToast(page, "/account");
 
-  await page.getByRole("link", { name: "Read the Terms" }).click();
+  await readTheTerms(page).click();
   await expect(page).toHaveURL("/terms");
 
   await page.goto("/account");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(banner(page)).toHaveCount(0);
+  await expectNotShown(termsToast(page), "Terms toast gone after reading the Terms");
 });
 
-test("S5 the banner never blocks pages, forms or the API", async ({ page, request }, testInfo) => {
+test("S5 the toast never blocks pages, forms or the API", async ({ page, request }, testInfo) => {
   await signInWithoutTermsRecord(page, testInfo);
 
+  await page.goto("/account/settings/devices");
+  await expectTermsToast(page, "Devices");
+  await expect(activity(page).first()).toBeVisible();
+
   await page.goto("/account");
-  await expect(banner(page)).toBeVisible();
+  await expectTermsToast(page, "/account");
   await page.getByRole("button", { name: "Edit profile" }).click();
   await page.getByLabel("Name").fill("Still Working");
   await page.getByLabel("Name").press("Enter");
   await expect(page.getByText("Profile saved.")).toHaveCSS("opacity", "1");
 
-  await page.goto("/account/settings/devices");
-  await expect(banner(page)).toBeVisible();
-  await expect(activity(page).first()).toBeVisible();
-
-  const token = await createToken(page, "Banner script");
+  const token = await createToken(page, "Toast script");
   const response = await getMe(request, bearer(token).Authorization);
   expect(response.status()).toBe(200);
 
-  await page.goto("/account");
-  await expect(banner(page)).toBeVisible();
+  await page.goto("/account/developer");
+  await expect(page.getByText("Toast script")).toBeVisible();
+  await expectTermsToast(page, "/account/developer");
 });
 
-test("S6 Dismiss works without JavaScript", async ({ page, browser, baseURL }, testInfo) => {
+testWithLiveToasts("S6 Dismiss works without JavaScript", async ({ page, browser, baseURL }, testInfo) => {
   await signInWithoutTermsRecord(page, testInfo);
   const plain = await browser.newContext({
     javaScriptEnabled: false,
@@ -170,12 +196,12 @@ test("S6 Dismiss works without JavaScript", async ({ page, browser, baseURL }, t
   });
   const plainPage = await plain.newPage();
   await plainPage.goto("/account/settings/devices");
-  await expect(banner(plainPage)).toBeVisible();
+  await expectTermsToast(plainPage, "Devices without JavaScript");
 
-  await plainPage.getByRole("button", { name: "Dismiss" }).click();
+  await dismiss(plainPage).click();
 
   await expect(plainPage).toHaveURL("/account/settings/devices");
-  await expect(banner(plainPage)).toHaveCount(0);
+  await expectNotShown(termsToast(plainPage), "Terms toast gone after a plain Dismiss");
   await plain.close();
 });
 
@@ -198,4 +224,57 @@ test("S7 the data export includes the terms record", async ({ page }, testInfo) 
   expect.soft(terms.rows[0].version).toBe(VERSION);
   expect.soft(terms.rows[0].kind).toBe("agreed");
   expect.soft(terms.rows[0].recorded_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/);
+});
+
+testWithLiveToasts("S8 the toast shows only on account pages and stays open", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await signInWithoutTermsRecord(page, testInfo);
+  await page.goto("/account");
+  await expectTermsToast(page, "/account");
+
+  for (const path of ["/pricing", "/"]) {
+    await page.goto(path);
+    await page.waitForLoadState("load");
+    await expectNotShown(termsToast(page), `no Terms toast on ${path}`);
+  }
+
+  await page.goto("/account");
+  await expectTermsToast(page, "/account");
+  await page.waitForTimeout(10_000);
+  expect(await isShown(termsToast(page)), "Terms toast still open after 10 seconds").toBe(true);
+
+  await termsToast(page).getByText(NOTICE).click();
+  await page.waitForTimeout(1_500);
+  expect(await isShown(termsToast(page)), "Terms toast still open after clicking its text").toBe(
+    true,
+  );
+});
+
+test("S9 a confirmation toast after a redirect wins over the Terms toast", async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  await signInWithoutTermsRecord(page, testInfo);
+  const plain = await browser.newContext({
+    javaScriptEnabled: false,
+    baseURL,
+    storageState: await page.context().storageState(),
+  });
+  const plainPage = await plain.newPage();
+  await plainPage.goto("/account/settings/time-zone");
+  await plainPage.getByRole("button", { name: "Change time zone" }).click();
+  const dialog = plainPage.getByRole("dialog", { name: "Change time zone" });
+  await dialog.getByLabel("Time zone").selectOption("America/New_York");
+  await dialog.getByRole("button", { name: "Save time zone" }).click();
+
+  await expect(plainPage).toHaveURL("/account/settings/time-zone");
+  await expect(plainPage.getByText("Time zone saved.")).toBeVisible();
+  await expectNotShown(termsToast(plainPage), "Terms toast waits behind the confirmation");
+
+  await plainPage.goto("/account/settings/devices");
+  await expectTermsToast(plainPage, "the next account page");
+  await plain.close();
 });
