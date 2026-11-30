@@ -3,6 +3,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+if [[ -z "${DATABASE_URL:-}" ]]; then
+  worktree_database=$(scripts/worktree-database.sh)
+  [[ -z "$worktree_database" ]] || export DATABASE_URL="$worktree_database"
+fi
+
 part=all
 changed=0
 e2e_args=()

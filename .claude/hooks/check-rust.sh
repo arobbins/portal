@@ -6,6 +6,11 @@ cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 
 pgrep -x cargo-mutants >/dev/null 2>&1 && exit 0
 
+if [[ -z "${DATABASE_URL:-}" ]]; then
+  worktree_database=$(scripts/worktree-database.sh 2>/dev/null)
+  [[ -z "$worktree_database" ]] || export DATABASE_URL="$worktree_database"
+fi
+
 if ! conventions=$(python3 scripts/check_conventions.py 2>&1); then
   if [[ "$(jq -r '.stop_hook_active // false' <<<"$input")" == "true" ]]; then
     jq -n --arg e "$conventions" '{systemMessage: ("Project conventions still fail:\n" + $e)}'

@@ -21,9 +21,16 @@ you start with none of the conversation that produced them: the spec is your who
   `status: approved`; if not, stop and say so.
 - Set up the fresh worktree first, one command per call (the worktree guard refuses
   chained commands): `npm rebuild --prefix e2e`, `topcoat asset bundle`,
-  `CARGO_TARGET_DIR=target/e2e cargo build` (its `node_modules` has no `.bin` links,
-  `cargo test` needs the bundle, and a cold e2e build outlasts Playwright's
-  server timeout).
+  `scripts/worktree-database.sh` (creates and migrates your own compile database and
+  prints its URL), then `DATABASE_URL=<that url> CARGO_TARGET_DIR=target/e2e cargo
+  build` (its `node_modules` has no `.bin` links, `cargo test` needs the bundle, and a
+  cold e2e build outlasts Playwright's server timeout).
+- Compile and migrate only against your own database: `check.sh`,
+  `scripts/sqlx-prepare.sh` and the Rust hook pick it up themselves; prefix any `cargo`
+  or `sqlx` command you run by hand with `DATABASE_URL=<that url>`. Never run
+  `sqlx migrate run` against the shared dev database in `.env`: other builders compile
+  against it. Write long command output to the scratchpad and read it with `tail`
+  (piped and chained commands are refused in a worktree).
 - The scenarios (`e2e/scenarios/<capability>.spec.ts`) are a holdout: you can't read
   them (a hook blocks it), only run them: `cd e2e && npx playwright test
   scenarios/<capability>.spec.ts --project=chromium --reporter=line`. Build from the

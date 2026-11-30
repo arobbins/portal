@@ -161,8 +161,13 @@ All in this window; give the user a one-line milestone as each step finishes.
    current branch and push it (`git push origin main`); the user authorised this, but
    only as a fast-forward: if `origin/main` has commits the branch lacks, stop and ask. Then spawn the `spec-builder` agent with
    `isolation: "worktree"` and the spec path; it first checks the approval commit is there. It works
-   in its own git worktree (own e2e port and test database), can't read or edit the
-   scenarios or edit specs (hooks), and commits once on its worktree branch.
+   in its own git worktree (own e2e port, test database and compile database from
+   `scripts/worktree-database.sh`, so its migrations never reach the shared dev
+   database), can't read or edit the scenarios or edit specs (hooks), and commits once
+   on its worktree branch. Run **at most two builders at once**: each compiles Rust and
+   runs Playwright, and three on one machine took about five hours (2026-11-29). With
+   several approved specs, start two and the next when one merges; then merge them one
+   at a time, each builder merging `main` into its branch before its full check.
 2. If it reports a conflict (a rule that can't be met as written), draft the spec
    amendment (back to `status: draft`, a Changes line), hand over and wait again.
 3. Spawn a fresh `convention-reviewer` to check the branch (`git diff <base>...<branch>`)
@@ -179,8 +184,8 @@ All in this window; give the user a one-line milestone as each step finishes.
    `git revert -m 1 <sha>` backs it out), then remove the worktree (`git worktree
    unlock` first if it's locked; if it refuses because of leftover files, look at them
    first, never `--force` blindly: uncommitted `.sqlx/` files go back to the builder) and
-   branch, and run `sqlx migrate run` if it added a
-   migration. If the branch isn't based on the current
+   branch, drop its databases (`scripts/worktree-database.sh drop <worktree folder name>`)
+   and run `sqlx migrate run` if it added a migration. If the branch isn't based on the current
    HEAD, rerun `check` on the merged result and revert if it's red. Never push.
    Should-fix findings become a follow-up the user decides on; they don't block.
 5. Take screenshots from the main checkout (`cd e2e && npm run screenshot`) and report:
