@@ -10,6 +10,7 @@ use crate::billing::actions::{
     StartCheckout, get_billing, list_plans, start_checkout,
 };
 use crate::billing::period::Interval;
+use crate::entitlement::Feature;
 use crate::env::Env;
 use crate::permission::Permission;
 
@@ -75,7 +76,7 @@ impl ApiAction for GetBillingAction {
     const METHOD: HttpMethod = HttpMethod::Get;
     const PATH: &'static str = "/api/v1/billing";
     const SUMMARY: &'static str = "Get your plan";
-    const DESCRIPTION: &'static str = "Returns the account's plan and its status: free, active, cancelling (paid until ends_on, then Free) or past_due (the last renewal failed; the plan stays until Stripe ends it). Dates are in the account's time zone.";
+    const DESCRIPTION: &'static str = "Returns the account's plan and its status: free, active, cancelling (paid until ends_on, then Free) or past_due (the last renewal failed; the plan stays until Stripe ends it). Dates are in the account's time zone. `features` lists what the account's plan includes, such as `connected_apps`.";
     const PERMISSION: Permission = Permission::ViewBilling;
 
     type Input = NoInput;
@@ -101,6 +102,7 @@ impl ApiAction for GetBillingAction {
             status: BillingStatus::Active,
             renews_on: Some("2026-12-25".to_string()),
             ends_on: None,
+            features: vec![Feature::ConnectedApps],
             renews_at: None,
             ends_at: None,
             configured: true,

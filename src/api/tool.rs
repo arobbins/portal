@@ -62,15 +62,19 @@ fn run_public_tool<'a, A: PublicApiAction>(env: &'a Env<'a>, arguments: Value) -
             A::run_public(env, &input)
                 .await?
                 .map_err(ActionError::Problem),
+            env,
         ))
     })
 }
 
-fn tool_outcome<T: Serialize, P: ActionProblem>(outcome: Result<T, ActionError<P>>) -> ToolOutcome {
+fn tool_outcome<T: Serialize, P: ActionProblem>(
+    outcome: Result<T, ActionError<P>>,
+    env: &Env<'_>,
+) -> ToolOutcome {
     match outcome {
         Ok(output) => ToolOutcome::Success(to_value(&output)),
         Err(error) => {
-            let (_, _, Json(body)) = action_failed(error);
+            let (_, _, Json(body)) = action_failed(error, env);
             ToolOutcome::Failed(body)
         }
     }
@@ -86,6 +90,6 @@ fn run_tool<'a, A: ApiAction>(
             Ok(input) => input,
             Err(e) => return Ok(ToolOutcome::InvalidArguments(e.to_string())),
         };
-        Ok(tool_outcome(A::run(env, caller, &input).await?))
+        Ok(tool_outcome(A::run(env, caller, &input).await?, env))
     })
 }

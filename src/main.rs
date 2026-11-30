@@ -13,6 +13,7 @@ mod config;
 mod data_export;
 mod devices;
 mod email;
+mod entitlement;
 mod env;
 mod feedback;
 mod flash;

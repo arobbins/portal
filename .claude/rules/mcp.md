@@ -20,7 +20,8 @@ paths:
   (`connected-apps.md`) work here, and they don't work on `/api/v1`.
   `tools/list` shows only the tools the token's permissions allow; without
   a token only public tools (`public_tool`), and other calls get 401 with
-  `resource_metadata`.
+  `resource_metadata`. A paused app (`Denied::UpgradeRequired`) still lists
+  its tools; calling one is an `upgrade_required` tool error.
 - Tool problems are results with `isError: true` and the problem+json body
   as text (so the model can read `code` and `detail`); bad arguments and
   unknown tools are JSON-RPC `-32602` errors. A server error (a tool's

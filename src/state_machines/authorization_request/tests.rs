@@ -5,6 +5,7 @@ use topcoat::asset::AssetBundle;
 
 use super::*;
 use crate::api::scope::ApiScope;
+use crate::billing::testing::{SubscriptionStatus, subscribe};
 use crate::env::{App, Clock};
 use crate::oauth::lifecycle::delete_expired;
 use crate::oauth::secrets::REQUEST_IDLE_LIMIT;
@@ -62,7 +63,8 @@ async fn every_authorization_request_state_and_event_behaves_as_declared(db: PgP
 impl Owner {
     async fn arrange(app: &App, assets: &AssetBundle, cell: u8, from: RequestState) -> Self {
         let email = format!("owner-{cell}@example.test");
-        active_user(&email, &app.db).await;
+        let user = active_user(&email, &app.db).await;
+        subscribe(user.id, "pro", SubscriptionStatus::Active, &app.db).await;
         let mut owner = Self {
             app: app.clone(),
             browser: Browser::new(app, assets, [198, 51, 141, cell]),

@@ -27,6 +27,7 @@ pub const PERMISSION: Machine<PermissionState, CallerState> = Machine {
         Asked(P::ViewActivity),
         Asked(P::ManageApiTokens),
         Asked(P::ManageConnectedApps),
+        Asked(P::ConnectApps),
         Asked(P::DeleteAccount),
         Asked(P::ExportData),
         Asked(P::AdministerUsers),
@@ -40,19 +41,24 @@ pub const PERMISSION: Machine<PermissionState, CallerState> = Machine {
         Decided(C::NeedsBrowser),
         Decided(C::MissingScope),
         Decided(C::NotPermitted),
+        Decided(C::UpgradeRequired),
     ],
     terminal: &[
         Decided(C::Allowed),
         Decided(C::NeedsBrowser),
         Decided(C::MissingScope),
         Decided(C::NotPermitted),
+        Decided(C::UpgradeRequired),
     ],
     events: &[
         C::SubscriberBrowser,
+        C::ProBrowser,
         C::AdminBrowser,
         C::ReadToken,
         C::WriteToken,
         C::AdminWriteToken,
+        C::ProApp,
+        C::PausedApp,
     ],
     stored_in: &[],
     rules: &[
@@ -63,7 +69,7 @@ pub const PERMISSION: Machine<PermissionState, CallerState> = Machine {
     writers: &[],
 };
 
-pub const SENSITIVE: [Permission; 14] = [
+pub const SENSITIVE: [Permission; 15] = [
     P::ManagePassword,
     P::ManageEmail,
     P::ConfirmIdentity,
@@ -73,6 +79,7 @@ pub const SENSITIVE: [Permission; 14] = [
     P::ViewActivity,
     P::ManageApiTokens,
     P::ManageConnectedApps,
+    P::ConnectApps,
     P::DeleteAccount,
     P::ExportData,
     P::AdministerUsers,

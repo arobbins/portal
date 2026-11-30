@@ -35,6 +35,7 @@ paths:
   animation class only after a flip), and one Choose button whose hidden
   price input is `:value`-bound. Without JS a `<noscript>` link replaces
   the switch (`:has()` hides the toggle). The JSON-LD lists every price.
+- What each plan includes (`features` in `get_billing`): `plan-entitlements.md`.
 - `export.rs` gives the data export `billing.csv` from `billing_of` (the
   API's plan, status and dates) plus the customer id, and
   `subscriptions.csv` (every row, ended ones too); nothing from Stripe.

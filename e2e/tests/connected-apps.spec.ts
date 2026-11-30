@@ -15,6 +15,7 @@ import {
   addVirtualAuthenticator,
   withoutPasskeyAutofill,
 } from "../support/passkeys";
+import { ensurePro } from "../support/plan-entitlements";
 import { expect, test } from "../support/test";
 
 let loopback: Loopback;
@@ -28,6 +29,7 @@ test.afterEach(async () => {
 });
 
 async function openApproval(page: Page, baseURL: string, scope: string) {
+  await ensurePro(page);
   const clientId = await registerClient(page.request, "Approval Tester", [loopback.redirectUri]);
   const { verifier, challenge } = pkce();
   const resource = `${baseURL}/mcp`;
@@ -61,34 +63,38 @@ function writeScope(page: Page) {
   return page.getByRole("checkbox", { name: /\(profile:write\)/ });
 }
 
-test("registering on the way to connecting an app leaves no welcome for later", async ({
-  page,
-  baseURL,
-}, testInfo) => {
-  const clientId = await registerClient(page.request, "Approval Tester", [loopback.redirectUri]);
-  const { challenge } = pkce();
-  await page.goto(
-    authorizePath({
-      clientId,
-      redirectUri: loopback.redirectUri,
-      scope: "profile:read",
-      state: randomState(),
-      challenge,
-      resource: `${baseURL}/mcp`,
-    }),
-  );
-  await page.getByRole("main").getByRole("link", { name: "Register" }).click();
-  const email = uniqueEmail(testInfo, "connect-joiner");
-  await page.getByLabel("Name").fill("Connect Joiner");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Email").press("Enter");
-  await page.goto(verificationLink((await waitForEmails(email))[0]));
-  await setPassword(page, ACCOUNT_PASSWORD);
-  await expect(page.getByRole("heading", { name: "Connect Approval Tester" })).toBeVisible();
+test.describe("a Free account", () => {
+  test.use({ allowedConsoleErrors: [/status of 403/] });
 
-  await page.goto("/account");
+  test("registering on the way to connecting an app leaves no welcome for later", async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    const clientId = await registerClient(page.request, "Approval Tester", [loopback.redirectUri]);
+    const { challenge } = pkce();
+    await page.goto(
+      authorizePath({
+        clientId,
+        redirectUri: loopback.redirectUri,
+        scope: "profile:read",
+        state: randomState(),
+        challenge,
+        resource: `${baseURL}/mcp`,
+      }),
+    );
+    await page.getByRole("main").getByRole("link", { name: "Register" }).click();
+    const email = uniqueEmail(testInfo, "connect-joiner");
+    await page.getByLabel("Name").fill("Connect Joiner");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Email").press("Enter");
+    await page.goto(verificationLink((await waitForEmails(email))[0]));
+    await setPassword(page, ACCOUNT_PASSWORD);
+    await expect(page.getByRole("heading", { name: "Connected apps need Pro" })).toBeVisible();
 
-  await expect(page.getByText("Your email is confirmed. Welcome!")).toBeHidden();
+    await page.goto("/account");
+
+    await expect(page.getByText("Your email is confirmed. Welcome!")).toBeHidden();
+  });
 });
 
 test("the password is asked for only while a ticked scope can write", async ({

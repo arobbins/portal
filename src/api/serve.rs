@@ -12,7 +12,8 @@ use crate::web::env;
 
 pub async fn serve<A: ApiAction<Input = NoInput>>(cx: &Cx) -> Result<ApiResponse> {
     api_call(cx, async |caller| {
-        Ok(respond(A::run(&env(cx), &caller, &NoInput {}).await?))
+        let env = env(cx);
+        Ok(respond(A::run(&env, &caller, &NoInput {}).await?, &env))
     })
     .await
 }
@@ -23,7 +24,7 @@ pub async fn serve_with_body<A: ApiAction>(cx: &Cx, body: Body) -> Result<ApiRes
         let env = env(cx).with_idempotency_key(key.as_deref());
         Ok(with_success_status(
             A::SUCCESS,
-            respond(A::run(&env, &caller, &input).await?),
+            respond(A::run(&env, &caller, &input).await?, &env),
         ))
     })
     .await
@@ -32,8 +33,9 @@ pub async fn serve_with_body<A: ApiAction>(cx: &Cx, body: Body) -> Result<ApiRes
 pub async fn serve_public<A: PublicApiAction<Input = NoInput>>(cx: &Cx) -> Result<ApiResponse> {
     public_api_call(
         async {
-            let outcome = A::run_public(&env(cx), &NoInput {}).await?;
-            Ok(respond(outcome.map_err(ActionError::Problem)))
+            let env = env(cx);
+            let outcome = A::run_public(&env, &NoInput {}).await?;
+            Ok(respond(outcome.map_err(ActionError::Problem), &env))
         }
         .await,
     )

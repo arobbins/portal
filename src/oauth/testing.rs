@@ -4,6 +4,8 @@ use sqlx::PgPool;
 
 use crate::action::Caller;
 use crate::api::scope::ApiScope;
+use crate::billing::account_features;
+use crate::billing::testing::{SubscriptionStatus, subscribe};
 use crate::env::{App, Env};
 use crate::oauth::actions::{ConnectApp, connect_app};
 use crate::oauth::authorize::{AuthorizeParams, Started, mcp_resource, start_authorization};
@@ -55,6 +57,15 @@ pub async fn start_request(env: &Env<'_>, client_id: &str, scope: &str) -> Strin
     }
 }
 
+pub async fn pro_caller(env: &Env<'_>, user: &Arc<User>) -> Caller {
+    let mut features = account_features(user, env.db()).await.unwrap();
+    if !features.has(crate::entitlement::Feature::ConnectedApps) {
+        subscribe(user.id, "pro", SubscriptionStatus::Active, env.db()).await;
+        features = account_features(user, env.db()).await.unwrap();
+    }
+    Caller::browser(user.clone()).with_features(features)
+}
+
 pub async fn approve(
     env: &Env<'_>,
     user: &Arc<User>,
@@ -66,7 +77,8 @@ pub async fn approve(
         scopes: scopes.to_vec(),
         current_password: TEST_PASSWORD.to_string(),
     };
-    let redirect = connect_app(env, &Caller::browser(user.clone()), &input, None)
+    let caller = pro_caller(env, user).await;
+    let redirect = connect_app(env, &caller, &input, None)
         .await
         .unwrap()
         .unwrap();

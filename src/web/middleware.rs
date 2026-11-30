@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use axum::{
     extract::{ConnectInfo, Request, State},
@@ -13,9 +14,12 @@ use topcoat::router::RemoteAddr;
 use tower_sessions::Session;
 
 use super::context::GlobalState;
+use super::features::LazyFeatures;
 use crate::auth::session::load_signed_in_user;
+use crate::billing::account_features;
 use crate::env::App;
 use crate::theme::Theme;
+use crate::user::model::User;
 
 #[derive(Debug, Clone)]
 pub struct CanonicalHost {
@@ -84,6 +88,17 @@ fn append_cookies(response: &mut Response, cookies: &std::sync::Mutex<Vec<String
     }
 }
 
+fn lazy_features(user: Option<&Arc<User>>, app: &App) -> LazyFeatures {
+    let Some(user) = user.cloned() else {
+        return LazyFeatures::default();
+    };
+    let db = app.db.clone();
+    LazyFeatures::new(move || {
+        let (user, db) = (user.clone(), db.clone());
+        async move { Ok(account_features(&user, &db).await?) }
+    })
+}
+
 pub async fn inject_globals(
     State(app): State<App>,
     session: Session,
@@ -98,6 +113,7 @@ pub async fn inject_globals(
         }
     };
 
+    let features = Arc::new(lazy_features(current_user.as_ref(), &app));
     let theme = Theme::from_headers(req.headers());
     let is_signed_in = current_user.is_some();
 
@@ -105,6 +121,7 @@ pub async fn inject_globals(
     req.extensions_mut().insert(GlobalState {
         year: app.clock.now().year(),
         current_user,
+        features,
         theme,
         response_cookies: std::sync::Arc::clone(&response_cookies),
     });

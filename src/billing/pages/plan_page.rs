@@ -7,6 +7,7 @@ use topcoat::{
 
 use super::checkout_pending::{checkout_pending, clear_checkout_pending};
 use super::plan_actions::manage_billing_button;
+use super::plan_includes::plan_includes;
 use super::routes::take_billing_problem;
 use crate::account::tabs::AccountSection;
 use crate::action::{ForPage, browser_caller};
@@ -71,6 +72,9 @@ async fn your_plan(cx: &Cx) -> Result<impl View> {
                     payment_received(checks: &checks)
                 }
                 plan_summary(billing: &billing, zone: &zone)
+                if billing.configured {
+                    plan_includes(plan: &billing.plan, always_titled: true)
+                }
             )
         )
     }

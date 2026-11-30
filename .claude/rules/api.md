@@ -28,7 +28,7 @@ skipped by any path. New features follow the `new-action` skill.
   needs what the permission's `token_access()` says: `Scope(s)` (with
   `implies`), `AnyToken` (sending API feedback) or `BrowserOnly`, which
   every security-sensitive permission is (password, email, passkeys, API
-  tokens, account deletion, administering users). Add a permission
+  tokens, account deletion, administering users). Paid-only: `plan-entitlements.md`. Add a permission
   for every new capability; never check scopes directly. Return problems
   with `return fail(Problem::X)`.
 - Owned rows are scoped by `caller.owner_id()` (teams later: `tenancy.md`).
