@@ -35,7 +35,7 @@ pub enum TokenAccess {
 }
 
 impl Permission {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::ViewProfile,
         Self::EditProfile,
         Self::ManagePassword,

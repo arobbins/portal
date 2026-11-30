@@ -69,7 +69,7 @@ pub const PERMISSION: Machine<PermissionState, CallerState> = Machine {
     writers: &[],
 };
 
-pub const SENSITIVE: [Permission; 14] = [
+pub const SENSITIVE: [Permission; 15] = [
     P::ManagePassword,
     P::ManageEmail,
     P::ConfirmIdentity,
