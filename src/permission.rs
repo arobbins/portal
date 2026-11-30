@@ -21,6 +21,7 @@ pub enum Permission {
     ViewBilling,
     StartCheckout,
     ManageBilling,
+    AcknowledgeTerms,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +33,7 @@ pub enum TokenAccess {
 }
 
 impl Permission {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::ViewProfile,
         Self::EditProfile,
         Self::ManagePassword,
@@ -52,6 +53,7 @@ impl Permission {
         Self::ViewBilling,
         Self::StartCheckout,
         Self::ManageBilling,
+        Self::AcknowledgeTerms,
     ];
 
     pub fn token_access(self) -> TokenAccess {
@@ -74,7 +76,8 @@ impl Permission {
             | Self::DeleteAccount
             | Self::ExportData
             | Self::AdministerUsers
-            | Self::ManageBilling => TokenAccess::BrowserOnly,
+            | Self::ManageBilling
+            | Self::AcknowledgeTerms => TokenAccess::BrowserOnly,
         }
     }
 
@@ -116,6 +119,7 @@ mod tests {
             Permission::ExportData,
             Permission::AdministerUsers,
             Permission::ManageBilling,
+            Permission::AcknowledgeTerms,
         ] {
             assert_eq!(permission.token_access(), TokenAccess::BrowserOnly);
         }

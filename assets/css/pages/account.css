@@ -1,6 +1,9 @@
-.l-header:has(~ .l-contain > .p-account),
-.l-contain:has(> .p-account) ~ .l-footer {
+.l-header:has(~ .l-contain > .p-account) {
   display: none;
+}
+
+.l-contain:has(> .p-account) ~ .l-footer {
+  margin-top: 0;
 }
 
 .l-contain:has(> .p-account) {

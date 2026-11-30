@@ -45,6 +45,7 @@ pub enum AccountEventKind {
     TimeZoneChanged,
     VerificationResent,
     Billing(BillingEventKind),
+    Terms(TermsEventKind),
 }
 
 impl AccountEventKind {
@@ -52,7 +53,7 @@ impl AccountEventKind {
         Self::ALL.into_iter().find(|known| known.as_str() == kind)
     }
 
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 44] = [
         Self::AccountCreated,
         Self::ApiTokenCreated,
         Self::ApiTokenRevoked,
@@ -95,9 +96,19 @@ impl AccountEventKind {
         Self::Billing(BillingEventKind::SubscriptionCancelled),
         Self::Billing(BillingEventKind::SubscriptionEnded),
         Self::Billing(BillingEventKind::DuplicateRefunded),
+        Self::Terms(TermsEventKind::Agreed),
+        Self::Terms(TermsEventKind::Shown),
     ];
 
     pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Billing(kind) => kind.as_str(),
+            Self::Terms(kind) => kind.as_str(),
+            _ => self.account_name(),
+        }
+    }
+
+    fn account_name(self) -> &'static str {
         match self {
             Self::AccountCreated => "account_created",
             Self::ApiTokenCreated => "api_token_created",
@@ -134,7 +145,7 @@ impl AccountEventKind {
             Self::SignedOutEverywhere => "signed_out_everywhere",
             Self::TimeZoneChanged => "time_zone_changed",
             Self::VerificationResent => "verification_resent",
-            Self::Billing(kind) => kind.as_str(),
+            Self::Billing(_) | Self::Terms(_) => self.as_str(),
         }
     }
 }
@@ -160,6 +171,21 @@ impl BillingEventKind {
             Self::SubscriptionCancelled => "subscription_cancelled",
             Self::SubscriptionEnded => "subscription_ended",
             Self::DuplicateRefunded => "duplicate_subscription_refunded",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TermsEventKind {
+    Agreed,
+    Shown,
+}
+
+impl TermsEventKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Agreed => "terms_agreed",
+            Self::Shown => "terms_shown",
         }
     }
 }

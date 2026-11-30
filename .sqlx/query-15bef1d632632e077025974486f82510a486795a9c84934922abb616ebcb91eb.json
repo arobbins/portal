@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM terms_records WHERE user_id = $1 RETURNING version, kind AS \"kind: TermsRecordKind\", recorded_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind: TermsRecordKind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "recorded_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "15bef1d632632e077025974486f82510a486795a9c84934922abb616ebcb91eb"
+}

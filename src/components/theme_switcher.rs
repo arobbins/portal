@@ -87,7 +87,7 @@ pub async fn set_theme(
     ))
 }
 
-fn safe_return_path(path: &str) -> &str {
+pub fn safe_return_path(path: &str) -> &str {
     let is_local = path.starts_with('/') && !path.starts_with("//") && !path.contains('\\');
     if is_local { path } else { "/" }
 }

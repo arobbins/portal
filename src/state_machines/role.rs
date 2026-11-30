@@ -37,7 +37,7 @@ pub const ROLE: Machine<RoleState, RoleEvent> = Machine {
             events: &[E::Grant, E::Revoke],
         },
         Writer {
-            caller: "src/seed.rs:run",
+            caller: "src/seed.rs:seed_user",
             query: "query_set_role_by_email",
             events: &[],
         },

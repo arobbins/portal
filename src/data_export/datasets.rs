@@ -8,6 +8,7 @@ use crate::oauth::export::connected_apps_export;
 use crate::passkeys::export::passkeys_export;
 use crate::preferences::export::notifications_export;
 use crate::profile::export::profile_export;
+use crate::terms::export::terms_export;
 use crate::two_factor::export::two_factor_export;
 use crate::user::model::User;
 
@@ -58,6 +59,7 @@ pub async fn collect(env: &Env<'_>, user: &User) -> Result<Vec<Dataset>, sqlx::E
         connected_apps_export(env, user).await?,
         billing_export(env, user).await?,
         subscriptions_export(env, user).await?,
+        terms_export(env, user).await?,
     ])
 }
 

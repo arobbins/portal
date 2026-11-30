@@ -41,6 +41,20 @@ fn every_event_kind_has_its_own_summary() {
     );
 }
 
+#[test]
+fn terms_entries_name_the_version_and_never_call_shown_agreed() {
+    let detail = json!({ "version": "2026-11-29" });
+
+    assert_eq!(
+        summarize(AccountEventKind::Terms(TermsEventKind::Agreed), &detail),
+        "Agreed to the Terms (version 2026-11-29)"
+    );
+    assert_eq!(
+        summarize(AccountEventKind::Terms(TermsEventKind::Shown), &detail),
+        "Shown the updated Terms (version 2026-11-29)"
+    );
+}
+
 #[sqlx::test]
 async fn recent_activity_is_newest_first_and_names_the_device(db: PgPool) {
     let user = active_user("history@example.test", &db).await;
