@@ -1,17 +1,11 @@
-.p-terms-banner-row {
-  padding: var(--space-3) var(--space-4) 0;
-}
-
-.p-terms-banner {
+.p-terms-toast {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-4);
 }
 
-.p-terms-banner__actions {
+.p-terms-toast__actions {
   display: flex;
   align-items: center;
   gap: var(--space-4);

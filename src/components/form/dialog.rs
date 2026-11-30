@@ -10,6 +10,7 @@ use crate::action::ProblemSpec;
 use crate::components::toaster::toaster;
 use crate::components::tone::Tone;
 use crate::flash::{Flash, flash_toast};
+use crate::web::mark_toast_open;
 
 const DIALOG_ERROR_TOAST: &str = "error";
 
@@ -36,6 +37,7 @@ impl DialogForm {
 
 pub fn page_toast(cx: &Cx, form_failed: bool, flash: Option<Flash>) -> Signal<String> {
     if form_failed {
+        mark_toast_open(cx);
         signal(cx, || DIALOG_ERROR_TOAST.to_string())
     } else {
         flash_toast(cx, flash)

@@ -2,7 +2,7 @@ use topcoat::{
     Result,
     context::Cx,
     runtime::Signal,
-    view::{Child, View, component, view},
+    view::{Child, View, ViewExt, component, view},
 };
 
 use super::notice::notice;
@@ -16,10 +16,27 @@ pub async fn toaster(
     toast: &Signal<String>,
     name: &str,
     #[default] tone: Tone,
+    #[default] persistent: bool,
     #[default] child: Child<'_>,
 ) -> Result<impl View> {
     let name = name.to_string();
     let none = NO_TOAST.to_string();
+
+    if persistent {
+        return Ok(view! {
+            <div
+                role="status"
+                :class=$(if toast.get() == name {
+                    "a-toaster a-toaster--persistent a-toaster--is-open"
+                } else {
+                    "a-toaster a-toaster--persistent"
+                })
+            >
+                notice(tone: tone, (child))
+            </div>
+        }
+        .boxed());
+    }
 
     Ok(view! {
         <div
@@ -34,5 +51,6 @@ pub async fn toaster(
         >
             notice(tone: tone, (child))
         </div>
-    })
+    }
+    .boxed())
 }

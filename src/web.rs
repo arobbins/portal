@@ -4,7 +4,10 @@ mod features;
 mod middleware;
 mod return_path;
 
-pub use context::{app, config, env, globals, redisplay, session, set_response_cookie};
+pub use context::{
+    app, config, env, globals, mark_toast_open, redisplay, session, set_response_cookie,
+    toast_is_open,
+};
 pub use cookies::{CookieAttributes, cookie_header, read_cookie};
 pub use middleware::{
     CanonicalHost, attach_remote_addr, inject_globals, redirect_to_canonical_host,

@@ -17,7 +17,6 @@ use topcoat::metadata::Metadata;
 use crate::assets::{PASSKEYS_SCRIPT, STYLESHEET, THEME_SCRIPT, TIME_ZONE_SCRIPT};
 use crate::env::App;
 use crate::pages::not_found::not_found_page;
-use crate::terms::pages::terms_banner::terms_banner;
 use crate::web::globals;
 use topcoat::router::TrustedProxies;
 
@@ -62,7 +61,6 @@ async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
             </head>
             <body class="l-flex-col">
                 header()
-                terms_banner()
                 <main class="l-contain l-flex-1">
                     error_boundary(
                         fallback: |error| {

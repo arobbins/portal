@@ -20,6 +20,19 @@ pub struct GlobalState {
     pub features: Arc<LazyFeatures>,
     pub theme: Theme,
     pub response_cookies: Arc<std::sync::Mutex<Vec<String>>>,
+    pub toast_open: Arc<std::sync::atomic::AtomicBool>,
+}
+
+pub fn mark_toast_open(cx: &Cx) {
+    globals(cx)
+        .toast_open
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn toast_is_open(cx: &Cx) -> bool {
+    globals(cx)
+        .toast_open
+        .load(std::sync::atomic::Ordering::Relaxed)
 }
 
 pub fn set_response_cookie(cx: &Cx, cookie: String) {

@@ -9,7 +9,7 @@ use tower_sessions::Session;
 
 use crate::components::toaster::{NO_TOAST, toaster};
 use crate::components::tone::Tone;
-use crate::web::session;
+use crate::web::{mark_toast_open, session};
 
 pub const SESSION_FLASH: &str = "flash";
 
@@ -119,6 +119,9 @@ impl Flash {
 }
 
 pub fn flash_toast(cx: &Cx, flash: Option<Flash>) -> Signal<String> {
+    if flash.is_some() {
+        mark_toast_open(cx);
+    }
     let name = flash.map_or(NO_TOAST, Flash::name);
     signal(cx, move || name.to_string())
 }

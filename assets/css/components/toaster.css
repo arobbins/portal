@@ -31,6 +31,10 @@
   translate: 0 0;
 }
 
+.a-toaster--persistent.a-toaster--is-open {
+  animation: none;
+}
+
 @keyframes a-toaster-timer {
   to {
     visibility: visible;

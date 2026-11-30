@@ -16,6 +16,7 @@ use crate::components::form::DialogForm;
 use crate::components::theme_switcher::theme_switcher;
 use crate::deliverability::pages::delivery_notice::email_delivery_notice;
 use crate::passkeys::webauthn::accepted_credentials;
+use crate::terms::pages::terms_toast::terms_toast;
 use crate::user::model::{Role, User};
 use crate::web::app;
 
@@ -58,6 +59,7 @@ pub async fn account_shell(
                     }
                     (child)
                 </section>
+                terms_toast(user: user)
                 if locked {
                     admin_unlock_dialog(form: &unlock_form, drafts: &unlock_drafts)
                 }

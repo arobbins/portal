@@ -124,6 +124,7 @@ pub async fn inject_globals(
         features,
         theme,
         response_cookies: std::sync::Arc::clone(&response_cookies),
+        toast_open: std::sync::Arc::default(),
     });
 
     let mut response = next.run(req).await;
