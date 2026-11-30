@@ -25,6 +25,13 @@ const SCRATCH_SUFFIXES: [&str; 2] = ["_test", "_build"];
 const MAINTENANCE_DATABASE: &str = "postgres";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PasswordSource {
+    Keep,
+    Generate,
+    Piped,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct ExistingRole {
     pub(super) superuser: bool,
     pub(super) connected: bool,
@@ -48,15 +55,16 @@ pub async fn run(database_url: &str, args: &[String]) {
         eprintln!("Refusing to change `{role}`: {reason}");
         std::process::exit(2);
     }
-    let (password, generated) = password();
-    query_save_role(&role, &password, &admin)
+    let source = password_source(existing.is_some(), std::io::stdin().is_terminal());
+    let password = new_password(source);
+    query_save_role(&role, password.as_deref(), &admin)
         .await
         .expect("could not create or update the role (connect as a superuser)");
     for name in project_databases(&dev, &admin).await {
         hand_over(&admin_url, &name, &role, &admin).await;
         println!("{role} now owns {name}");
     }
-    print_next_step(&admin_url, &role, generated.then_some(password.as_str()));
+    print_next_step(&admin_url, &role, source, password.as_deref());
 }
 
 async fn project_databases(dev: &str, admin: &PgPool) -> Vec<String> {
@@ -88,21 +96,31 @@ async fn hand_over(admin_url: &Url, name: &str, role: &str, admin: &PgPool) {
     db.close().await;
 }
 
-fn password() -> (String, bool) {
-    if std::io::stdin().is_terminal() {
-        return (random_base62(PASSWORD_LENGTH), true);
+fn password_source(role_exists: bool, stdin_is_terminal: bool) -> PasswordSource {
+    match (stdin_is_terminal, role_exists) {
+        (false, _) => PasswordSource::Piped,
+        (true, true) => PasswordSource::Keep,
+        (true, false) => PasswordSource::Generate,
     }
+}
+
+fn new_password(source: PasswordSource) -> Option<String> {
+    match source {
+        PasswordSource::Keep => None,
+        PasswordSource::Generate => Some(random_base62(PASSWORD_LENGTH)),
+        PasswordSource::Piped => Some(read_piped_password()),
+    }
+}
+
+fn read_piped_password() -> String {
     let mut piped = String::new();
     std::io::stdin()
         .read_to_string(&mut piped)
         .expect("could not read the password from stdin");
-    let Some(password) = piped_password(&piped) else {
-        eprintln!(
-            "The piped password is empty; pipe one in, or run without a pipe to generate one"
-        );
+    piped_password(&piped).unwrap_or_else(|| {
+        eprintln!("The piped password is empty; pipe one in, or run without a pipe");
         std::process::exit(2);
-    };
-    (password, false)
+    })
 }
 
 fn piped_password(raw: &str) -> Option<String> {
@@ -125,12 +143,22 @@ fn refusal(role: &str, existing: Option<ExistingRole>) -> Option<&'static str> {
     }
 }
 
-fn print_next_step(admin_url: &Url, role: &str, generated: Option<&str>) {
-    let mut url = admin_url.clone();
-    url.set_username(role).expect("the URL takes a user name");
-    url.set_password(Some(generated.unwrap_or("YOUR_PASSWORD")))
-        .expect("the URL takes a password");
-    println!("\nSet DATABASE_URL to this; the app no longer needs the superuser:\n{url}");
+fn print_next_step(admin_url: &Url, role: &str, source: PasswordSource, password: Option<&str>) {
+    match (source, password) {
+        (PasswordSource::Generate, Some(generated)) => {
+            let mut url = admin_url.clone();
+            url.set_username(role).expect("the URL takes a user name");
+            url.set_password(Some(generated))
+                .expect("the URL takes a password");
+            println!("\nSet DATABASE_URL to this; the app no longer needs the superuser:\n{url}");
+        }
+        (PasswordSource::Piped, _) => {
+            println!(
+                "\n{role}'s password is now the one you piped; DATABASE_URL must use that password."
+            );
+        }
+        _ => println!("\n{role} kept its password, so DATABASE_URL stays as it is."),
+    }
 }
 
 fn role_name_for(dev: &str) -> String {

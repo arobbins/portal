@@ -35,7 +35,9 @@ command above connects to the `postgres` maintenance database, which never
 changes hands, so it names the role and only creates it). Run it
 without piping a password to get a generated one and the `DATABASE_URL` to
 use; an existing setup switches the same way (`cargo run -- database-role`
-with the superuser URL still in `DATABASE_URL`).
+with the superuser URL still in `DATABASE_URL`). Running it again for a role
+that exists keeps its password and hands over anything new, such as a
+schema the app or the tests created while connected as the superuser.
 
 Open <http://localhost:3000>. `.env.example` starts with `MAIL_TRANSPORT=log`,
 so emails (including the link that finishes registration) are printed in

@@ -1,5 +1,6 @@
 use sqlx::PgPool;
 
+use super::queries::query_build_role_statement;
 use super::*;
 
 #[test]
@@ -108,4 +109,49 @@ async fn a_superuser_the_connected_role_or_a_built_in_role_is_never_taken_over(d
         )
         .is_some()
     );
+}
+
+#[sqlx::test]
+async fn every_schema_and_what_it_holds_changes_hands(db: PgPool) {
+    for statement in [
+        "CREATE SCHEMA tower_sessions",
+        "CREATE TABLE tower_sessions.session (id text PRIMARY KEY)",
+    ] {
+        sqlx::raw_sql(statement).execute(&db).await.unwrap();
+    }
+
+    let statements = query_list_ownership_changes("new_owner", &db)
+        .await
+        .unwrap();
+
+    assert!(statements.contains(&"ALTER SCHEMA tower_sessions OWNER TO new_owner".to_string()));
+    assert!(
+        statements.contains(&"ALTER TABLE tower_sessions.session OWNER TO new_owner".to_string())
+    );
+    assert!(
+        !statements
+            .iter()
+            .any(|s| s.starts_with("ALTER SCHEMA public"))
+    );
+}
+
+#[test]
+fn an_existing_role_keeps_its_password_unless_one_is_piped() {
+    assert_eq!(password_source(true, true), PasswordSource::Keep);
+    assert_eq!(password_source(false, true), PasswordSource::Generate);
+    assert_eq!(password_source(true, false), PasswordSource::Piped);
+    assert_eq!(password_source(false, false), PasswordSource::Piped);
+}
+
+#[sqlx::test]
+async fn keeping_the_password_leaves_the_password_clause_out(db: PgPool) {
+    let kept = query_build_role_statement("app_role", None, &db)
+        .await
+        .unwrap();
+    let set = query_build_role_statement("app_role", Some("it's"), &db)
+        .await
+        .unwrap();
+
+    assert!(!kept.contains("PASSWORD"), "{kept}");
+    assert!(set.ends_with(" PASSWORD 'it''s'"), "{set}");
 }
