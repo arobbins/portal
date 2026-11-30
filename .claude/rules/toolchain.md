@@ -25,7 +25,9 @@ paths:
   query data, Rust tests) and `e2e` (browser tests: Chromium on push and
   pull requests, all three browsers nightly at 07:00 UTC and on manual
   runs). Job names say what they check; keep them that way. Shared setup
-  lives in `.github/actions/setup` (`database: "false"` skips Postgres). A
+  lives in `.github/actions/setup` (`database: "false"` skips Postgres;
+  otherwise it creates the `webserver` role, which isn't a superuser, and every
+  job connects as it, so a migration that needs a superuser fails in CI). A
   new `check.sh` step goes inside the `--part` it belongs to. CI installs
   the CLIs prebuilt (if a log shows one compiling, pin it with `cargo
   install --locked`) and builds without debug info. In CI a browser test

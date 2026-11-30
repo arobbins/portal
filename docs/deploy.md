@@ -18,7 +18,7 @@ Set these in the host's environment (the image carries no settings file):
 
 | Setting | Value in production |
 |---|---|
-| `DATABASE_URL` | The Postgres connection string |
+| `DATABASE_URL` | The Postgres connection string for a role that owns the database but is not a superuser and can't create databases or roles: run `webserver database-role <role>` once as the superuser, then `ALTER ROLE <role> NOCREATEDB` (it allows creating databases for local tests). The password travels inside the `ALTER ROLE` statement, so run it with statement logging off |
 | `APP_BASE_URL` | The site's public `https://` origin, with no path |
 | `APP_SECRET` | A random value of at least 32 bytes (`openssl rand -base64 48`) that signs links in emails, such as "Turn off these alerts". Keep it secret and stable: changing it breaks every link already sent |
 | `HOST`, `PORT` | Already `0.0.0.0` and `3000` in the image |

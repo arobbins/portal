@@ -11,6 +11,7 @@ mod billing;
 mod components;
 mod config;
 mod data_export;
+mod database_role;
 mod deliverability;
 mod devices;
 mod email;
@@ -64,6 +65,7 @@ enum Command {
     Sql,
     Admin,
     ScratchDatabases,
+    DatabaseRole,
 }
 
 impl Command {
@@ -75,6 +77,7 @@ impl Command {
             Some("sql") => Self::Sql,
             Some("admin") => Self::Admin,
             Some("scratch-databases") => Self::ScratchDatabases,
+            Some("database-role") => Self::DatabaseRole,
             _ => Self::Serve,
         }
     }
@@ -98,6 +101,10 @@ async fn main() {
         Command::ScratchDatabases => {
             let args: Vec<String> = std::env::args().skip(2).collect();
             scratch_databases::run(&config::database_url(), &args).await
+        }
+        Command::DatabaseRole => {
+            let args: Vec<String> = std::env::args().skip(2).collect();
+            database_role::run(&config::database_url(), &args).await
         }
     }
 }

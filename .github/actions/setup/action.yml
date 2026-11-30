@@ -27,6 +27,9 @@ runs:
     - name: Dev database
       if: inputs.database == 'true'
       shell: bash
+      env:
+        PGPASSWORD: password
       run: |
+        psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE webserver LOGIN NOSUPERUSER NOCREATEROLE CREATEDB PASSWORD 'password'"
         sqlx database create
         sqlx migrate run

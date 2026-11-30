@@ -20,11 +20,22 @@ cargo install cargo-machete --version 0.10.1 --locked
 cargo install cargo-llvm-cov --version 0.9.2 --locked
 
 cp .env.example .env
+echo -n password | DATABASE_URL=postgres://postgres:YOUR_SUPERUSER_PASSWORD@localhost/postgres cargo run -- database-role webserver
 sqlx database create
 sqlx migrate run
 
 topcoat dev
 ```
+
+The app connects as its own `webserver` role, never as the Postgres
+superuser: `webserver database-role` (run once as the superuser) creates or
+updates that role, able to create its test databases but not a superuser,
+and hands it the dev database and its `_test` and scratch copies (the
+command above connects to the `postgres` maintenance database, which never
+changes hands, so it names the role and only creates it). Run it
+without piping a password to get a generated one and the `DATABASE_URL` to
+use; an existing setup switches the same way (`cargo run -- database-role`
+with the superuser URL still in `DATABASE_URL`).
 
 Open <http://localhost:3000>. `.env.example` starts with `MAIL_TRANSPORT=log`,
 so emails (including the link that finishes registration) are printed in

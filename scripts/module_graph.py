@@ -16,7 +16,7 @@ INFRASTRUCTURE = (
     "action", "api", "components", "config", "entitlement", "env", "flash", "jobs", "layout", "listing",
     "mail", "mcp", "permission", "postmark", "rate_limit", "stripe", "theme", "user", "web",
 )
-COMPOSITION = ("app", "health", "pages", "scratch_databases", "seed", "server", "sql_console", "state_machines")
+COMPOSITION = ("app", "database_role", "health", "pages", "scratch_databases", "seed", "server", "sql_console", "state_machines")
 LAYER_NAMES = ("kernel", "infrastructure", "feature", "composition")
 FEATURE_PARTS = ("actions.rs", "actions", "queries.rs", "queries", "pages")
 
