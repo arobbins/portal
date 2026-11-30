@@ -75,18 +75,23 @@ essential cookies are set), translations, an API or MCP view of the records.
   (version 2026-11-29)", no banner is shown, and the admin user page shows "Terms:
   agreed to 2026-11-29 on …" (covers R3, R4, R5, R8).
 - S3 Given an account whose records were cleared with R10, when it signs in, then every page shows the
-  banner; pressing Dismiss removes it, it stays gone after a reload, and activity shows
-  "Shown the updated Terms (version 2026-11-29)" (covers R5, R6).
+  banner; pressing Dismiss removes it, it stays gone after a reload, and the newest
+  activity entry is "Shown the updated Terms (version 2026-11-29)" (its earlier "Agreed"
+  entry stays: R10 removes records, never activity) (covers R5, R6).
 - S4 Given an account with no record, when it opens Read the Terms, then the banner is
   gone on the next page (covers R6).
 - S5 Given an account with the banner showing, then its account pages, forms and an API
   token call all work without dismissing (covers R7).
-- S6 Given JavaScript is off, when the person presses Dismiss, then they're back on the
-  same page without the banner (covers R6).
+- S6 Given JavaScript is off, when the person presses Dismiss on Devices
+  (`/account/settings/devices`), then they're back on Devices without the banner
+  (covers R6).
 - S7 Given an account that agreed, when it downloads its data export, then `terms.csv`
   has a row `2026-11-29`, `agreed` and its time (covers R9).
 - Server-tested: `clear-terms` output (R10), re-registering an existing address (R4), nothing recorded twice (R6).
 
 ## Changes
+- 2026-11-29: approved the scenario amendments.
+- 2026-11-29: S3 checks the newest activity entry; S6 uses Devices (`/account/settings`
+  redirects); export-my-data lists `terms.csv`.
 - 2026-11-29: approved.
 - 2026-11-29: drafted; R10 and the R9 file added after the scenario writer's report.

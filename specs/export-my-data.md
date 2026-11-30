@@ -30,6 +30,8 @@ before they delete their account, so nobody deletes without the chance to keep a
   - `notifications.csv`: each optional email and whether it is on.
   - `two_factor.csv`: whether two-factor is on and since when.
   - `api_feedback.csv`: feedback the user sent through the API.
+  - `terms.csv` (`version`, `kind`, `recorded_at`): the Terms versions agreed to or shown
+    (terms-and-privacy R9).
   - `connected_apps.csv` (`name`, `returns_to`, `scopes`, `connected_at`,
     `last_used_at`): each app connected by approving it; `returns_to` is the bare host
     (`claude.ai`, `127.0.0.1`), `scopes` the raw scope names separated by spaces.
@@ -139,6 +141,8 @@ before they delete their account, so nobody deletes without the chance to keep a
   scenarios.
 
 ## Changes
+- 2026-11-29: approved the scenario amendments.
+- 2026-11-29: `terms.csv` added to the file list (terms-and-privacy).
 - 2026-11-29: approved S9 on Pro.
 
 - 2026-11-28: `subscriptions.csv` added to the export (R3).
