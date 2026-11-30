@@ -82,13 +82,15 @@ fn summarize(kind: AccountEventKind, detail: &Value) -> String {
         AccountEventKind::NewsletterSubscribed => format!("Subscribed to {name}"),
         AccountEventKind::NewsletterUnsubscribed => format!("Unsubscribed from {name}"),
         AccountEventKind::Billing(kind) => billing_summary(kind, detail),
+        AccountEventKind::Delivery(kind) => kind.summary().to_string(),
         other => fixed_summary(other).to_string(),
     }
 }
 
 fn actor(channel: EventChannel, detail: &Value) -> Option<String> {
     let fixed = match channel {
-        EventChannel::Browser | EventChannel::Stripe => None,
+        EventChannel::Browser | EventChannel::Stripe | EventChannel::Postmark => None,
+        EventChannel::EmailLink => Some("From an emailed link"),
         EventChannel::ApiToken(_) => Some("API token"),
         EventChannel::App => return text(detail, APP_DETAIL).map(|app| format!("By {app}")),
         EventChannel::Admin => Some("By an admin"),

@@ -14,6 +14,7 @@ use crate::admin::pages::admin_unlock_dialog::{
 };
 use crate::components::form::DialogForm;
 use crate::components::theme_switcher::theme_switcher;
+use crate::deliverability::pages::delivery_notice::email_delivery_notice;
 use crate::passkeys::webauthn::accepted_credentials;
 use crate::user::model::{Role, User};
 use crate::web::app;
@@ -51,7 +52,12 @@ pub async fn account_shell(
                     <div class="p-account__theme">theme_switcher(compact: true)</div>
                     <div hidden="" data-passkey-signals=(passkey_signals)></div>
                 </nav>
-                <section class="p-account__content">(child)</section>
+                <section class="p-account__content">
+                    if let AccountArea::Page(page) = active {
+                        email_delivery_notice(page: page)
+                    }
+                    (child)
+                </section>
                 if locked {
                     admin_unlock_dialog(form: &unlock_form, drafts: &unlock_drafts)
                 }

@@ -48,7 +48,7 @@ pub const ACCOUNT_EVENT: Machine<EventState, EventEvent> = Machine {
             events: &[E::ChangeSucceeds],
         },
         Writer {
-            caller: "src/user/events.rs:delete_old_events",
+            caller: "src/user/event_retention.rs:delete_old_events",
             query: "query_delete_old_account_events",
             events: &[E::Cleanup],
         },

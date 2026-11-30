@@ -16,6 +16,25 @@ impl NotificationTopic {
             Self::SignInAlerts => "New sign-in alerts",
         }
     }
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::SignInAlerts => "sign-in-alerts",
+        }
+    }
+
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|topic| topic.slug() == slug)
+    }
+}
+
+pub async fn sends(
+    user_id: UserId,
+    topic: NotificationTopic,
+    db: &mut sqlx::PgConnection,
+) -> Result<bool, sqlx::Error> {
+    Ok(wants(user_id, topic, &mut *db).await?
+        && crate::deliverability::receives_optional_email(user_id, &mut *db).await?)
 }
 
 pub async fn wants(

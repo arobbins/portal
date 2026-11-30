@@ -131,6 +131,11 @@ impl RateLimits {
             .await
     }
 
+    pub async fn allow_reactivation(&self, user_id: UserId) -> Result<bool, sqlx::Error> {
+        self.allow(Limit::ReactivationsByAccount, &user_id.to_string())
+            .await
+    }
+
     pub async fn allow_billing_session(&self, user_id: UserId) -> Result<bool, sqlx::Error> {
         self.allow(Limit::BillingSessionsByAccount, &user_id.to_string())
             .await

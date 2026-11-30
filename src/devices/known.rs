@@ -10,7 +10,8 @@ use crate::env::{App, Env};
 use crate::ids::UserId;
 use crate::jobs::enqueue;
 use crate::mail::SendEmail;
-use crate::preferences::notifications::{NotificationTopic, wants};
+use crate::preferences::notifications::{NotificationTopic, sends};
+use crate::preferences::unsubscribe::unsubscribe_path;
 use crate::rate_limit::Browser;
 use crate::secret::{hash_secret, random_base62};
 use crate::user::model::User;
@@ -89,26 +90,35 @@ pub async fn recognize_device(
     let mut tx = env.db().begin().await?;
     query_insert_known_device(user.id, &hash, &mut *tx).await?;
     if alerts_for(method)
-        && wants(user.id, NotificationTopic::SignInAlerts, &mut *tx).await?
+        && sends(user.id, NotificationTopic::SignInAlerts, &mut tx).await?
         && env.limits().allow_security_email_to(&user.email).await?
     {
-        let ip = env.ip.map(|ip| ip.to_string());
-        let notice = SignInNotice {
-            device: &describe_user_agent(user_agent),
-            ip: ip.as_deref(),
-            when: &user.zone().date_time(env.now()),
-            devices_url: &env.app.url(&AccountSection::Devices.path()),
-            settings_url: &env.app.url(&AccountSection::Notifications.path()),
-        };
-        enqueue(
-            &SendEmail(new_sign_in_email(&user.email, &notice)),
-            &mut *tx,
-        )
-        .await?;
+        queue_alert(env, user, user_agent, &mut tx).await?;
     }
     tx.commit().await?;
 
     Ok(token)
+}
+
+async fn queue_alert(
+    env: &Env<'_>,
+    user: &User,
+    user_agent: &str,
+    tx: &mut PgConnection,
+) -> topcoat::Result<()> {
+    let ip = env.ip.map(|ip| ip.to_string());
+    let unsubscribe = unsubscribe_path(user, NotificationTopic::SignInAlerts, &mut *tx).await?;
+    let notice = SignInNotice {
+        device: &describe_user_agent(user_agent),
+        ip: ip.as_deref(),
+        when: &user.zone().date_time(env.now()),
+        devices_url: &env.app.url(&AccountSection::Devices.path()),
+        settings_url: &env.app.url(&AccountSection::Notifications.path()),
+        unsubscribe_url: &env.app.url(&unsubscribe),
+    };
+    let email = new_sign_in_email(&user.email, &notice);
+    enqueue(&SendEmail(email), &mut *tx).await?;
+    Ok(())
 }
 
 pub async fn forget_devices_of(user_id: UserId, tx: &mut PgConnection) -> Result<u64, sqlx::Error> {

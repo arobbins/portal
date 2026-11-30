@@ -14,6 +14,7 @@ use super::email_card::{EMAIL_MODAL, EmailDrafts, change_email_dialog, email_row
 use super::email_routes::email_change_problem;
 use super::profile_routes::{ProfileUpdateFailed, save_profile_name, update_profile_submit};
 use crate::action::ActionProblem;
+use crate::assets::DIALOG_LINK_SCRIPT;
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::form::{Autocomplete, form_field};
@@ -104,6 +105,7 @@ pub async fn profile_tab(cx: &Cx, user: &User, display_name: &Signal<String>) ->
             export_dialog(form: &export_form, drafts: &export_drafts, toast: &toast)
             flash_toasts(toast: &toast, flashes: FLASHES)
             dialog_error_toast(failure: failure, toast: &toast)
+            <script src=(DIALOG_LINK_SCRIPT) defer=(true)></script>
         </div>
     })
 }

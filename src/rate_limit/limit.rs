@@ -23,6 +23,7 @@ pub(super) enum Limit {
     AuthorizationStartsByIp,
     TokenRequestsByClientAndIp,
     TokenRequestsByIp,
+    ReactivationsByAccount,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +74,7 @@ impl Limit {
             Self::AuthorizationStartsByIp => rule(30, HOUR),
             Self::TokenRequestsByClientAndIp => rule(60, MINUTE),
             Self::TokenRequestsByIp => rule(300, MINUTE),
+            Self::ReactivationsByAccount => rule(3, HOUR),
         }
     }
 
@@ -99,6 +101,7 @@ impl Limit {
             Self::AuthorizationStartsByIp => "authorization_starts_by_ip",
             Self::TokenRequestsByClientAndIp => "token_requests_by_client_and_ip",
             Self::TokenRequestsByIp => "token_requests_by_ip",
+            Self::ReactivationsByAccount => "reactivations_by_account",
         }
     }
 

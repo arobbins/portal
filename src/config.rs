@@ -1,5 +1,6 @@
 mod database;
 mod log_format;
+mod postmark;
 mod reader;
 
 use std::env;
@@ -9,11 +10,13 @@ use std::time::Duration;
 use url::{Host, Url};
 
 use crate::mail::{Mailer, Postmark};
+use crate::postmark::{PostmarkApi, PostmarkWebhook};
 use crate::rate_limit::RateLimitMode;
 use crate::stripe::{DEFAULT_API_BASE, Stripe};
 pub use database::database_url;
 use database::parse_database_connections;
 pub use log_format::LogFormat;
+use postmark::{parse_postmark_api, parse_postmark_webhook};
 use reader::Reader;
 
 const MAIL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -182,6 +185,8 @@ pub struct Config {
     pub support_url: Option<String>,
     pub status_url: Option<String>,
     pub stripe: Option<Stripe>,
+    pub postmark_webhook: Option<PostmarkWebhook>,
+    pub postmark_api: Option<PostmarkApi>,
     pub dev_tools_origin: Option<String>,
     https: bool,
 }
@@ -219,6 +224,8 @@ impl Config {
             support_url: reader.optional_url("SUPPORT_URL"),
             status_url: reader.optional_url("STATUS_URL"),
             stripe: parse_stripe(&mut reader),
+            postmark_webhook: parse_postmark_webhook(&mut reader),
+            postmark_api: parse_postmark_api(&mut reader),
             dev_tools_origin: parse_dev_tools_origin(&mut reader, base.as_ref()),
         };
 
@@ -508,6 +515,41 @@ mod tests {
         let problems = config_problems(&[local[0], local[1], ("STRIPE_SECRET_KEY", "sk_live_abc")]);
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].starts_with("STRIPE_SECRET_KEY"), "{problems:?}");
+    }
+
+    #[test]
+    fn the_bounce_webhook_is_off_without_credentials_and_needs_both() {
+        let local = [
+            ("APP_BASE_URL", "http://localhost"),
+            ("MAIL_TRANSPORT", "log"),
+        ];
+        let unset = config(&local).unwrap();
+        assert!(unset.postmark_webhook.is_none());
+        assert!(unset.postmark_api.is_none());
+
+        let set = config(&[
+            local[0],
+            local[1],
+            ("POSTMARK_WEBHOOK_USER", "hook"),
+            ("POSTMARK_WEBHOOK_PASSWORD", "pass"),
+            ("POSTMARK_SERVER_TOKEN", "token"),
+            ("POSTMARK_API_BASE", "http://127.0.0.1:5100"),
+        ])
+        .unwrap();
+        assert!(set.postmark_webhook.is_some());
+        assert!(set.postmark_api.is_some());
+
+        let half = config_problems(&[local[0], local[1], ("POSTMARK_WEBHOOK_USER", "hook")]);
+        assert_eq!(half.len(), 1, "{half:?}");
+        assert!(half[0].starts_with("POSTMARK_WEBHOOK_USER"), "{half:?}");
+
+        let plain = config_problems(&[
+            local[0],
+            local[1],
+            ("POSTMARK_API_BASE", "http://postmark.example.com"),
+        ]);
+        assert_eq!(plain.len(), 1, "{plain:?}");
+        assert!(plain[0].starts_with("POSTMARK_API_BASE"), "{plain:?}");
     }
 
     #[test]

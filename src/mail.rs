@@ -4,6 +4,7 @@ mod template;
 pub use job::SendEmail;
 pub use template::{EmailTemplate, Part};
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,6 +20,15 @@ pub struct Email {
     pub subject: String,
     pub text: String,
     pub html: String,
+    #[serde(default)]
+    pub headers: BTreeMap<String, String>,
+}
+
+impl Email {
+    pub fn with_header(mut self, name: &str, value: &str) -> Self {
+        self.headers.insert(name.to_string(), value.to_string());
+        self
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +64,15 @@ struct PostmarkEmail<'a> {
     text_body: &'a str,
     html_body: &'a str,
     message_stream: &'a str,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    headers: Vec<PostmarkHeader<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+struct PostmarkHeader<'a> {
+    name: &'a str,
+    value: &'a str,
 }
 
 impl Mailer {
@@ -103,6 +122,11 @@ impl Postmark {
             text_body: &email.text,
             html_body: &email.html,
             message_stream: "outbound",
+            headers: email
+                .headers
+                .iter()
+                .map(|(name, value)| PostmarkHeader { name, value })
+                .collect(),
         };
         let response = postmark
             .client
@@ -122,5 +146,42 @@ impl Postmark {
         Err(MailError::new(format!(
             "Postmark returned {status}: {response_body}"
         )))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn the_file_mailer_records_extra_headers() {
+        let dir = std::env::temp_dir().join(format!("mail-{}", crate::secret::random_base62(12)));
+        let email = EmailTemplate::new("Hi")
+            .text("Body")
+            .to("ada@example.test")
+            .with_header("List-Unsubscribe", "<https://example.test/u>");
+
+        Mailer::File { dir: dir.clone() }
+            .send(&email)
+            .await
+            .unwrap();
+
+        let mut files = std::fs::read_dir(&dir).unwrap();
+        let path = files.next().unwrap().unwrap().path();
+        let written: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(
+            written["headers"]["List-Unsubscribe"],
+            "<https://example.test/u>"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn jobs_queued_before_headers_existed_still_read() {
+        let old = r#"{"to":"a@example.test","subject":"S","text":"T","html":"H"}"#;
+        let email: Email = serde_json::from_str(old).unwrap();
+
+        assert!(email.headers.is_empty());
     }
 }

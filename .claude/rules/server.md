@@ -58,5 +58,7 @@ paths:
   reaches the logs.
 - **Email**: `MAIL_TRANSPORT` = `postmark` (default; needs
   `POSTMARK_SERVER_TOKEN`, `POSTMARK_BASE_URL`, `POSTMARK_FROM_EMAIL`),
-  `log` (prints emails, including links), or `file` (writes JSON to
-  `MAIL_DIR`). Unknown values stop the server at startup.
+  `log` (prints emails, including links), or `file` (writes JSON, with
+  extra `headers`, to `MAIL_DIR`). Unknown values stop the server at
+  startup. Bounce settings (`POSTMARK_API_BASE`, `POSTMARK_WEBHOOK_*`):
+  `email-deliverability.md`.

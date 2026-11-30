@@ -78,6 +78,7 @@ pub async fn confirm_email_change(
     let kind = AccountEventKind::EmailChanged;
     record_event(env, &source, kind, json!({}), &mut *tx).await?;
     crate::billing::follow_email_change(link.user_id, &mut tx).await?;
+    crate::deliverability::follow_email_change(env, link.user_id, &mut tx).await?;
     tx.commit().await?;
 
     Ok(Ok(user))

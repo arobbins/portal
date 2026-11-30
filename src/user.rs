@@ -1,4 +1,5 @@
 pub mod event_history;
+mod event_retention;
 mod event_source;
 pub mod events;
 pub mod model;

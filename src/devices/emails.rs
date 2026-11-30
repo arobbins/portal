@@ -6,6 +6,7 @@ pub struct SignInNotice<'a> {
     pub when: &'a str,
     pub devices_url: &'a str,
     pub settings_url: &'a str,
+    pub unsubscribe_url: &'a str,
 }
 
 pub fn new_sign_in_email(recipient: &str, notice: &SignInNotice<'_>) -> Email {
@@ -27,10 +28,17 @@ pub fn new_sign_in_email(recipient: &str, notice: &SignInNotice<'_>) -> Email {
         .paragraph(vec![
             Part::Text("You get these emails because new sign-in alerts are on. "),
             Part::Link {
-                text: "Change your notification settings",
+                text: "Turn off these alerts",
+                url: notice.unsubscribe_url,
+            },
+            Part::Text(" or "),
+            Part::Link {
+                text: "change your notification settings",
                 url: notice.settings_url,
             },
             Part::Text("."),
         ])
         .to(recipient)
+        .with_header("List-Unsubscribe", &format!("<{}>", notice.unsubscribe_url))
+        .with_header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
 }

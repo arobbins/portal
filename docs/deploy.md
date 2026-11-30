@@ -23,6 +23,7 @@ Set these in the host's environment (the image carries no settings file):
 | `HOST`, `PORT` | Already `0.0.0.0` and `3000` in the image |
 | `TRUSTED_PROXY_HOPS` | The number of proxies in front of the app (usually `1`). Without it every visitor shares the proxy's IP and rate limits block everyone |
 | `MAIL_TRANSPORT` and `POSTMARK_*` | `postmark` with its token and sender |
+| `POSTMARK_WEBHOOK_USER`, `POSTMARK_WEBHOOK_PASSWORD` | The Basic credentials set on Postmark's bounce and spam-complaint webhook (`https://<site>/webhooks/postmark`), or neither to turn it off |
 | `STRIPE_*` | Both keys, or neither to turn billing off |
 | `JOB_WORKERS` | `2`, or `0` on web containers when a separate worker runs |
 | `DATABASE_MAX_CONNECTIONS` | Connections each container may hold (default `10`). Keep containers × this below Postgres's `max_connections` |
