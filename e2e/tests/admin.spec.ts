@@ -197,6 +197,7 @@ test("an admin signs a user out everywhere and it shows in their activity", asyn
   await userPage.goto("/account");
   await expect(userPage).toHaveURL("/login");
   await logIn(userPage, email, ACCOUNT_PASSWORD);
+  await expect(userPage).toHaveURL("/account");
   await userPage.goto("/account/settings/devices");
   const activity = userPage.locator("#activity").getByRole("listitem");
   await expect(
