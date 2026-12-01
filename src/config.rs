@@ -22,7 +22,7 @@ pub use log_format::LogFormat;
 use postmark::{parse_postmark_api, parse_postmark_webhook};
 use reader::Reader;
 use stripe::parse_stripe;
-use urls::{parse_app_base_url, parse_dev_tools_origin, passkey_domain};
+use urls::{SiteAddress, parse_app_base_url, parse_dev_tools_origin};
 
 const MAIL_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_JOB_WORKERS: usize = 2;
@@ -126,16 +126,11 @@ impl Config {
         };
         let base = parse_app_base_url(&mut reader);
         check_log_format(&mut reader);
+        let site = SiteAddress::of(base.as_ref());
         let config = Self {
-            passkey_domain: base
-                .as_ref()
-                .and_then(|url| passkey_domain(url).ok())
-                .unwrap_or_default(),
-            app_base_url: base
-                .as_ref()
-                .map(|url| url.origin().ascii_serialization())
-                .unwrap_or_default(),
-            https: base.as_ref().is_some_and(|url| url.scheme() == "https"),
+            passkey_domain: site.passkey_domain,
+            app_base_url: site.origin,
+            https: site.https,
             bind_address: parse_bind_address(&mut reader),
             mailer: parse_mailer(&mut reader),
             rate_limit_mode: parse_rate_limit_mode(&mut reader),

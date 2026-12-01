@@ -66,11 +66,31 @@ pub(super) fn parse_dev_tools_origin(
         .map(|url| url.origin().ascii_serialization())
 }
 
-pub(super) fn passkey_domain(url: &Url) -> Result<String, String> {
+fn passkey_domain(url: &Url) -> Result<String, String> {
     match url.host() {
         Some(Host::Domain(domain)) => Ok(domain.to_string()),
         _ => Err(format!(
             "APP_BASE_URL must use a domain name such as localhost, not an IP address (got `{url}`); passkeys don't work on IP addresses"
         )),
+    }
+}
+
+pub(super) struct SiteAddress {
+    pub(super) origin: String,
+    pub(super) passkey_domain: String,
+    pub(super) https: bool,
+}
+
+impl SiteAddress {
+    pub(super) fn of(base: Option<&Url>) -> Self {
+        Self {
+            origin: base
+                .map(|url| url.origin().ascii_serialization())
+                .unwrap_or_default(),
+            passkey_domain: base
+                .and_then(|url| passkey_domain(url).ok())
+                .unwrap_or_default(),
+            https: base.is_some_and(|url| url.scheme() == "https"),
+        }
     }
 }
