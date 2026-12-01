@@ -7,7 +7,8 @@ yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2023-0071", reason = "rsa has no fixed release; webauthn-rs only verifies RSA signatures with public keys, and the attack needs a private-key operation" },
     { id = "RUSTSEC-2026-0235", reason = "rkyv is a build-time dependency of lightningcss (build.rs) and never reads untrusted archives" },
-    { id = "RUSTSEC-2026-0592", reason = "Url::origin() is only called on APP_BASE_URL (src/config.rs); remove once url 2.5.9 passes the 3-day publish age" },
+    { id = "RUSTSEC-2026-0459", reason = "libsqlite3-sys is only in Cargo.lock through sqlx-sqlite; sqlx's sqlite feature is off, so it is never built, and sqlx 0.8 can't take 0.39; remove on the sqlx 0.9 upgrade" },
+    { id = "RUSTSEC-2026-0592", reason = "Url::origin() is only called on APP_BASE_URL (src/config/urls.rs); remove once url 2.5.9 passes the 3-day publish age" },
 ]
 
 [licenses]
