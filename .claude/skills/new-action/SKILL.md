@@ -83,7 +83,7 @@ pub async fn do_thing(env: &Env<'_>, caller: &Caller, input: &DoThing) -> Action
 
 - Every write records an event inside the write's transaction; `detail` is a JSON object
   (ids and names, never secrets). A new `AccountEventKind` touches four places: the
-  variant + `ALL` and its name (`src/user/events.rs`), a migration extending the
+  variant + `ALL` and its name (`src/user/events.rs`; billing, delivery and terms kinds in `event_groups.rs`), a migration extending the
   `account_events_kind_check`, and its label in `fixed_summary`
   (`src/activity/actions.rs`). `check_conventions.py` catches a CHECK mismatch.
 - Owned rows are scoped by `caller.owner_id()` (the workspace; today the user).

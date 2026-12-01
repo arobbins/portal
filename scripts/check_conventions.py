@@ -61,7 +61,10 @@ for path in sorted((ROOT / "src/components").glob("*.rs")):
     if f"`{module}`" not in components_doc:
         problems.append(f"{relative}: component isn't listed in .claude/rules/components.md")
 
-events_code = (ROOT / "src/user/events.rs").read_text().split("#[cfg(test)]\nmod tests", 1)[0]
+events_code = "".join(
+    (ROOT / "src/user" / name).read_text().split("#[cfg(test)]\nmod tests", 1)[0]
+    for name in ("events.rs", "event_groups.rs")
+)
 event_kinds = set(re.findall(r'=> "([a-z_]+)"', events_code))
 kind_checks = [
     path for path in sorted((ROOT / "migrations").glob("*.sql"))

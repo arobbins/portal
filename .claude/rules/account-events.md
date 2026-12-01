@@ -3,6 +3,7 @@ paths:
   - "src/*/actions.rs"
   - "src/*/actions/**"
   - "src/user/events.rs"
+  - "src/user/event_groups.rs"
   - "src/user/event_source.rs"
   - "src/user/event_history.rs"
 ---
