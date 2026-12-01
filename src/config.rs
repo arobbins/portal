@@ -3,17 +3,17 @@ mod database;
 mod log_format;
 mod postmark;
 mod reader;
+mod stripe;
+mod urls;
 
 use std::env;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use url::{Host, Url};
-
 use crate::mail::{Mailer, Postmark};
 use crate::postmark::{PostmarkApi, PostmarkWebhook};
 use crate::rate_limit::RateLimitMode;
-use crate::stripe::{DEFAULT_API_BASE, Stripe};
+use crate::stripe::Stripe;
 pub use app_secret::AppSecret;
 use app_secret::parse_app_secret;
 pub use database::database_url;
@@ -21,6 +21,8 @@ use database::parse_database_connections;
 pub use log_format::LogFormat;
 use postmark::{parse_postmark_api, parse_postmark_webhook};
 use reader::Reader;
+use stripe::parse_stripe;
+use urls::{parse_app_base_url, parse_dev_tools_origin, passkey_domain};
 
 const MAIL_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_JOB_WORKERS: usize = 2;
@@ -55,44 +57,6 @@ fn postmark_mailer(reader: &mut Reader<'_>) -> Mailer {
     })
 }
 
-fn parse_stripe(reader: &mut Reader<'_>) -> Option<Stripe> {
-    let secret_key = reader.optional("STRIPE_SECRET_KEY");
-    let webhook_secret = reader.optional("STRIPE_WEBHOOK_SECRET");
-    let api_base = reader
-        .optional_url("STRIPE_API_BASE")
-        .unwrap_or_else(|| DEFAULT_API_BASE.to_string());
-    if !is_https_or_loopback(&api_base) {
-        reader.problems.push(format!(
-            "STRIPE_API_BASE must use https unless it's this machine (got `{api_base}`)"
-        ));
-    }
-    match (secret_key, webhook_secret) {
-        (Some(secret_key), Some(webhook_secret)) => {
-            Some(Stripe::new(secret_key, webhook_secret, api_base))
-        }
-        (None, None) => None,
-        _ => {
-            reader.problems.push(
-                "STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together (leave both empty to turn billing off)".to_string(),
-            );
-            None
-        }
-    }
-}
-
-fn is_https_or_loopback(url: &str) -> bool {
-    let Ok(url) = Url::parse(url) else {
-        return false;
-    };
-    match url.host() {
-        _ if url.scheme() == "https" => true,
-        Some(Host::Domain(domain)) => domain == "localhost",
-        Some(Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(Host::Ipv6(ip)) => ip.is_loopback(),
-        None => false,
-    }
-}
-
 fn parse_rate_limit_mode(reader: &mut Reader<'_>) -> RateLimitMode {
     match reader.optional("RATE_LIMITS").as_deref() {
         None | Some("strict") => RateLimitMode::Strict,
@@ -104,54 +68,6 @@ fn parse_rate_limit_mode(reader: &mut Reader<'_>) -> RateLimitMode {
             RateLimitMode::Strict
         }
     }
-}
-
-fn parse_app_base_url(reader: &mut Reader<'_>) -> Option<Url> {
-    let raw = reader.require("APP_BASE_URL", "(e.g. http://localhost:3000)");
-    if raw.is_empty() {
-        return None;
-    }
-    match app_base_url(&raw) {
-        Ok(url) => Some(url),
-        Err(problem) => {
-            reader.problems.push(problem);
-            None
-        }
-    }
-}
-
-fn app_base_url(raw: &str) -> Result<Url, String> {
-    let url = Url::parse(raw)
-        .map_err(|e| format!("APP_BASE_URL must be a full URL (got `{raw}`: {e})"))?;
-    if !url.username().is_empty() || url.password().is_some() {
-        return Err("APP_BASE_URL must not contain a user name or password".to_string());
-    }
-    if !matches!(url.scheme(), "http" | "https") {
-        return Err(format!(
-            "APP_BASE_URL must start with http:// or https:// (got `{raw}`)"
-        ));
-    }
-    if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
-        return Err(format!(
-            "APP_BASE_URL must be the site's address only, with no path, query or fragment (got `{raw}`)"
-        ));
-    }
-    passkey_domain(&url)?;
-    Ok(url)
-}
-
-fn parse_dev_tools_origin(reader: &mut Reader<'_>, base: Option<&Url>) -> Option<String> {
-    let url = reader.optional_url("TOPCOAT_DEV_URL")?;
-    if base.is_some_and(|base| base.scheme() == "https") {
-        reader.problems.push(
-            "TOPCOAT_DEV_URL is set by `topcoat dev`; unset it when APP_BASE_URL is https"
-                .to_string(),
-        );
-        return None;
-    }
-    Url::parse(&url)
-        .ok()
-        .map(|url| url.origin().ascii_serialization())
 }
 
 fn check_log_format(reader: &mut Reader<'_>) {
@@ -265,15 +181,6 @@ impl Config {
 
     pub fn is_https(&self) -> bool {
         self.https
-    }
-}
-
-fn passkey_domain(url: &Url) -> Result<String, String> {
-    match url.host() {
-        Some(Host::Domain(domain)) => Ok(domain.to_string()),
-        _ => Err(format!(
-            "APP_BASE_URL must use a domain name such as localhost, not an IP address (got `{url}`); passkeys don't work on IP addresses"
-        )),
     }
 }
 

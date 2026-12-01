@@ -1,5 +1,5 @@
-use super::is_https_or_loopback;
 use super::reader::Reader;
+use super::urls::is_https_or_loopback;
 use crate::postmark::{DEFAULT_API_BASE, PostmarkApi, PostmarkWebhook};
 
 pub(super) fn parse_postmark_webhook(reader: &mut Reader<'_>) -> Option<PostmarkWebhook> {
