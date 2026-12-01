@@ -73,7 +73,7 @@ runs only what your change touches and prints only what failed.
 | `python3 scripts/status.py` | Project status facts as JSON (the `status` skill turns them into a report) |
 | `python3 scripts/progress.py` | One line of progress for a running `./check.sh` and GitHub Actions run, for the status line (tests: `python3 scripts/progress_test.py`) |
 | `cd e2e && npm run ui` | The Playwright dashboard |
-| `./check.sh --part mutants` | Mutation tests for the security-critical files (about an hour; needs `cargo install cargo-mutants --version 27.1.0 --locked`) |
+| `./check.sh --part mutants` | Mutation tests for the security-critical files (about three hours; `--shard k/n` runs one part, as CI does in four; needs `cargo install cargo-mutants --version 27.1.0 --locked`) |
 
 ## Where things are
 
