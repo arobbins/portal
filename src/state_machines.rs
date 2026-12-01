@@ -15,6 +15,7 @@ pub mod authorization_request;
 pub mod caller;
 pub mod connection;
 pub mod email_change;
+pub mod email_delivery;
 pub mod emailed_link;
 pub mod flash;
 pub mod form_failure;
@@ -32,6 +33,7 @@ pub mod sign_in_handoff;
 
 pub mod signed_in;
 pub mod subscription;
+pub mod terms_record;
 pub mod testing;
 pub mod two_factor;
 
