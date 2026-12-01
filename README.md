@@ -71,6 +71,7 @@ runs only what your change touches and prints only what failed.
 | `cargo run -- admin grant\|revoke <email>` | Gives or takes away the admin role |
 | `scripts/sql.sh "SELECT …"` | A read-only query against the dev database |
 | `python3 scripts/status.py` | Project status facts as JSON (the `status` skill turns them into a report) |
+| `python3 scripts/progress.py` | One line of progress for a running `./check.sh` and GitHub Actions run, for the status line (tests: `python3 scripts/progress_test.py`) |
 | `cd e2e && npm run ui` | The Playwright dashboard |
 | `./check.sh --part mutants` | Mutation tests for the security-critical files (about an hour; needs `cargo install cargo-mutants --version 27.1.0 --locked`) |
 
