@@ -24,8 +24,8 @@ paths:
   (`cargo deny`, so a new advisory never hides a test result), `rust` (sqlx
   query data, Rust tests) and `e2e` (browser tests: Chromium on push and
   pull requests, all three browsers nightly at 07:00 UTC and on manual
-  runs); nightly and manual runs add `mutants` as parallel shards
-  (`quality-gates.md`). Job names say what they check; keep them that way. Shared setup
+  runs); `mutants` runs only locally (`quality-gates.md`). Job names say
+  what they check; keep them that way. Shared setup
   lives in `.github/actions/setup` (`database: "false"` skips Postgres;
   otherwise it creates the `webserver` role, which isn't a superuser, and every
   job connects as it, so a migration that needs a superuser fails in CI). A

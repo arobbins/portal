@@ -23,10 +23,8 @@ paths:
   small change at a time, in place, and fails when the tests miss one. Don't
   edit `src/` or run other checks meanwhile; the Stop hook (`check-rust.sh`)
   skips itself while `cargo-mutants` is running. About three hours, so it is
-  not in the default check: CI runs it nightly and on manual runs as
-  parallel shards (the `shard` matrix in `check.yml`; `--shard 0/4` … `3/4`,
-  roughly 50 minutes each against a 90-minute timeout); add a matrix entry
-  when a shard nears it. Fix a miss with a test; add to `exclude_re` only a
+  not in the default check or in CI: run it locally before a release or after
+  changing a listed file. Fix a miss with a test; add to `exclude_re` only a
   change that can't alter behaviour, and add a file to `examine_globs` once
   its mutants are caught. Excluded today: `WorkspaceRole::grants` returning
   `true`, the same as the real code while `Owner` is the only role (remove

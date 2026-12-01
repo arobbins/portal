@@ -10,15 +10,13 @@ fi
 
 part=all
 changed=0
-shard=""
 e2e_args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --changed) changed=1 ;;
     --part) [[ $# -ge 2 ]] || { echo "--part needs lint, deps, rust, e2e or mutants" >&2; exit 2; }; part="$2"; shift ;;
-    --shard) [[ $# -ge 2 ]] || { echo "--shard needs k/n, e.g. 0/4" >&2; exit 2; }; shard="$2"; shift ;;
     --) shift; e2e_args+=("$@"); break ;;
-    *) echo "Unknown argument: $1 (use --changed, --part lint|deps|rust|e2e|mutants (not --part=), --shard k/n (with --part mutants), -- <playwright args>)" >&2; exit 2 ;;
+    *) echo "Unknown argument: $1 (use --changed, --part lint|deps|rust|e2e|mutants (not --part=), -- <playwright args>)" >&2; exit 2 ;;
   esac
   shift
 done
@@ -27,13 +25,6 @@ case "$part" in
   all | lint | deps | rust | e2e | mutants) ;;
   *) echo "--part must be lint, deps, rust, e2e or mutants" >&2; exit 2 ;;
 esac
-
-if [[ -n "$shard" && "$part" != mutants ]]; then
-  echo "--shard only applies to --part mutants" >&2; exit 2
-fi
-if [[ -n "$shard" && ! "$shard" =~ ^[0-9]+/[1-9][0-9]*$ ]]; then
-  echo "--shard must be k/n, e.g. 0/4 (got $shard)" >&2; exit 2
-fi
 
 runs() {
   [[ "$part" == all || "$part" == "$1" ]]
@@ -111,9 +102,9 @@ if runs e2e; then
 fi
 
 if [[ "$part" == mutants ]]; then
-  step "Mutation testing (the files in .cargo/mutants.toml${shard:+, shard $shard}; about three hours unsharded)"
+  step "Mutation testing (the files in .cargo/mutants.toml; about three hours, run locally only)"
   topcoat asset bundle
-  cargo mutants --in-place ${shard:+--shard "$shard"}
+  cargo mutants --in-place
 fi
 
 printf '\nAll checks passed.\n'
