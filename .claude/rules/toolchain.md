@@ -14,6 +14,9 @@ paths:
 - Rust is pinned in `rust-toolchain.toml` (rustup installs it
   automatically). To upgrade: change it there, restart `topcoat dev`, run
   `cargo clean` once (old build files aren't reused), then `./check.sh`.
+- Node is pinned in `.node-version` (major only); CI's `setup-node` reads
+  it, so local and CI match. `@types/node` in `e2e/` follows the same
+  major. To upgrade, change both together.
 - The Topcoat CLI is `cargo install topcoat-cli --version 0.12.1` (it uses
   the crate's own lockfile); after upgrading it, restart `topcoat dev`.
 - `sqlx-cli` is 0.9.0 locally and in CI, or CI's `.sqlx` check fails on
