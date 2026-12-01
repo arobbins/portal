@@ -5,11 +5,9 @@ paths:
   - "e2e/tests/verify-email.spec.ts"
   - "e2e/tests/reset-password.spec.ts"
   - "e2e/tests/change-email.spec.ts"
-  - "e2e/tests/change-password.spec.ts"
-  - "e2e/tests/delete-account.spec.ts"
 ---
 
-# Registration, emailed links and account flows
+# Registration and emailed links
 
 - **Registration is email-first**: `/register` takes name + email (+ a hidden
   `website` honeypot) and always redirects to `/register` with the
@@ -38,30 +36,11 @@ paths:
   `link_is_valid` / `link_state` / `set_password_from_link` actions
   (failures: `link_password_failure`); new passwords share
   `new_password_form` + `password::check_new_password`.
-- **Account flows** (each is one action under `auth/actions/`; read the
-  action and its `tests.rs` for the details). The invariants:
-  - *Change password* (`change_password.rs`): current password required;
-    bumps `session_version`, revokes tokens and apps, keeps this device.
-  - *Password reset* (`password_reset.rs`, `link_password.rs`): the request
-    is one job insert whatever the email (same answer and timing); the POST
-    checks the link before argon2, bumps `session_version`, deletes every
-    device row and API token and records one `password_reset` event. With two-factor on, the
-    same POST needs the code (`two-factor.md`).
-  - *Change email* (`change_email.rs`, `confirm_email.rs`): re-auth with
-    `check_reauth`; the request only enqueues `EmailChangeJob`, so the answer
-    never reveals whether the new address has an account. The new address
-    lives in the link's `payload` and nothing changes until the link's POST,
-    which bumps `session_version`, deletes every device row but the
-    confirming browser's (if signed in as that user) and notifies the old
-    address. The job skips a stale requester `session_version`.
-  - *Delete account* (`delete_account.rs`): `DELETE` typed plus
-    `check_reauth`; immediate, one transaction (goodbye email + delete row,
-    everything cascades, so it's logged with `tracing`, not an event).
-  - Lock order: a transaction that consumes, replaces or deletes a user's
-    links locks the `users` row first (`query_lock_user`, `FOR NO KEY
-    UPDATE`, so link inserts' foreign-key checks don't wait on it, or an
-    `UPDATE users` before touching `user_tokens`), then the link rows.
-    Look a link's user up without locking, then lock, then consume.
-  - A password change or reset deletes pending email-change and
-    password-reset links. A verification link only sets a password on an
-    account that has none (`password IS NULL`); otherwise it's expired.
+- Lock order: a transaction that consumes, replaces or deletes a user's
+  links locks the `users` row first (`query_lock_user`, `FOR NO KEY
+  UPDATE`, so link inserts' foreign-key checks don't wait on it, or an
+  `UPDATE users` before touching `user_tokens`), then the link rows.
+  Look a link's user up without locking, then lock, then consume.
+- A password change or reset deletes pending email-change and
+  password-reset links. A verification link only sets a password on an
+  account that has none (`password IS NULL`); otherwise it's expired.
