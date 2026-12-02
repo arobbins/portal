@@ -6,6 +6,7 @@
     "test": "playwright test",
     "ui": "playwright test --ui",
     "report": "playwright show-report",
+    "explore-server": "node support/serve.ts",
     "screenshot": "playwright test -c screenshot.config.ts"
   },
   "devDependencies": {

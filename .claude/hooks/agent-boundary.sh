@@ -67,7 +67,31 @@ spec_builder() {
   esac
 }
 
+explorer() {
+  case "$tool" in
+    mcp__playwright__browser_run_code_unsafe)
+      block "Blocked: run_code_unsafe runs outside the page and can read any file. Use the other browser tools."
+      ;;
+    mcp__playwright__browser_navigate | mcp__playwright__browser_tabs)
+      local url
+      url=$(jq -r '.tool_input.url // empty' <<<"$input")
+      [[ -z "$url" || "$url" == http://localhost:3099* || "$url" == http://127.0.0.1:3099* ]] ||
+        block "Blocked: the explorer only browses the explore server (http://localhost:3099). Read emails with Read and Glob on e2e/.explore-mail/."
+      ;;
+    mcp__playwright__* | mcp__webserver__send_feedback | SubagentHandback | ToolSearch) ;;
+    Read | Grep | Glob)
+      local place="${target:-$pattern}"
+      [[ "$place" != *..* ]] && [[ "$place" == specs || "$place" == specs/* || "$place" == e2e/explore* || "$place" == e2e/.explore-mail* ]] ||
+        block "Blocked: the explorer judges the app as a user would. Read only specs/, e2e/explore/ (assignments) and e2e/.explore-mail/ (the emails the app sent)."
+      ;;
+    *)
+      block "Blocked: the explorer only uses the browser, reads specs, assignments and emails, and reports with send_feedback."
+      ;;
+  esac
+}
+
 case "$role" in
+  explorer) explorer ;;
   scenario-writer) scenario_writer ;;
   spec-builder) spec_builder ;;
 esac

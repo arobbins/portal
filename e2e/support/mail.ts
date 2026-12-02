@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 
-export const MAIL_DIR = fileURLToPath(new URL("../.mail", import.meta.url));
+export const MAIL_DIR = process.env.E2E_MAIL_DIR ?? fileURLToPath(new URL("../.mail", import.meta.url));
 
 export type Email = {
   to: string;
