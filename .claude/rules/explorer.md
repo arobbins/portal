@@ -14,8 +14,10 @@ paths:
   start). It finds what no spec or test thought to check; anything real then
   goes through `new-spec` and gets a regression test.
 - Setup, once per machine: `claude mcp add playwright -s local -- npx -y
-  @playwright/mcp@0.0.86 --headless --isolated` (pinned; bump only to a
-  release at least 3 days old), then restart Claude Code.
+  @playwright/mcp@0.0.86 --headless --isolated` and `claude mcp add
+  playwright-no-js -s local -- npx -y @playwright/mcp@0.0.86 --config
+  "$PWD/e2e/explore/playwright-no-js.json"` (JavaScript off; pinned, bump
+  only to a release at least 3 days old), then restart Claude Code.
 - Run: `cd e2e && npm run explore-server` (the e2e stack from
   `playwright.config.ts` on :3099, its own `…_explore_test` database and
   `e2e/.explore-mail/`, so a test run can go on alongside), then the
@@ -23,7 +25,7 @@ paths:
 - An assignment is a persona, a goal, a time budget, ideas (not a
   checklist) and the specs to read; `nosy-user.md` is the pattern.
 - It never sees the implementation: `agent-boundary.sh explorer` allows
-  only the Playwright tools (not `browser_run_code_unsafe`, and only
+  only the Playwright tools of either server (not `browser_run_code_unsafe`, and only
   http://localhost:3099), `send_feedback`, and reading `specs/`,
   `e2e/explore/` and `e2e/.explore-mail/`. Keep any new tool behind that
   allow list.
