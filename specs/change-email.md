@@ -23,7 +23,8 @@ away.
   suggests adding a passkey.
 - R3. A new address that isn't a valid email is refused on the "New email"
   field; the user's own current address is refused with "That's already your
-  email address."; a wrong current password is refused on the password field.
+  email address."; a wrong current password is refused on the password field
+  with "Your current password is incorrect."
   Nothing is sent in any of these cases.
 - R4. An accepted request shows "Check your new inbox for a link to confirm
   the change. Your email stays the same until you do." and records an "email
@@ -50,6 +51,18 @@ away.
 - R10. If the new address was taken by another account between the request
   and the confirmation, confirming shows "This email address now belongs to
   another account, so your email wasn't changed." and nothing changes.
+- R11. Everything in R1, R3 and R4 also works with JavaScript off. An accepted
+  request lands on Profile (`/account`) with the R4 message. A refused one
+  reloads Profile (`/account`)
+  with the Change email dialog open, the error on its field and the typed new
+  address kept (the password is never kept). Never a raw error page.
+- R12. When the browser opening the link is signed in to a different account,
+  the confirmation page also says "You're signed in as <that account's
+  address>. This link changes the email of a different account; you'll stay
+  signed in." It never shows the other account's current address. Confirming
+  still works (R8, R9 apply to the link's account), the browser stays signed
+  in as before, and Profile (`/account`) shows "The other account's email has been
+  changed." instead of "Your email has been changed."
 
 ## Placement
 
@@ -77,11 +90,33 @@ None.
 
 ## Scenarios
 
-The behaviour above is covered today by `e2e/tests/change-email.spec.ts`,
-`verify-email.spec.ts` and the Email change state machine; this capture adds
-no scenarios of its own.
+R1–R10 are covered by `e2e/tests/change-email.spec.ts`, `verify-email.spec.ts`
+and the Email change state machine (the captured behaviour).
+
+- S1. Given a signed-in user with JavaScript off, when they open Change email,
+  enter a new address and their password and press "Send confirmation link",
+  then Profile shows "Check your new inbox for a link to confirm the change.
+  Your email stays the same until you do." and the new address gets "Confirm
+  your new email". (covers R11, R4)
+- S2. Given a signed-in user with JavaScript off, when they submit Change email
+  with a wrong password, then Profile shows the Change email dialog open with
+  the error on the password field and the new address they typed still in
+  "New email", and no email is sent. (covers R11, R3)
+- S3. Given account A has asked to change its email and a browser is signed in
+  as account B, when that browser opens A's link, then the page says "You're
+  signed in as <B's address>. This link changes the email of a different
+  account; you'll stay signed in." and doesn't show A's current address; when
+  it presses "Confirm email", then Profile shows "The other account's email
+  has been changed.", the browser is still signed in as B with B's address
+  unchanged, and A can sign in only with the new address. (covers R12, R8)
+- S4. Given account A has asked to change its email and is signed in, when it
+  opens its own link, then the page has no "signed in as" note, and after
+  "Confirm email" Profile shows "Your email has been changed." (covers R12, R8)
 
 ## Changes
 
 - 2026-12-02: captured from the code and tests as they are today.
 - 2026-12-02: capture approved.
+- 2026-12-02: works without JavaScript (R11, found by the exploratory tester,
+  fbk_WazUPenJzoJAX2bogUzQ); confirming another account's link says so (R12).
+- 2026-12-02: change approved (R11, R12, S1–S4).
