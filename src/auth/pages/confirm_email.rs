@@ -18,6 +18,8 @@ use crate::auth::pages::expired_link::expired_link;
 use crate::auth::session::{current_device, current_user, stay_signed_in};
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
+use crate::components::notice::notice;
+use crate::components::tone::Tone;
 use crate::flash::{Flash, set_flash};
 use crate::layout::page_heading::page_heading;
 use crate::site::page_title;
@@ -34,12 +36,22 @@ struct ConfirmEmailFailed {
     with(Metadata::new().title(page_title("Confirm your new email")))
 )]
 pub async fn confirm_email_page(cx: &Cx) -> Result<impl View> {
-    let Some(new_email) = pending_email_change(&env(cx), token(cx)).await? else {
+    let Some(pending) = pending_email_change(&env(cx), token(cx)).await? else {
         return Ok(view! { spent_link() }.boxed());
     };
     let problem = try_context::<ConfirmEmailFailed>(cx).map(|failed| failed.problem);
+    let signed_in_as = current_user(cx)
+        .filter(|user| user.id != pending.user_id)
+        .map(|user| user.email.clone());
 
-    Ok(view! { confirm_email_form(new_email: &new_email, problem: problem) }.boxed())
+    Ok(view! {
+        confirm_email_form(
+            new_email: &pending.new_email,
+            signed_in_as: signed_in_as.as_deref(),
+            problem: problem
+        )
+    }
+    .boxed())
 }
 
 #[component]
@@ -60,6 +72,7 @@ async fn spent_link(cx: &Cx) -> Result<impl View> {
 async fn confirm_email_form(
     cx: &Cx,
     new_email: &str,
+    signed_in_as: Option<&str>,
     problem: Option<ConfirmEmailProblem>,
 ) -> Result<impl View> {
     let is_submitting = signal(cx, || false);
@@ -76,6 +89,16 @@ async fn confirm_email_form(
                 <strong>(new_email)</strong>
                 "."
             </p>
+            if let Some(other) = signed_in_as {
+                notice(
+                    tone: Tone::Info,
+                    <p>
+                        "You're signed in as "
+                        <strong>(other)</strong>
+                        ". This link changes the email of a different account; you'll stay signed in."
+                    </p>
+                )
+            }
             form(
                 submitting: Some(&is_submitting),
                 variant: FormVariant::Page,
@@ -104,10 +127,15 @@ pub async fn confirm_email_submit(cx: &Cx) -> Result<SeeOther> {
     };
     match confirm_email_change(&env(cx), token(cx), keep.as_deref()).await? {
         Ok(user) => {
-            if current_user(cx).is_some_and(|signed_in| signed_in.id == user.id) {
+            let signed_in = current_user(cx).map(|signed_in| signed_in.id);
+            if signed_in == Some(user.id) {
                 stay_signed_in(app(cx), &session, &user).await?;
             }
-            set_flash(&session, Flash::EmailChanged).await?;
+            let flash = match signed_in {
+                Some(id) if id != user.id => Flash::OtherEmailChanged,
+                _ => Flash::EmailChanged,
+            };
+            set_flash(&session, flash).await?;
             Ok(see_other(AccountPage::Profile.path()))
         }
         Err(problem) => Err(redisplay(

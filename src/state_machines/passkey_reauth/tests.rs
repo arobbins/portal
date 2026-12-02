@@ -9,6 +9,8 @@ use crate::ids::UserId;
 use crate::routes::LOGOUT_PATH;
 use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
+use crate::user::event_history::query_list_recent_account_events;
+use crate::user::events::AccountEventKind;
 use crate::user::model::User;
 use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::{TEST_PASSWORD, active_user};
@@ -134,8 +136,18 @@ impl Holder {
     async fn change_email_without_password(&mut self) -> bool {
         self.changes += 1;
         let address = format!("moved-{}-{}", self.changes, self.user.email);
+        let before = self.email_change_requests().await;
         let response = self.post_email_change(&address).await;
-        response == StatusCode::SEE_OTHER
+        response == StatusCode::SEE_OTHER && self.email_change_requests().await > before
+    }
+
+    async fn email_change_requests(&self) -> usize {
+        query_list_recent_account_events(self.user.id, 1000, &self.db)
+            .await
+            .unwrap()
+            .iter()
+            .filter(|event| matches!(event.kind, AccountEventKind::EmailChangeRequested))
+            .count()
     }
 
     async fn post_email_change(&mut self, address: &str) -> StatusCode {

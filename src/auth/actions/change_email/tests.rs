@@ -3,6 +3,7 @@ use sqlx::PgPool;
 use super::*;
 use crate::action::{ActionError, Denied};
 use crate::api::scope::ApiScope;
+use crate::auth::actions::confirm_email::PendingEmailChange;
 use crate::auth::actions::{ConfirmEmailProblem, confirm_email_change, pending_email_change};
 use crate::auth::password::CurrentPasswordProblem;
 use crate::auth::queries::{NewUserToken, query_delete_user_tokens, query_insert_user_token};
@@ -197,11 +198,11 @@ async fn confirming_switches_the_email_once_and_tells_the_old_address(db: PgPool
     let env = app.env(None);
 
     assert_eq!(
-        pending_email_change(&env, RAW_TOKEN)
-            .await
-            .unwrap()
-            .as_deref(),
-        Some(NEW_EMAIL)
+        pending_email_change(&env, RAW_TOKEN).await.unwrap(),
+        Some(PendingEmailChange {
+            user_id: user.id,
+            new_email: NEW_EMAIL.to_string(),
+        })
     );
     assert_eq!(email_of(user.id, &db).await, "old@example.test");
     let changed = confirm_email_change(&env, RAW_TOKEN, None)

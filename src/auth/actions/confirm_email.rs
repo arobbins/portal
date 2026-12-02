@@ -11,6 +11,7 @@ use crate::auth::queries::{
 };
 use crate::devices::lifecycle::{end_every_device, end_other_devices};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::jobs::enqueue;
 use crate::mail::SendEmail;
 use crate::secret::hash_secret;
@@ -39,11 +40,23 @@ impl ActionProblem for ConfirmEmailProblem {
     }
 }
 
-pub async fn pending_email_change(env: &Env<'_>, token: &str) -> topcoat::Result<Option<String>> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingEmailChange {
+    pub user_id: UserId,
+    pub new_email: String,
+}
+
+pub async fn pending_email_change(
+    env: &Env<'_>,
+    token: &str,
+) -> topcoat::Result<Option<PendingEmailChange>> {
     let link =
         query_get_valid_user_token_payload(PURPOSE, &hash_secret(token), env.now(), env.db())
             .await?;
-    Ok(link.map(|link| link.payload))
+    Ok(link.map(|link| PendingEmailChange {
+        user_id: link.user_id,
+        new_email: link.payload,
+    }))
 }
 
 pub async fn confirm_email_change(
