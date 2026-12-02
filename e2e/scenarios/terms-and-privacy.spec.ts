@@ -137,7 +137,15 @@ testWithLiveToasts("S3 an account with no record sees the toast until it dismiss
 
   await page.goto("/account/settings/devices");
   await expectTermsToast(page, "Devices");
+  const redirected = page.waitForResponse(
+    (response) =>
+      response.request().isNavigationRequest() &&
+      response.request().method() === "GET" &&
+      new URL(response.url()).pathname === "/account/settings/devices",
+  );
   await dismiss(page).click();
+  await redirected;
+  await page.waitForLoadState("load");
   await expectNotShown(termsToast(page), "Terms toast gone after Dismiss");
   await page.reload();
   await expect(page.locator("#activity")).toBeVisible();
