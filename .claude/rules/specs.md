@@ -23,8 +23,10 @@ paths:
   code, by the `scenario-writer` agent (a hook blocks it from `src/`), and
   are the independent judge of the build. The main Playwright
   config, `check` and `check-summary.sh --changed` run only scenarios whose
-  spec is approved (`support/specs.ts`, `changed_specs.py`); run drafts
-  with `npx playwright test -c scenarios.config.ts`.
+  spec is approved (`support/specs.ts`, `changed_specs.py`). Outside a
+  worktree, the ones its `unbuilt:` frontmatter lists are expected to fail
+  until the merge commit removes the line (one that passes turns CI red);
+  run drafts and unbuilt ones normally with `-c scenarios.config.ts`.
 - **Roles**: the main session interviews, drafts specs and amendments, and
   orchestrates, all in one window; `scenario-writer` writes scenarios;
   `spec-builder` builds an approved spec as a subagent in its own git

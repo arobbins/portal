@@ -139,6 +139,15 @@ for path in sorted((ROOT / "specs").glob("*.md")):
     status = changed_specs.spec_status(path.name.removesuffix(".md"))
     if status not in ("draft", "approved"):
         problems.append(f"specs/{path.name}: frontmatter needs `status: draft` or `status: approved`")
+    name = path.name.removesuffix(".md")
+    unbuilt = changed_specs.spec_unbuilt(name)
+    scenario_file = ROOT / "e2e/scenarios" / f"{name}.spec.ts"
+    written = set(re.findall(r"test\(\s*[\"'`](S\d+)\b", scenario_file.read_text())) if scenario_file.exists() else set()
+    if unbuilt and status != "approved":
+        problems.append(f"specs/{path.name}: `unbuilt:` belongs only on an approved spec (drafts don't run in CI)")
+    for item in unbuilt:
+        if item not in written:
+            problems.append(f"specs/{path.name}: `unbuilt: {item}` names no scenario in e2e/scenarios/{name}.spec.ts")
 for path in sorted((ROOT / "e2e/scenarios").glob("*.spec.ts")):
     name = path.name.removesuffix(".spec.ts")
     if not (ROOT / "specs" / f"{name}.md").exists():

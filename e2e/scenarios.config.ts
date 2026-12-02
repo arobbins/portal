@@ -5,4 +5,5 @@ export default defineConfig({
   ...base,
   testDir: "./scenarios",
   testMatch: "**/*.spec.ts",
+  use: { ...base.use, runUnbuilt: true },
 });
