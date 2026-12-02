@@ -16,9 +16,12 @@ use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::model::User;
 use crate::user::testing::active_user;
 
+mod walk;
+
 const BASE_TIME: i64 = 1_800_000_000;
 const PERIOD_END: i64 = 1_900_000_000;
 
+#[derive(Clone)]
 struct Truth {
     status: &'static str,
     cancel: bool,
@@ -35,6 +38,7 @@ struct Subscriber<'a> {
     truth: Truth,
     subscription: String,
     subscriptions: usize,
+    deleted: bool,
     sent: i64,
     last: Option<String>,
     status: StatusCode,
@@ -56,16 +60,13 @@ async fn every_subscription_state_and_event_behaves_as_declared(db: PgPool) {
             let cell = row * 16 + column;
             let browser = Browser::new(&app, &assets, [198, 51, 140, cell as u8]);
             let mut subscriber = Subscriber::arrange(&stripe, &app, browser, cell, from).await;
-            let before = subscriber.billing_events().await;
-            subscriber.apply(event).await;
-            let actual = subscriber.state().await;
-            let broken = subscriber.broken_rules(from, event, &before).await;
+            let (actual, accepted, broken) = subscriber.step(from, event).await;
             cells.push(CellResult {
                 from,
                 event,
                 expected,
                 actual: Some(actual),
-                accepted: subscriber.status == StatusCode::OK,
+                accepted,
                 broken,
             });
         }
@@ -113,26 +114,7 @@ impl<'a> Subscriber<'a> {
         cell: usize,
         from: PlanState,
     ) -> Self {
-        let user = active_user(&format!("subscriber-{cell}@example.test"), &app.db).await;
-        let customer = customer_of(app, &user).await;
-        let mut subscriber = Self {
-            stripe,
-            db: app.db.clone(),
-            browser,
-            user,
-            customer,
-            cell,
-            truth: Truth {
-                status: "active",
-                cancel: false,
-                price: "price_pro",
-            },
-            subscription: format!("sub_{cell}_0"),
-            subscriptions: 0,
-            sent: 0,
-            last: None,
-            status: StatusCode::OK,
-        };
+        let mut subscriber = Self::new(stripe, app, browser, cell).await;
         let steps: &[StripeChange] = match from {
             S::Free => &[],
             S::Active => &[E::Subscribes],
@@ -148,10 +130,47 @@ impl<'a> Subscriber<'a> {
         subscriber
     }
 
+    async fn new(stripe: &'a FakeStripe, app: &App, browser: Browser, cell: usize) -> Self {
+        let user = active_user(&format!("subscriber-{cell}@example.test"), &app.db).await;
+        let customer = customer_of(app, &user).await;
+        Self {
+            stripe,
+            db: app.db.clone(),
+            browser,
+            user,
+            customer,
+            cell,
+            truth: Truth {
+                status: "active",
+                cancel: false,
+                price: "price_pro",
+            },
+            subscription: format!("sub_{cell}_0"),
+            subscriptions: 0,
+            deleted: false,
+            sent: 0,
+            last: None,
+            status: StatusCode::OK,
+        }
+    }
+
+    async fn step(
+        &mut self,
+        from: PlanState,
+        event: StripeChange,
+    ) -> (PlanState, bool, Vec<&'static str>) {
+        let before = self.billing_events().await;
+        self.apply(event).await;
+        let actual = self.state().await;
+        let broken = self.broken_rules(from, event, &before).await;
+        (actual, self.status == StatusCode::OK, broken)
+    }
+
     async fn apply(&mut self, event: StripeChange) {
         match event {
             E::Subscribes => {
                 self.subscriptions += 1;
+                self.deleted = false;
                 self.subscription = format!("sub_{}_{}", self.cell, self.subscriptions);
                 self.truth = Truth {
                     status: "active",
@@ -184,6 +203,7 @@ impl<'a> Subscriber<'a> {
                 self.invoice("invoice.paid").await;
             }
             E::Ends => {
+                self.deleted = true;
                 self.truth.status = "canceled";
                 self.changed("customer.subscription.deleted").await;
             }
@@ -230,6 +250,11 @@ impl<'a> Subscriber<'a> {
     }
 
     fn object(&self) -> Value {
+        let status = if self.deleted {
+            "canceled"
+        } else {
+            self.truth.status
+        };
         let cancel_at = if self.truth.cancel {
             json!(PERIOD_END)
         } else {
@@ -237,7 +262,7 @@ impl<'a> Subscriber<'a> {
         };
         json!({
             "id": self.subscription, "object": "subscription", "customer": self.customer,
-            "status": self.truth.status, "cancel_at_period_end": self.truth.cancel, "cancel_at": cancel_at,
+            "status": status, "cancel_at_period_end": self.truth.cancel, "cancel_at": cancel_at,
             "current_period_end": PERIOD_END,
             "items": { "data": [{ "price": { "id": self.truth.price }, "current_period_end": PERIOD_END }] },
         })

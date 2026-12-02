@@ -1,0 +1,10 @@
+{
+  "exempt": {
+    "account_tab": "chosen only by the URL: no history to walk",
+    "account_tab_sections": "a fixed table of where each card lives",
+    "caller": "an access table: each request starts from scratch",
+    "form_failure": "each redisplay starts from scratch",
+    "permission": "the Caller table seen from the permission's side"
+  },
+  "pending": []
+}

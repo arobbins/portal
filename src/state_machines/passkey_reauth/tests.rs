@@ -13,6 +13,8 @@ use crate::user::model::User;
 use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const OTHER_PASSWORD: &str = "another-strong-password";
 const CHANGE_EMAIL: &str = "/account/email/change";
 const WINDOW_SECONDS: i64 = 5 * 60;
@@ -23,6 +25,7 @@ struct Holder {
     user: User,
     other: User,
     password: &'static str,
+    other_password: &'static str,
     changes: usize,
 }
 
@@ -42,6 +45,7 @@ async fn every_passkey_reauth_state_and_event_behaves_as_declared(db: PgPool) {
                 user: fetch(user.id, &db).await,
                 other: fetch(other.id, &db).await,
                 password: TEST_PASSWORD,
+                other_password: TEST_PASSWORD,
                 changes: 0,
             };
             assert!(
@@ -110,9 +114,9 @@ impl Holder {
             }
             E::SignInAsSomeoneElse => {
                 let email = self.other.email.clone();
-                assert!(self.browser.sign_in(&email, TEST_PASSWORD).await);
+                assert!(self.browser.sign_in(&email, self.other_password).await);
                 std::mem::swap(&mut self.user, &mut self.other);
-                self.password = TEST_PASSWORD;
+                std::mem::swap(&mut self.password, &mut self.other_password);
             }
         }
         (self.state().await, broken)

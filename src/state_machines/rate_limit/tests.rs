@@ -8,6 +8,8 @@ use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const BUCKET: &str = "failed_logins_by_account_and_ip";
 
 struct Attempts {
@@ -15,7 +17,7 @@ struct Attempts {
     assets: AssetBundle,
     email: String,
     other_email: String,
-    cell: u8,
+    cell: u16,
     browsers: u8,
 }
 
@@ -26,7 +28,7 @@ async fn every_rate_limit_state_and_event_behaves_as_declared(db: PgPool) {
     let mut cells = Vec::new();
     for (row, &from) in RATE_LIMIT.states.iter().enumerate() {
         for (column, &event) in RATE_LIMIT.events.iter().enumerate() {
-            let cell = (row * 16 + column) as u8;
+            let cell = (row * 16 + column) as u16;
             let email = format!("limited-{cell}@example.test");
             let other_email = format!("limited-other-{cell}@example.test");
             active_user(&email, &db).await;
@@ -42,21 +44,7 @@ async fn every_rate_limit_state_and_event_behaves_as_declared(db: PgPool) {
             attempts.arrange(from).await;
             let answer = attempts.apply(event).await;
             let actual = attempts.state().await;
-            let mut broken = Vec::new();
-            let expected_answer = if from == S::Locked {
-                StatusCode::TOO_MANY_REQUESTS
-            } else {
-                StatusCode::SEE_OTHER
-            };
-            if event == E::RightPassword && answer != expected_answer {
-                broken.push(LOCKED_EVEN_WITH_THE_RIGHT_PASSWORD);
-            }
-            if attempts.limiter_says_locked().await != (actual == S::Locked) {
-                broken.push(LIMITER_AGREES);
-            }
-            if actual == S::Locked && !attempts.signs_in_from_another_ip().await {
-                broken.push(ONLY_THIS_ADDRESS_IS_LOCKED);
-            }
+            let broken = attempts.broken_rules(from, event, answer, actual).await;
             cells.push(CellResult {
                 from,
                 event,
@@ -74,9 +62,37 @@ async fn every_rate_limit_state_and_event_behaves_as_declared(db: PgPool) {
 }
 
 impl Attempts {
+    async fn broken_rules(
+        &mut self,
+        from: LockState,
+        event: LockEvent,
+        answer: StatusCode,
+        actual: LockState,
+    ) -> Vec<&'static str> {
+        let mut broken = Vec::new();
+        let expected_answer = if from == S::Locked {
+            StatusCode::TOO_MANY_REQUESTS
+        } else {
+            StatusCode::SEE_OTHER
+        };
+        if event == E::RightPassword && answer != expected_answer {
+            broken.push(LOCKED_EVEN_WITH_THE_RIGHT_PASSWORD);
+        }
+        if self.limiter_says_locked().await != (actual == S::Locked) {
+            broken.push(LIMITER_AGREES);
+        }
+        if actual == S::Locked && !self.signs_in_from_another_ip().await {
+            broken.push(ONLY_THIS_ADDRESS_IS_LOCKED);
+        }
+        broken
+    }
+
     async fn arrange(&mut self, from: LockState) {
         let failures = match from {
             S::Clear => 0,
+            S::OneFailure => 1,
+            S::TwoFailures => 2,
+            S::ThreeFailures => 3,
             S::Failing => FAILURES_TO_LOCK - 1,
             S::Locked => FAILURES_TO_LOCK,
         };
@@ -133,21 +149,26 @@ impl Attempts {
             .unwrap()
     }
 
+    fn address(&self, third: u8) -> [u8; 4] {
+        let [high, low] = self.cell.to_be_bytes();
+        [198, 51 + high, third, low]
+    }
+
     fn ip(&self) -> [u8; 4] {
-        [198, 51, 130, self.cell]
+        self.address(130)
     }
 
     fn other_ip(&self) -> [u8; 4] {
-        [198, 51, 131, self.cell]
+        self.address(131)
     }
 
     fn fresh_ip(&mut self) -> [u8; 4] {
         self.browsers += 1;
-        [198, 51, 132 + self.browsers, self.cell]
+        self.address(132 + self.browsers)
     }
 
     async fn state(&self) -> LockState {
-        let key = format!("{} 198.51.130.{}", self.email, self.cell);
+        let key = format!("{} {}", self.email, std::net::IpAddr::from(self.ip()));
         let failures = sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM rate_limit_hits WHERE bucket = $1 AND key = $2 AND at > now() - make_interval(mins => $3)"#,
             BUCKET,
@@ -159,7 +180,10 @@ impl Attempts {
         .unwrap();
         match failures {
             0 => S::Clear,
-            count if count < FAILURES_TO_LOCK => S::Failing,
+            1 => S::OneFailure,
+            2 => S::TwoFailures,
+            3 => S::ThreeFailures,
+            4 => S::Failing,
             _ => S::Locked,
         }
     }

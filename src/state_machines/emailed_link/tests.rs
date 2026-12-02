@@ -20,6 +20,8 @@ use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::model::User;
 use crate::user::testing::active_user;
 
+mod walk;
+
 const PURPOSE: TokenPurpose = TokenPurpose::PasswordReset;
 const NEW_PASSWORD: &str = "another-strong-password";
 const DEAD_END: &str = "invalid or has already been used";
@@ -79,7 +81,7 @@ impl Holder {
             .execute(&app.db)
             .await
             .unwrap();
-        let email = format!("linked-{}@example.test", ip[3]);
+        let email = format!("linked-{}@example.test", u32::from_be_bytes(ip));
         let mut holder = Self {
             app: app.clone(),
             admin: admin.clone(),

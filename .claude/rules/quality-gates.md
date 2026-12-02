@@ -29,3 +29,7 @@ paths:
   its mutants are caught. Excluded today: `WorkspaceRole::grants` returning
   `true`, the same as the real code while `Owner` is the only role (remove
   the entry when a second role arrives).
+- State machine random walks (`.claude/state-machines.md`): 40 per machine
+  in every `./check.sh`, new seed each run; `scripts/walk-state-machines.sh
+  30` soaks them for 30 minutes before a release. A failure prints a replay
+  line (`STATE_MACHINE_WALK_SEED=… cargo test …`).

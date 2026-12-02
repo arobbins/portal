@@ -17,6 +17,8 @@ use crate::user::model::User;
 use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const ALERT: &str = "New sign-in to your account";
 const NEW_PASSWORD: &str = "another-strong-password";
 const CHANGED_PASSWORD: &str = "a-changed-strong-password";
@@ -26,6 +28,7 @@ struct Visitor {
     browser: Browser,
     user: std::sync::Arc<User>,
     password: &'static str,
+    alerts_on: bool,
 }
 
 #[sqlx::test]
@@ -66,18 +69,27 @@ async fn run_cell(
         browser: Browser::new(app, assets, [198, 51, 170, (row * 16 + column) as u8]),
         user: active_user(&email, &app.db).await,
         password: TEST_PASSWORD,
+        alerts_on: true,
     };
     if from == S::Known {
         assert!(visitor.sign_in().await, "arranging {email}");
         visitor.browser.post(LOGOUT_PATH, "").await;
     }
     assert_eq!(visitor.look().await, from, "arranging {email}");
+    step(&mut visitor, from, event).await
+}
+
+async fn step(
+    visitor: &mut Visitor,
+    from: KnownState,
+    event: KnownEvent,
+) -> (KnownState, bool, Vec<&'static str>) {
     let alerts_before = visitor.alerts().await;
 
     let accepted = visitor.apply(event).await;
     let seen = visitor.look().await;
     let mut broken = Vec::new();
-    let should_alert = from == S::Unknown && event == E::SignIn && accepted;
+    let should_alert = from == S::Unknown && event == E::SignIn && accepted && visitor.alerts_on;
     let new_alerts = visitor.alerts().await - alerts_before;
     if new_alerts != usize::from(should_alert) {
         broken.push(ALERT_ONLY_WHEN_NEW);
@@ -104,6 +116,7 @@ impl Visitor {
                 .await
                 .unwrap()
                 .unwrap();
+                self.alerts_on = false;
                 self.sign_in().await
             }
             E::ResetFromEmail => self.reset_from_email().await,
@@ -139,8 +152,11 @@ impl Visitor {
         };
         let changed =
             change_password(&self.app.env(None), &Caller::browser(user.into()), &input).await;
-        self.password = CHANGED_PASSWORD;
-        changed.unwrap().is_ok()
+        let accepted = changed.unwrap().is_ok();
+        if accepted {
+            self.password = CHANGED_PASSWORD;
+        }
+        accepted
     }
 
     async fn reset_from_email(&mut self) -> bool {
@@ -149,9 +165,12 @@ impl Visitor {
         };
         let form = format!("password={NEW_PASSWORD}&confirm_password={NEW_PASSWORD}");
         let response = self.browser.post(&link, &form).await;
-        self.password = NEW_PASSWORD;
-        response.status() == StatusCode::SEE_OTHER
-            && location(&response).as_deref() != Some(LOGIN_PATH)
+        let accepted = response.status() == StatusCode::SEE_OTHER
+            && location(&response).as_deref() != Some(LOGIN_PATH);
+        if accepted {
+            self.password = NEW_PASSWORD;
+        }
+        accepted
     }
 
     async fn look(&self) -> KnownState {

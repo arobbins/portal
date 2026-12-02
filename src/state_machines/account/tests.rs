@@ -18,6 +18,8 @@ use crate::user::model::{AccountStatus, User};
 use crate::user::queries::{NewUser, query_get_user_by_id, query_insert_user};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const NEW_PASSWORD: &str = "another-strong-password";
 
 struct Bench<'a> {
@@ -132,7 +134,7 @@ impl Bench<'_> {
         }
         let user = self.arrange(from, email).await;
         let before = self.snapshot(user.id).await;
-        let accepted = self.apply(event, &user).await;
+        let accepted = self.apply(event, &user, TEST_PASSWORD).await;
         Run {
             event,
             state: self.state_of(user.id).await,
@@ -144,13 +146,7 @@ impl Bench<'_> {
 
     async fn run_registration(&self, event: AccountEvent, email: &str) -> Run {
         let accepted = self.register(email).await;
-        let user_id = sqlx::query_scalar!(
-            r#"SELECT id AS "id: UserId" FROM users WHERE email = $1"#,
-            email
-        )
-        .fetch_optional(self.db)
-        .await
-        .unwrap();
+        let user_id = self.user_id_for(email).await;
         let (state, after) = match user_id {
             Some(user_id) => (self.state_of(user_id).await, self.snapshot(user_id).await),
             None => (S::New, Snapshot::default()),
@@ -162,6 +158,16 @@ impl Bench<'_> {
             before: None,
             after,
         }
+    }
+
+    async fn user_id_for(&self, email: &str) -> Option<UserId> {
+        sqlx::query_scalar!(
+            r#"SELECT id AS "id: UserId" FROM users WHERE email = $1"#,
+            email
+        )
+        .fetch_optional(self.db)
+        .await
+        .unwrap()
     }
 
     async fn arrange(&self, from: AccountState, email: &str) -> User {
@@ -195,14 +201,14 @@ impl Bench<'_> {
         user
     }
 
-    async fn apply(&self, event: AccountEvent, user: &User) -> bool {
+    async fn apply(&self, event: AccountEvent, user: &User, password: &str) -> bool {
         let env = &self.env;
         let admin = &self.admin;
         match event {
             E::Register => self.register(&user.email).await,
             E::ConfirmEmail => self.use_link(TokenPurpose::EmailVerification, user).await,
             E::ResetPassword => self.use_link(TokenPurpose::PasswordReset, user).await,
-            E::ChangePassword => self.change_password(user).await,
+            E::ChangePassword => self.change_password(user, password).await,
             E::Disable => disable_user(env, admin, &target(user))
                 .await
                 .unwrap()
@@ -215,7 +221,7 @@ impl Bench<'_> {
                 .await
                 .unwrap()
                 .is_ok(),
-            E::DeleteSelf => self.delete_self(user).await,
+            E::DeleteSelf => self.delete_self(user, password).await,
             E::Cleanup => {
                 self.a_week_later(user.id).await;
                 delete_stale_sign_ups(self.app).await.unwrap();
@@ -258,9 +264,9 @@ impl Bench<'_> {
         accepted
     }
 
-    async fn change_password(&self, user: &User) -> bool {
+    async fn change_password(&self, user: &User, current: &str) -> bool {
         let input = ChangePassword {
-            current_password: TEST_PASSWORD.to_string(),
+            current_password: current.to_string(),
             password: NEW_PASSWORD.to_string(),
             confirm_password: NEW_PASSWORD.to_string(),
         };
@@ -271,10 +277,10 @@ impl Bench<'_> {
             .is_ok()
     }
 
-    async fn delete_self(&self, user: &User) -> bool {
+    async fn delete_self(&self, user: &User, current: &str) -> bool {
         let input = DeleteAccount {
             confirmation: "DELETE".to_string(),
-            current_password: TEST_PASSWORD.to_string(),
+            current_password: current.to_string(),
         };
         let caller = self.signed_in(user).await;
         delete_account(&self.env, &caller, &input, None)

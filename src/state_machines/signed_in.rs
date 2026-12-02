@@ -4,6 +4,7 @@ use super::{Expect, Labeled, Machine, Writer};
 pub enum SignedInState {
     SignedOut,
     SignedIn,
+    AccountDisabled,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,8 +29,8 @@ use SignedInState as S;
 pub const SIGNED_IN: Machine<SignedInState, SignedInEvent> = Machine {
     name: "Signed in",
     summary: "Whether this browser is signed in, while the same person is also signed in on another device.",
-    states: &[S::SignedOut, S::SignedIn],
-    terminal: &[],
+    states: &[S::SignedOut, S::SignedIn, S::AccountDisabled],
+    terminal: &[S::AccountDisabled],
     events: &[
         E::SignIn,
         E::SignInWrongPassword,
@@ -145,14 +146,19 @@ const fn writer(
 }
 
 pub fn expect(from: SignedInState, event: SignedInEvent) -> Expect<SignedInState> {
-    use Expect::{Moves, Refused};
+    use Expect::{Moves, Refused, Unreachable};
     match (from, event) {
+        (S::AccountDisabled, _) => Unreachable(DISABLED),
+        (_, E::AdminDisables) => Moves(S::AccountDisabled),
         (_, E::SignIn) => Moves(S::SignedIn),
         (S::SignedOut, _) | (S::SignedIn, E::SignInWrongPassword) => Refused,
         (S::SignedIn, E::ChangePassword) => Moves(S::SignedIn),
         (S::SignedIn, _) => Moves(S::SignedOut),
     }
 }
+
+const DISABLED: &str =
+    "No browser can sign in to a disabled account; the Account machine covers enabling it.";
 
 pub fn other_device_stays(event: SignedInEvent) -> bool {
     matches!(
@@ -171,6 +177,7 @@ impl Labeled for SignedInState {
         match self {
             S::SignedOut => "signed_out",
             S::SignedIn => "signed_in",
+            S::AccountDisabled => "account_disabled",
         }
     }
 
@@ -178,6 +185,7 @@ impl Labeled for SignedInState {
         match self {
             S::SignedOut => "Signed out",
             S::SignedIn => "Signed in",
+            S::AccountDisabled => "Account disabled",
         }
     }
 }

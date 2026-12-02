@@ -19,6 +19,8 @@ use crate::user::events::AccountEventKind;
 use crate::user::queries::query_get_user_by_email;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const ACCOUNT_PATH: &str = "/account";
 
 struct Reader {
@@ -68,6 +70,14 @@ impl Reader {
     ) -> (TermsState, bool, Vec<&'static str>) {
         self.arrange(from).await;
         assert_eq!(self.look().await, from, "arranging {}", self.email);
+        self.step(from, event).await
+    }
+
+    async fn step(
+        &mut self,
+        from: TermsState,
+        event: TermsEvent,
+    ) -> (TermsState, bool, Vec<&'static str>) {
         let events_before = self.terms_events().await;
 
         let accepted = self.apply(event).await;
@@ -97,18 +107,22 @@ impl Reader {
             }
             S::Agreed => {
                 assert!(self.register().await);
-                let raw = latest_link(TokenPurpose::EmailVerification, &self.email, &self.app.db)
-                    .await
-                    .unwrap();
-                let form = format!("password={TEST_PASSWORD}&confirm_password={TEST_PASSWORD}");
-                let path = TokenPurpose::EmailVerification.path(&raw);
-                let response = self.browser.post(&path, &form).await;
-                assert_eq!(response.status(), StatusCode::SEE_OTHER);
-                let landed = location(&response).unwrap();
-                assert_ne!(landed, LOGIN_PATH);
-                self.browser.get(&landed).await;
+                self.confirm_email().await;
             }
         }
+    }
+
+    async fn confirm_email(&mut self) {
+        let raw = latest_link(TokenPurpose::EmailVerification, &self.email, &self.app.db)
+            .await
+            .unwrap();
+        let form = format!("password={TEST_PASSWORD}&confirm_password={TEST_PASSWORD}");
+        let path = TokenPurpose::EmailVerification.path(&raw);
+        let response = self.browser.post(&path, &form).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        let landed = location(&response).unwrap();
+        assert_ne!(landed, LOGIN_PATH);
+        self.browser.get(&landed).await;
     }
 
     async fn apply(&mut self, event: TermsEvent) -> bool {

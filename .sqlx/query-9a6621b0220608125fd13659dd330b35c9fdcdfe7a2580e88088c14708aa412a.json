@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM rate_limit_hits WHERE bucket IN ('password_submissions_by_ip', 'failed_logins_by_account_and_ip', 'failed_logins_by_account')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "9a6621b0220608125fd13659dd330b35c9fdcdfe7a2580e88088c14708aa412a"
+}

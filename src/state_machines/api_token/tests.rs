@@ -23,6 +23,8 @@ use crate::user::model::User;
 use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const ME: &str = "/api/v1/me";
 const NEW_PASSWORD: &str = "another-strong-password";
 
@@ -34,6 +36,7 @@ struct Holder {
     raw: String,
     issued: bool,
     ip: [u8; 4],
+    password: &'static str,
 }
 
 #[derive(Debug, Default)]
@@ -83,6 +86,11 @@ async fn run_cell(
     let email = format!("token-{row}-{column}@example.test");
     let ip = [198, 51, 103, (row * 16 + column) as u8];
     let mut holder = Holder::arrange(app, assets, admin, &email, ip, from).await;
+    let (state, accepted, broken) = step(&mut holder, event).await;
+    (Some(state), accepted, broken)
+}
+
+async fn step(holder: &mut Holder, event: TokenEvent) -> (TokenState, bool, Vec<&'static str>) {
     let before = holder.snapshot().await;
     let was_active = holder.observe().await.0 == S::Active;
     let accepted = holder.apply(event).await;
@@ -112,7 +120,7 @@ async fn run_cell(
             broken.push(USE_IS_STAMPED);
         }
     }
-    (Some(state), accepted, broken)
+    (state, accepted, broken)
 }
 
 impl Holder {
@@ -133,6 +141,7 @@ impl Holder {
             raw: generate_api_token().raw.into_inner(),
             issued: false,
             ip,
+            password: TEST_PASSWORD,
         };
         if from != S::New {
             assert!(holder.create().await, "creating a token for {email}");
@@ -140,6 +149,10 @@ impl Holder {
         match from {
             S::Suspended => assert!(holder.apply(E::AdminDisables).await),
             S::Expired => assert!(holder.apply(E::Expires).await),
+            S::ExpiredSuspended => {
+                assert!(holder.apply(E::AdminDisables).await);
+                assert!(holder.apply(E::Expires).await);
+            }
             S::Deleted => assert!(holder.apply(E::Revoke).await),
             S::New | S::Active => {}
         }
@@ -153,7 +166,13 @@ impl Holder {
             E::Use => self.call_api().await.0 == StatusCode::OK,
             E::Revoke => self.revoke().await,
             E::ChangePassword => self.change_password().await,
-            E::PasswordReset => self.reset_password().await,
+            E::PasswordReset => {
+                let accepted = self.reset_password().await;
+                if accepted {
+                    self.password = NEW_PASSWORD;
+                }
+                accepted
+            }
             E::AdminDisables => {
                 let target = self.target();
                 disable_user(&self.env(), &self.admin, &target)
@@ -204,6 +223,7 @@ impl Holder {
         let state = match row {
             None if self.issued => S::Deleted,
             None => S::New,
+            Some(row) if row.expired && row.disabled => S::ExpiredSuspended,
             Some(row) if row.expired => S::Expired,
             Some(row) if row.disabled => S::Suspended,
             Some(_) => panic!(
@@ -230,7 +250,7 @@ impl Holder {
             access: ApiScope::ProfileRead,
             lifetime: TokenLifetime::Month,
             audience: TokenAudience::Api,
-            current_password: TEST_PASSWORD.to_string(),
+            current_password: self.password.to_string(),
         };
         let caller = self.caller().await;
         let Ok(raw) = create_api_token(&self.env(), &caller, &input, None)
@@ -257,17 +277,21 @@ impl Holder {
             .is_ok()
     }
 
-    async fn change_password(&self) -> bool {
+    async fn change_password(&mut self) -> bool {
         let input = ChangePassword {
-            current_password: TEST_PASSWORD.to_string(),
+            current_password: self.password.to_string(),
             password: NEW_PASSWORD.to_string(),
             confirm_password: NEW_PASSWORD.to_string(),
         };
         let caller = self.caller().await;
-        change_password(&self.env(), &caller, &input)
+        let accepted = change_password(&self.env(), &caller, &input)
             .await
             .unwrap()
-            .is_ok()
+            .is_ok();
+        if accepted {
+            self.password = NEW_PASSWORD;
+        }
+        accepted
     }
 
     async fn reset_password(&self) -> bool {

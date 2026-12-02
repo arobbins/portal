@@ -4,7 +4,9 @@ use super::{Expect, Labeled, Machine, Writer};
 pub enum ChangeState {
     Unchanged,
     Pending,
+    PendingTaken,
     Changed,
+    Disabled,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,8 +28,14 @@ use ChangeState as S;
 pub const EMAIL_CHANGE: Machine<ChangeState, ChangeEvent> = Machine {
     name: "Email change",
     summary: "Moving an account to a new email address: asked for with the password, confirmed from a link sent to the new address.",
-    states: &[S::Unchanged, S::Pending, S::Changed],
-    terminal: &[],
+    states: &[
+        S::Unchanged,
+        S::Pending,
+        S::PendingTaken,
+        S::Changed,
+        S::Disabled,
+    ],
+    terminal: &[S::Disabled],
     events: &[
         E::Request,
         E::RequestTakenAddress,
@@ -94,9 +102,12 @@ const fn writer(
 pub fn expect(from: ChangeState, event: ChangeEvent) -> Expect<ChangeState> {
     use Expect::{Moves, Refused};
     match (from, event) {
+        (S::Disabled, _) => Refused,
+        (_, E::AdminDisables) => Moves(S::Disabled),
         (_, E::Request) => Moves(S::Pending),
         (S::Pending, E::Confirm) => Moves(S::Changed),
-        (S::Pending, E::LinkExpires | E::ChangePassword | E::PasswordReset | E::AdminDisables) => {
+        (S::Pending, E::AddressTakenFirst) => Moves(S::PendingTaken),
+        (S::Pending | S::PendingTaken, E::LinkExpires | E::ChangePassword | E::PasswordReset) => {
             Moves(S::Unchanged)
         }
         _ => Refused,
@@ -108,7 +119,9 @@ impl Labeled for ChangeState {
         match self {
             S::Unchanged => "unchanged",
             S::Pending => "pending",
+            S::PendingTaken => "pending_taken",
             S::Changed => "changed",
+            S::Disabled => "disabled",
         }
     }
 
@@ -116,7 +129,9 @@ impl Labeled for ChangeState {
         match self {
             S::Unchanged => "No change asked for",
             S::Pending => "Waiting for confirmation",
+            S::PendingTaken => "Waiting, but the address was taken",
             S::Changed => "Changed",
+            S::Disabled => "Account disabled",
         }
     }
 }

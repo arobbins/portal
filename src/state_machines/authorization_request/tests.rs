@@ -20,7 +20,10 @@ use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const SCOPES: &[ApiScope] = &[ApiScope::ProfileRead];
+const EIGHT_MINUTES: Duration = Duration::minutes(8);
 
 struct Owner {
     app: App,
@@ -30,6 +33,7 @@ struct Owner {
     code: Option<String>,
     answer: Option<String>,
     refused_cleanly: Option<bool>,
+    exchanged_ok: bool,
 }
 
 #[sqlx::test]
@@ -39,11 +43,9 @@ async fn every_authorization_request_state_and_event_behaves_as_declared(db: PgP
     let mut cells = Vec::new();
     for (row, &from) in AUTHORIZATION_REQUEST.states.iter().enumerate() {
         for (column, &event) in AUTHORIZATION_REQUEST.events.iter().enumerate() {
-            let cell = (row * 16 + column) as u8;
+            let cell = u32::try_from(row * 16 + column).unwrap();
             let mut owner = Owner::arrange(&app, &assets, cell, from).await;
-            let accepted = owner.apply(event).await;
-            let actual = owner.state().await;
-            let broken = owner.broken_rules(from, event, accepted, actual).await;
+            let (actual, accepted, broken) = owner.step(from, event).await;
             cells.push(CellResult {
                 from,
                 event,
@@ -61,25 +63,39 @@ async fn every_authorization_request_state_and_event_behaves_as_declared(db: PgP
 }
 
 impl Owner {
-    async fn arrange(app: &App, assets: &AssetBundle, cell: u8, from: RequestState) -> Self {
+    async fn step(
+        &mut self,
+        from: RequestState,
+        event: RequestEvent,
+    ) -> (RequestState, bool, Vec<&'static str>) {
+        let accepted = self.apply(event).await;
+        let actual = self.state().await;
+        let broken = self.broken_rules(from, event, accepted, actual).await;
+        (actual, accepted, broken)
+    }
+
+    async fn arrange(app: &App, assets: &AssetBundle, cell: u32, from: RequestState) -> Self {
         let email = format!("owner-{cell}@example.test");
         let user = active_user(&email, &app.db).await;
         subscribe(user.id, "pro", SubscriptionStatus::Active, &app.db).await;
         let mut owner = Self {
             app: app.clone(),
-            browser: Browser::new(app, assets, [198, 51, 141, cell]),
+            browser: Browser::new(app, assets, (0x0e00_0000 + cell).to_be_bytes()),
             client_id: test_client(&app.db).await,
             request: None,
             code: None,
             answer: None,
             refused_cleanly: None,
+            exchanged_ok: false,
         };
         assert!(owner.browser.sign_in(&email, TEST_PASSWORD).await);
         let steps: &[RequestEvent] = match from {
             S::New => &[],
             S::Pending => &[E::Start],
             S::Approved => &[E::Start, E::Approve],
+            S::ApprovedIdle => &[E::Start, E::Approve, E::ReturnsAfterEightMinutes],
             S::Dead => &[E::Start, E::WaitElevenMinutes],
+            S::DeadApproved => &[E::Start, E::Approve, E::WaitElevenMinutes],
             S::Gone => &[E::Start, E::Deny],
         };
         for &step in steps {
@@ -96,21 +112,25 @@ impl Owner {
             E::ReturnsAfterEightMinutes => {
                 self.browser.minutes += 8;
                 let path = format!("{OAUTH_AUTHORIZE_PATH}?request={}", self.request_id());
-                let page = self.browser.get(&path).await;
-                page.status() == StatusCode::OK && self.state().await == S::Pending
+                self.browser.get(&path).await;
+                true
             }
             E::Approve => {
                 let form = approve_form(&self.request_id(), SCOPES, TEST_PASSWORD);
                 self.answer(&form).await;
-                self.code = param_of(self.answer.as_deref(), "code");
-                self.code.is_some()
+                let code = param_of(self.answer.as_deref(), "code");
+                let approved = code.is_some();
+                if approved {
+                    self.code = code;
+                }
+                approved
             }
             E::ApproveAnotherRequest => self.approve_another().await,
             E::Deny => {
                 self.answer(&deny_form(&self.request_id())).await;
                 param_of(self.answer.as_deref(), "error").as_deref() == Some("access_denied")
             }
-            E::ExchangeCode => self.exchange().await,
+            E::ExchangeCode => self.exchange_held_code().await,
             E::WaitElevenMinutes => {
                 self.browser.minutes += 11;
                 true
@@ -183,6 +203,22 @@ impl Owner {
         self.browser.post(TOKEN_PATH, &form).await.status() == StatusCode::OK
     }
 
+    async fn exchange_held_code(&mut self) -> bool {
+        let held = self.holds_code().await;
+        self.exchanged_ok = self.exchange().await;
+        held && !self.holds_code().await
+    }
+
+    async fn holds_code(&self) -> bool {
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM oauth_requests WHERE public_id = $1 AND status = 'approved') AS "held!""#,
+            self.request_id()
+        )
+        .fetch_one(&self.app.db)
+        .await
+        .unwrap()
+    }
+
     fn request_id(&self) -> String {
         self.request
             .clone()
@@ -202,7 +238,19 @@ impl Owner {
         .unwrap();
         match row {
             None => S::Gone,
-            Some(row) if self.browser.now() - row.acted_at >= REQUEST_IDLE_LIMIT => S::Dead,
+            Some(row) if self.browser.now() - row.acted_at >= REQUEST_IDLE_LIMIT => {
+                if row.status == "approved" {
+                    S::DeadApproved
+                } else {
+                    S::Dead
+                }
+            }
+            Some(row)
+                if row.status == "approved"
+                    && self.browser.now() - row.acted_at >= EIGHT_MINUTES =>
+            {
+                S::ApprovedIdle
+            }
             Some(row) if row.status == "approved" => S::Approved,
             Some(_) => S::Pending,
         }
@@ -229,7 +277,9 @@ impl Owner {
         if event == E::StartTooOften && self.refused_cleanly != Some(true) {
             broken.push(OVER_THE_LIMIT_STORES_NOTHING);
         }
-        if !self.code_once_and_hashed(event, accepted, actual).await {
+        let dead_code_worked =
+            from == S::DeadApproved && event == E::ExchangeCode && self.exchanged_ok;
+        if dead_code_worked || !self.code_once_and_hashed(event, accepted, actual).await {
             broken.push(CODE_ONCE_AND_HASHED);
         }
         broken

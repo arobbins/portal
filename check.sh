@@ -77,7 +77,7 @@ if runs rust; then
 
   step "Rust tests (with coverage)"
   topcoat asset bundle
-  rm -f target/state-machines/*.json
+  rm -f target/state-machines/*.json target/state-machines/walks/*.json
   cargo llvm-cov --json --summary-only --output-path target/coverage.json || { python3 scripts/state_machine_report.py; exit 1; }
 
   step "Coverage (Rust tests: all code, actions, queries)"

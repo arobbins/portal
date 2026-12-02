@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM rate_limit_hits WHERE bucket = 'reactivations_by_account'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1eabe990a813ed704f78c52d05b8a1a574232b0fb98c8c060f50ed415e0f4a32"
+}

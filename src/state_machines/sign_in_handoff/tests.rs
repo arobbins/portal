@@ -17,6 +17,8 @@ use crate::state_machines::testing::{Browser, assets, deliver_webhook, latest_li
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const HOUR: i64 = 60 * 60;
 const PAYMENT_RECEIVED: &str = "Payment received.";
 const CHECKOUT_URL: &str = "https://checkout.test/";
@@ -26,8 +28,10 @@ struct Visitor {
     browser: Browser,
     user_id: UserId,
     email: String,
-    cell: u8,
+    cell: u32,
     landed: Option<String>,
+    registrations: u32,
+    arrivals: u32,
 }
 
 #[sqlx::test]
@@ -50,19 +54,9 @@ async fn every_sign_in_handoff_state_and_event_behaves_as_declared(db: PgPool) {
                 });
                 continue;
             }
-            let cell = (row * 16 + column) as u8;
+            let cell = u32::try_from(row * 16 + column).unwrap();
             let mut visitor = Visitor::arrange(&app, &assets, cell, from).await;
-            visitor.landed = None;
-            let accepted = visitor.apply(event).await;
-            let (actual, page) = visitor.observe().await;
-            let mut broken = Vec::new();
-            if !visitor.went_where_chosen(from, event) {
-                broken.push(GOES_WHERE_CHOSEN);
-            }
-            let notice = page.is_some_and(|body| body.contains(PAYMENT_RECEIVED));
-            if notice != (actual == S::AwaitingPayment) {
-                broken.push(NOTICE_ONLY_WHILE_AWAITING);
-            }
+            let (actual, accepted, broken) = visitor.step(from, event).await;
             cells.push(CellResult {
                 from,
                 event,
@@ -80,16 +74,37 @@ async fn every_sign_in_handoff_state_and_event_behaves_as_declared(db: PgPool) {
 }
 
 impl Visitor {
-    async fn arrange(app: &App, assets: &AssetBundle, cell: u8, from: HandoffState) -> Self {
+    async fn step(
+        &mut self,
+        from: HandoffState,
+        event: HandoffEvent,
+    ) -> (HandoffState, bool, Vec<&'static str>) {
+        self.landed = None;
+        let accepted = self.apply(event).await;
+        let (actual, page) = self.observe().await;
+        let mut broken = Vec::new();
+        if !self.went_where_chosen(from, event) {
+            broken.push(GOES_WHERE_CHOSEN);
+        }
+        let notice = page.is_some_and(|body| body.contains(PAYMENT_RECEIVED));
+        if notice != (actual == S::AwaitingPayment) {
+            broken.push(NOTICE_ONLY_WHILE_AWAITING);
+        }
+        (actual, accepted, broken)
+    }
+
+    async fn arrange(app: &App, assets: &AssetBundle, cell: u32, from: HandoffState) -> Self {
         let email = format!("handoff-{cell}@example.test");
         let user = active_user(&email, &app.db).await;
         let mut visitor = Self {
             app: app.clone(),
-            browser: Browser::new(app, assets, [198, 51, 143, cell]),
+            browser: Browser::new(app, assets, (0x0d00_0000 + cell).to_be_bytes()),
             user_id: user.id,
             email,
             cell,
             landed: None,
+            registrations: 0,
+            arrivals: 0,
         };
         let steps: &[HandoffEvent] = match from {
             S::SignedOut => &[],
@@ -122,6 +137,7 @@ impl Visitor {
                 true
             }
             E::ReturnsFromCheckout => {
+                self.ensure_customer().await;
                 let response = self.browser.get("/account/checkout/paid").await;
                 location(&response) == Some(AccountPage::Plan.path())
             }
@@ -147,7 +163,11 @@ impl Visitor {
     }
 
     async fn register(&mut self) -> bool {
-        let email = format!("registrant-{}@example.test", self.cell);
+        self.registrations += 1;
+        let email = format!(
+            "registrant-{}-{}@example.test",
+            self.cell, self.registrations
+        );
         let mut form = format!("name=Registrant&email={}", encoded(&email));
         if let Some((param, value)) = self.chosen().await {
             form.push_str(&format!("&{param}={value}"));
@@ -159,7 +179,32 @@ impl Visitor {
             return false;
         };
         let password = format!("password={TEST_PASSWORD}&confirm_password={TEST_PASSWORD}");
-        self.land(&purpose.path(&raw), &password).await
+        let landed = self.land(&purpose.path(&raw), &password).await;
+        if landed {
+            self.become_user(email).await;
+        }
+        landed
+    }
+
+    async fn ensure_customer(&self) {
+        sqlx::query!(
+            "INSERT INTO billing_customers (user_id, stripe_customer_id) VALUES ($1, 'cus_handoff_' || $1::int::text) ON CONFLICT (user_id) DO NOTHING",
+            self.user_id.get()
+        )
+        .execute(&self.app.db)
+        .await
+        .unwrap();
+    }
+
+    async fn become_user(&mut self, email: String) {
+        self.user_id = sqlx::query_scalar!(
+            r#"SELECT id AS "id: UserId" FROM users WHERE email = $1"#,
+            email
+        )
+        .fetch_one(&self.app.db)
+        .await
+        .unwrap();
+        self.email = email;
     }
 
     async fn land(&mut self, path: &str, form: &str) -> bool {
@@ -177,7 +222,8 @@ impl Visitor {
         .await
         .unwrap()
         .unwrap_or_else(|| "cus_nobody".to_string());
-        let body = created_event(self.cell, &customer);
+        self.arrivals += 1;
+        let body = created_event(&format!("{}_{}", self.cell, self.arrivals), &customer);
         let delivered = deliver_webhook(&mut self.browser, &body, WEBHOOK_SECRET).await;
         let page = self.browser.get(&AccountPage::Plan.path()).await;
         delivered == StatusCode::OK && page.status() == StatusCode::OK
@@ -243,12 +289,12 @@ fn encoded(value: &str) -> String {
     value.replace('@', "%40")
 }
 
-fn created_event(cell: u8, customer: &str) -> String {
+fn created_event(suffix: &str, customer: &str) -> String {
     json!({
-        "id": format!("evt_handoff_{cell}"), "object": "event", "type": "customer.subscription.created",
+        "id": format!("evt_handoff_{suffix}"), "object": "event", "type": "customer.subscription.created",
         "created": 1_800_000_000,
         "data": { "object": {
-            "id": format!("sub_handoff_{cell}"), "object": "subscription", "customer": customer,
+            "id": format!("sub_handoff_{suffix}"), "object": "subscription", "customer": customer,
             "status": "active", "cancel_at_period_end": false, "cancel_at": null,
             "current_period_end": 1_900_000_000,
             "items": { "data": [{ "price": { "id": "price_pro" }, "current_period_end": 1_900_000_000 }] },

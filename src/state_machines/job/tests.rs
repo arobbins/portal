@@ -9,14 +9,18 @@ use crate::env::{App, Clock};
 use crate::jobs::{Handler, Job, JobError, Worker, delete_old_failed_jobs, enqueue};
 use crate::state_machines::{CellResult, failures, write_results};
 
+mod walk;
+
 static SUCCEED: AtomicBool = AtomicBool::new(true);
 static RUNS: AtomicUsize = AtomicUsize::new(0);
+static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[derive(Serialize, Deserialize)]
 struct Scripted {}
 
 impl Job for Scripted {
     const KIND: &'static str = "send_email";
+    const MAX_ATTEMPTS: i32 = 2;
 
     async fn run(self, _app: &App) -> Result<(), JobError> {
         RUNS.fetch_add(1, Ordering::SeqCst);
@@ -46,6 +50,7 @@ struct Bench {
 
 #[sqlx::test]
 async fn every_job_state_and_event_behaves_as_declared(db: PgPool) {
+    let _one_at_a_time = ONE_AT_A_TIME.lock().await;
     let app = App::for_tests(db.clone());
     let mut cells = Vec::new();
     for &from in JOB.states {
@@ -80,33 +85,47 @@ async fn run_cell(
         .execute(&app.db)
         .await
         .unwrap();
-    let mut bench = Bench {
-        app: app.clone(),
-        worker: Worker::new(app.clone(), vec![Handler::of::<Scripted>()]),
-        enqueued: false,
-    };
+    let mut bench = Bench::new(app);
     bench.arrange(from).await;
-    let runs_before = RUNS.load(Ordering::SeqCst);
-    let accepted = bench.apply(event).await;
-    let runs = RUNS.load(Ordering::SeqCst) - runs_before;
-    let row = bench.row().await;
-    let state = bench.state(row.as_ref());
-    let mut broken = Vec::new();
-    let polled = matches!(event, E::RunSucceeds | E::RunFails);
-    let runnable = matches!(from, S::Queued | S::LastAttempt);
-    if runs != usize::from(polled && runnable) {
-        broken.push(RUNS_ONLY_WHEN_DUE);
-    }
-    if let Some(row) = &row {
-        let settled_failure = event == E::RunFails && matches!(state, S::Waiting | S::Failed);
-        if settled_failure && (!row.has_error || row.held) {
-            broken.push(FAILURES_ARE_KEPT);
-        }
-        if row.attempts > row.max_attempts {
-            broken.push(NEVER_PAST_ITS_ATTEMPTS);
+    bench.step(from, event).await
+}
+
+impl Bench {
+    fn new(app: &App) -> Self {
+        Self {
+            app: app.clone(),
+            worker: Worker::new(app.clone(), vec![Handler::of::<Scripted>()]),
+            enqueued: false,
         }
     }
-    (Some(state), accepted, broken)
+
+    async fn step(
+        &mut self,
+        from: JobState,
+        event: JobEvent,
+    ) -> (Option<JobState>, bool, Vec<&'static str>) {
+        let runs_before = RUNS.load(Ordering::SeqCst);
+        let accepted = self.apply(event).await;
+        let runs = RUNS.load(Ordering::SeqCst) - runs_before;
+        let row = self.row().await;
+        let state = self.state(row.as_ref());
+        let mut broken = Vec::new();
+        let polled = matches!(event, E::RunSucceeds | E::RunFails);
+        let runnable = matches!(from, S::Queued | S::LastAttempt);
+        if runs != usize::from(polled && runnable) {
+            broken.push(RUNS_ONLY_WHEN_DUE);
+        }
+        if let Some(row) = &row {
+            let settled_failure = event == E::RunFails && matches!(state, S::Waiting | S::Failed);
+            if settled_failure && (!row.has_error || row.held) {
+                broken.push(FAILURES_ARE_KEPT);
+            }
+            if row.attempts > row.max_attempts {
+                broken.push(NEVER_PAST_ITS_ATTEMPTS);
+            }
+        }
+        (Some(state), accepted, broken)
+    }
 }
 
 impl Bench {

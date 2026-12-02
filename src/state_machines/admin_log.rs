@@ -4,6 +4,7 @@ use super::{Expect, Labeled, Machine, Writer};
 pub enum LogState {
     Nothing,
     Logged,
+    LoggedAdmin,
     AccountGone,
 }
 
@@ -23,7 +24,7 @@ use LogState as S;
 pub const ADMIN_LOG: Machine<LogState, LogEvent> = Machine {
     name: "Admin log",
     summary: "What the admin log holds about one account: an entry for every admin action and role change, kept forever, even after the account or the admin is deleted.",
-    states: &[S::Nothing, S::Logged, S::AccountGone],
+    states: &[S::Nothing, S::Logged, S::LoggedAdmin, S::AccountGone],
     terminal: &[],
     events: &[
         E::AdminActs,
@@ -62,7 +63,9 @@ pub fn expect(from: LogState, event: LogEvent) -> Expect<LogState> {
     match (from, event) {
         (S::AccountGone, E::ActingAdminLeaves | E::CleanupYearsLater) => Refused,
         (S::AccountGone, _) => Unreachable(GONE),
-        (_, E::AdminActs | E::ConsoleGrantsAdmin) => Moves(S::Logged),
+        (S::LoggedAdmin, _) => Refused,
+        (_, E::AdminActs) => Moves(S::Logged),
+        (_, E::ConsoleGrantsAdmin) => Moves(S::LoggedAdmin),
         (_, E::AdminDeletesAccount) => Moves(S::AccountGone),
         (_, E::AdminChangesNothing | E::ActingAdminLeaves | E::CleanupYearsLater) => Refused,
     }
@@ -73,6 +76,7 @@ impl Labeled for LogState {
         match self {
             S::Nothing => "nothing",
             S::Logged => "logged",
+            S::LoggedAdmin => "logged_admin",
             S::AccountGone => "account_gone",
         }
     }
@@ -81,6 +85,7 @@ impl Labeled for LogState {
         match self {
             S::Nothing => "Nothing logged",
             S::Logged => "Entries logged",
+            S::LoggedAdmin => "Entries logged, now an admin",
             S::AccountGone => "Entries, account deleted",
         }
     }

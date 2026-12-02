@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM admin_log",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "f872bd2962d122b0bf9d6478360418724f5ccb9f2a66d8bb6ba3f17fedf1b6bc"
+}

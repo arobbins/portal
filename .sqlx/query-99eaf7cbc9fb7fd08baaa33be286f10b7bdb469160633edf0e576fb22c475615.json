@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM rate_limit_hits WHERE bucket IN ('authorization_starts_by_ip', 'token_requests_by_client_and_ip', 'token_requests_by_ip', 'password_submissions_by_ip', 'email_requests_by_ip', 'emails_to_address', 'security_emails_to_address', 'api_calls_by_app')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "99eaf7cbc9fb7fd08baaa33be286f10b7bdb469160633edf0e576fb22c475615"
+}

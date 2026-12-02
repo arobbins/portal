@@ -5,6 +5,8 @@ mod postmark;
 mod reader;
 mod stripe;
 mod urls;
+#[cfg(test)]
+mod walks;
 
 use std::env;
 use std::path::PathBuf;
@@ -23,6 +25,8 @@ use postmark::{parse_postmark_api, parse_postmark_webhook};
 use reader::Reader;
 use stripe::parse_stripe;
 use urls::{SiteAddress, parse_app_base_url, parse_dev_tools_origin};
+#[cfg(test)]
+pub use walks::state_machine_walks;
 
 const MAIL_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_JOB_WORKERS: usize = 2;

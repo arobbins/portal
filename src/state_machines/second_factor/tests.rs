@@ -12,6 +12,8 @@ use crate::two_factor::actions::{EnableTwoFactor, enable_two_factor};
 use crate::two_factor::codes::{code_at, new_secret};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const CODE_PAGE: &str = "/login/two-factor";
 
 struct Visitor {
@@ -55,36 +57,62 @@ async fn run_cell(
     event: SecondFactorEvent,
 ) -> (SecondFactorState, bool, Vec<&'static str>) {
     let email = format!("second-factor-{row}-{column}@example.test");
-    let user = active_user(&email, &app.db).await;
-    let secret = new_secret();
-    let now = app.clock.now().unix_timestamp();
-    let input = EnableTwoFactor {
-        secret: secret.clone(),
-        code: code_at(&secret, now),
-        current_password: TEST_PASSWORD.to_string(),
-    };
-    let ip = std::net::IpAddr::from([198, 51, 161, (row * 16 + column) as u8]);
-    let recovery = enable_two_factor(&app.env(Some(ip)), &Caller::browser(user), &input, None)
-        .await
-        .unwrap()
-        .unwrap();
-    let mut visitor = Visitor {
-        browser: Browser::new(app, assets, [198, 51, 160, (row * 16 + column) as u8]),
+    let cell = u8::try_from(row * 16 + column).unwrap();
+    let mut visitor = Visitor::enrolled(
+        app,
+        assets,
         email,
-        secret,
-        recovery,
-        last_code: None,
-    };
-    visitor.browser.minutes += 1;
+        [198, 51, 160, cell],
+        [198, 51, 161, cell],
+    )
+    .await;
     visitor.arrange(from).await;
-
-    let accepted = visitor.apply(event).await;
-    let seen = visitor.look().await;
-    let broken = visitor.broken_rules(from, event, accepted, seen).await;
-    (seen, accepted, broken)
+    visitor.step(from, event).await
 }
 
 impl Visitor {
+    async fn enrolled(
+        app: &App,
+        assets: &AssetBundle,
+        email: String,
+        browser_ip: [u8; 4],
+        enable_ip: [u8; 4],
+    ) -> Self {
+        let user = active_user(&email, &app.db).await;
+        let secret = new_secret();
+        let now = app.clock.now().unix_timestamp();
+        let input = EnableTwoFactor {
+            secret: secret.clone(),
+            code: code_at(&secret, now),
+            current_password: TEST_PASSWORD.to_string(),
+        };
+        let env = app.env(Some(std::net::IpAddr::from(enable_ip)));
+        let recovery = enable_two_factor(&env, &Caller::browser(user), &input, None)
+            .await
+            .unwrap()
+            .unwrap();
+        let mut visitor = Self {
+            browser: Browser::new(app, assets, browser_ip),
+            email,
+            secret,
+            recovery,
+            last_code: None,
+        };
+        visitor.browser.minutes += 1;
+        visitor
+    }
+
+    async fn step(
+        &mut self,
+        from: SecondFactorState,
+        event: SecondFactorEvent,
+    ) -> (SecondFactorState, bool, Vec<&'static str>) {
+        let accepted = self.apply(event).await;
+        let seen = self.look().await;
+        let broken = self.broken_rules(from, event, accepted, seen).await;
+        (seen, accepted, broken)
+    }
+
     async fn arrange(&mut self, from: SecondFactorState) {
         if from != S::SignedOut {
             assert!(self.enter_password().await, "arranging {}", self.email);
@@ -106,7 +134,11 @@ impl Visitor {
             }
             E::RecoveryCode => {
                 let code = self.recovery[0].clone();
-                self.enter_code(&code).await
+                let accepted = self.enter_code(&code).await;
+                if accepted {
+                    self.recovery.remove(0);
+                }
+                accepted
             }
             E::WrongCode => self.enter_code("000000").await,
             E::RightCodeLate => {

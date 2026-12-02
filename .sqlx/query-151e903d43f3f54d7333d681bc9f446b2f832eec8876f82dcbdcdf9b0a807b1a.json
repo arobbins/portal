@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE admin_log SET created_at = created_at - interval '5 years' WHERE target_public_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "151e903d43f3f54d7333d681bc9f446b2f832eec8876f82dcbdcdf9b0a807b1a"
+}

@@ -36,6 +36,7 @@ pub mod subscription;
 pub mod terms_record;
 pub mod testing;
 pub mod two_factor;
+pub mod walk;
 
 pub trait Labeled: Copy + Eq + Debug + 'static {
     fn id(self) -> &'static str;

@@ -103,11 +103,26 @@ def check_writers(machine):
 def load_machines():
     machines = {}
     for path in sorted(RESULTS.rglob("*.json")):
+        if path.parent.name == "walks":
+            continue
         machine = json.loads(path.read_text())
         machine["tested_at"] = datetime.fromtimestamp(path.stat().st_mtime).strftime("%b %-d, %Y at %H:%M")
         machine["writes"] = check_writers(machine)
         machines[machine["name"]] = machine
+    for path in sorted((RESULTS / "walks").glob("*.json")):
+        walk = json.loads(path.read_text())
+        if walk["name"] in machines:
+            machines[walk["name"]]["walk"] = walk
     return machines
+
+
+def walk_line(machine):
+    walk = machine.get("walk")
+    if not walk:
+        return ""
+    return (f'<p class="meta">Random walks: {walk["walks"]} walks, {walk["steps"]} steps, '
+            f'{walk["covered"]} of {walk["reachable"]} possible moves taken (seed <code>{walk["seed"]}</code>, '
+            f'<code>{html.escape(walk["test"])}</code>)</p>')
 
 
 def counts(machine):
@@ -243,6 +258,7 @@ def machine_section(machine):
   <h2>{html.escape(machine['name'])}</h2>
   <p class="summary">{html.escape(machine['summary'])}</p>
   <p class="meta">Tested {machine['tested_at']} by <code>{html.escape(machine.get('tested_by') or 'cargo test state_machines::' + slug(machine['name']).replace('-', '_'))}</code></p>
+  {walk_line(machine)}
   <div class="stats">{stats}</div>
   <h3>Diagram</h3>
   <div class="diagram"><pre class="mermaid">{html.escape(diagram(machine))}</pre></div>

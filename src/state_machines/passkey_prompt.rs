@@ -6,6 +6,8 @@ pub enum PromptState {
     Snoozed,
     Declined,
     HasPasskey,
+    HasPasskeySnoozed,
+    HasPasskeyDeclined,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,7 +27,14 @@ use PromptState as S;
 pub const PASSKEY_PROMPT: Machine<PromptState, PromptEvent> = Machine {
     name: "Passkey prompt",
     summary: "Whether a password sign-in offers to add a passkey: until the person adds one, says \"Not now\" (30 days) or \"Don't ask again\".",
-    states: &[S::Due, S::Snoozed, S::Declined, S::HasPasskey],
+    states: &[
+        S::Due,
+        S::Snoozed,
+        S::Declined,
+        S::HasPasskey,
+        S::HasPasskeySnoozed,
+        S::HasPasskeyDeclined,
+    ],
     terminal: &[],
     events: &[
         E::SignIn,
@@ -93,9 +102,13 @@ pub fn expect(from: PromptState, event: PromptEvent) -> Expect<PromptState> {
         (S::Due, E::PickNotNow) => Moves(S::Snoozed),
         (S::Due, E::PickNeverAsk) => Moves(S::Declined),
         (S::Snoozed, E::ThirtyDaysPass) => Moves(S::Due),
+        (S::HasPasskeySnoozed, E::ThirtyDaysPass) => Moves(S::HasPasskey),
+        (S::Due, E::AddPasskey) => Moves(S::HasPasskey),
+        (S::Snoozed, E::AddPasskey) => Moves(S::HasPasskeySnoozed),
+        (S::Declined, E::AddPasskey) => Moves(S::HasPasskeyDeclined),
         (S::HasPasskey, E::RemovePasskey) => Moves(S::Due),
-        (S::HasPasskey, E::AddPasskey) => Refused,
-        (_, E::AddPasskey) => Moves(S::HasPasskey),
+        (S::HasPasskeySnoozed, E::RemovePasskey) => Moves(S::Snoozed),
+        (S::HasPasskeyDeclined, E::RemovePasskey) => Moves(S::Declined),
         (_, E::RemovePasskey) => Unreachable(NO_PASSKEY),
         _ => Refused,
     }
@@ -108,6 +121,8 @@ impl Labeled for PromptState {
             S::Snoozed => "snoozed",
             S::Declined => "declined",
             S::HasPasskey => "has_passkey",
+            S::HasPasskeySnoozed => "has_passkey_snoozed",
+            S::HasPasskeyDeclined => "has_passkey_declined",
         }
     }
 
@@ -117,6 +132,8 @@ impl Labeled for PromptState {
             S::Snoozed => "Snoozed for 30 days",
             S::Declined => "Declined for good",
             S::HasPasskey => "Has a passkey",
+            S::HasPasskeySnoozed => "Has a passkey, snoozed before",
+            S::HasPasskeyDeclined => "Has a passkey, declined before",
         }
     }
 }
@@ -141,7 +158,7 @@ impl Labeled for PromptEvent {
             E::PickNeverAsk => "Picks \"Don't ask again\"",
             E::ThirtyDaysPass => "The snooze runs out",
             E::AddPasskey => "Adds a passkey",
-            E::RemovePasskey => "Removes the passkey",
+            E::RemovePasskey => "Removes every passkey",
             E::ResetPassword => "Signs in through a reset link",
         }
     }

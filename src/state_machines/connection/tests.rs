@@ -24,6 +24,8 @@ use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::model::User;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const SCOPES: &[ApiScope] = &[ApiScope::ProfileRead];
 const NEW_PASSWORD: &str = "another-strong-password";
 
@@ -48,6 +50,7 @@ struct Linked {
     client_id: String,
     tokens: Option<Tokens>,
     replaced: Option<Tokens>,
+    password: &'static str,
 }
 
 #[sqlx::test]
@@ -70,16 +73,9 @@ async fn every_connection_state_and_event_behaves_as_declared(db: PgPool) {
                 });
                 continue;
             }
-            let cell = (row * 16 + column) as u8;
+            let cell = u32::try_from(row * 16 + column).unwrap();
             let mut connected = Linked::arrange(&app, &assets, &admin, cell, from).await;
-            let before = connected.counts().await;
-            let old = connected.tokens.clone();
-            let accepted = connected.apply(event).await;
-            let actual = connected.state().await;
-            let after = connected.counts().await;
-            let broken = connected
-                .broken_rules(from, event, actual, (before, after), old)
-                .await;
+            let (actual, accepted, broken) = connected.step(from, event).await;
             cells.push(CellResult {
                 from,
                 event,
@@ -97,11 +93,27 @@ async fn every_connection_state_and_event_behaves_as_declared(db: PgPool) {
 }
 
 impl Linked {
+    async fn step(
+        &mut self,
+        from: ConnectionState,
+        event: ConnectionEvent,
+    ) -> (ConnectionState, bool, Vec<&'static str>) {
+        let before = self.counts().await;
+        let old = self.tokens.clone();
+        let accepted = self.apply(event).await;
+        let actual = self.state().await;
+        let after = self.counts().await;
+        let broken = self
+            .broken_rules(from, event, actual, (before, after), old)
+            .await;
+        (actual, accepted, broken)
+    }
+
     async fn arrange(
         app: &App,
         assets: &AssetBundle,
         admin: &Caller,
-        cell: u8,
+        cell: u32,
         from: ConnectionState,
     ) -> Self {
         let email = format!("connector-{cell}@example.test");
@@ -110,11 +122,12 @@ impl Linked {
         let mut connected = Self {
             app: app.clone(),
             admin: admin.clone(),
-            browser: Browser::new(app, assets, [198, 51, 142, cell]),
+            browser: Browser::new(app, assets, (0x0f00_0000 + cell).to_be_bytes()),
             user,
             client_id: test_client(&app.db).await,
             tokens: None,
             replaced: None,
+            password: TEST_PASSWORD,
         };
         assert!(connected.browser.sign_in(&email, TEST_PASSWORD).await);
         let steps: &[ConnectionEvent] = match from {
@@ -122,6 +135,9 @@ impl Linked {
             S::Connected => &[E::Connect],
             S::Suspended => &[E::Connect, E::Refresh, E::AdminDisables],
             S::Disconnected => &[E::Connect, E::OwnerDisconnects],
+            S::NoneSuspended => &[E::AdminDisables],
+            S::DisconnectedSuspended => &[E::Connect, E::OwnerDisconnects, E::AdminDisables],
+            S::AccountGone => &[E::AccountDeleted],
         };
         for &step in steps {
             assert!(connected.apply(step).await, "arranging {email}: {step:?}");
@@ -168,7 +184,7 @@ impl Linked {
         let Some(request) = param_of(location(&started).as_deref(), "request") else {
             return false;
         };
-        let form = approve_form(&request, SCOPES, TEST_PASSWORD);
+        let form = approve_form(&request, SCOPES, self.password);
         let approved = self.browser.post(OAUTH_AUTHORIZE_PATH, &form).await;
         let Some(code) = param_of(location(&approved).as_deref(), "code") else {
             return false;
@@ -207,7 +223,11 @@ impl Linked {
             return false;
         };
         let form = format!("password={NEW_PASSWORD}&confirm_password={NEW_PASSWORD}");
-        self.browser.post(&path, &form).await.status() == StatusCode::SEE_OTHER
+        let reset = self.browser.post(&path, &form).await.status() == StatusCode::SEE_OTHER;
+        if reset {
+            self.password = NEW_PASSWORD;
+        }
+        reset
     }
 
     async fn admin_acts(&self, event: ConnectionEvent) -> bool {
@@ -236,18 +256,24 @@ impl Linked {
     }
 
     async fn state(&self) -> ConnectionState {
-        let disabled = sqlx::query_scalar!(
+        let disabled: Option<bool> = sqlx::query_scalar!(
             r#"SELECT disabled_at IS NOT NULL AS "disabled!" FROM users WHERE id = $1"#,
             self.user.id.get()
         )
         .fetch_optional(&self.app.db)
         .await
         .unwrap();
-        match (self.public_id().await, disabled) {
-            (Some(_), Some(true)) => S::Suspended,
-            (Some(_), _) => S::Connected,
-            (None, _) if self.tokens.is_some() => S::Disconnected,
-            (None, _) => S::None,
+        if disabled.is_none() {
+            return S::AccountGone;
+        }
+        let disabled = disabled == Some(true);
+        match (self.public_id().await, self.tokens.is_some(), disabled) {
+            (Some(_), _, true) => S::Suspended,
+            (Some(_), _, false) => S::Connected,
+            (None, true, true) => S::DisconnectedSuspended,
+            (None, true, false) => S::Disconnected,
+            (None, false, true) => S::NoneSuspended,
+            (None, false, false) => S::None,
         }
     }
 
@@ -363,7 +389,8 @@ fn recorded_as_declared(
         event,
         E::ReuseRefreshToken | E::AppRevokes | E::OwnerDisconnects
     );
-    let ended = by_app_or_owner && from != actual && actual == S::Disconnected;
+    let disconnected = matches!(actual, S::Disconnected | S::DisconnectedSuspended);
+    let ended = by_app_or_owner && from != actual && disconnected;
     after.connected - before.connected == i64::from(connected)
         && after.disconnected - before.disconnected == i64::from(ended)
         && (after.emails > before.emails) == connected

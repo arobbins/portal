@@ -5,7 +5,9 @@ pub enum RequestState {
     New,
     Pending,
     Approved,
+    ApprovedIdle,
     Dead,
+    DeadApproved,
     Gone,
 }
 
@@ -28,7 +30,15 @@ use RequestState as S;
 pub const AUTHORIZATION_REQUEST: Machine<RequestState, RequestEvent> = Machine {
     name: "Authorization request",
     summary: "One app's request to connect to an account: started by the app, approved or denied by the signed-in owner, and used once for its code.",
-    states: &[S::New, S::Pending, S::Approved, S::Dead, S::Gone],
+    states: &[
+        S::New,
+        S::Pending,
+        S::Approved,
+        S::ApprovedIdle,
+        S::Dead,
+        S::DeadApproved,
+        S::Gone,
+    ],
     terminal: &[S::Gone],
     events: &[
         E::Start,
@@ -115,13 +125,18 @@ const fn writer(
 
 pub fn expect(from: RequestState, event: RequestEvent) -> Expect<RequestState> {
     use Expect::{Moves, Refused};
+    let holds_code = matches!(from, S::Approved | S::ApprovedIdle | S::DeadApproved);
     match (from, event) {
         (S::New, E::Start) => Moves(S::Pending),
         (S::Pending, E::Approve) => Moves(S::Approved),
-        (S::Pending, E::Deny)
-        | (S::Approved, E::ExchangeCode | E::ApproveAnotherRequest)
-        | (S::Dead, E::Cleanup) => Moves(S::Gone),
-        (S::Pending | S::Approved, E::WaitElevenMinutes) => Moves(S::Dead),
+        (_, E::ExchangeCode | E::ApproveAnotherRequest) if holds_code => Moves(S::Gone),
+        (S::Pending, E::Deny) | (S::Dead | S::DeadApproved, E::Cleanup) => Moves(S::Gone),
+        (S::Pending, E::WaitElevenMinutes) => Moves(S::Dead),
+        (S::Approved, E::ReturnsAfterEightMinutes) => Moves(S::ApprovedIdle),
+        (S::Approved, E::WaitElevenMinutes)
+        | (S::ApprovedIdle, E::WaitElevenMinutes | E::ReturnsAfterEightMinutes) => {
+            Moves(S::DeadApproved)
+        }
         _ => Refused,
     }
 }
@@ -132,7 +147,9 @@ impl Labeled for RequestState {
             S::New => "new",
             S::Pending => "pending",
             S::Approved => "approved",
+            S::ApprovedIdle => "approved_idle",
             S::Dead => "dead",
+            S::DeadApproved => "dead_approved",
             S::Gone => "gone",
         }
     }
@@ -142,7 +159,9 @@ impl Labeled for RequestState {
             S::New => "Not started",
             S::Pending => "Waiting for the owner",
             S::Approved => "Approved, code issued",
+            S::ApprovedIdle => "Approved, idle 8 minutes",
             S::Dead => "Idle 10 minutes",
+            S::DeadApproved => "Idle 10 minutes, code unused",
             S::Gone => "Gone",
         }
     }

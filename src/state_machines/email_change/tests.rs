@@ -22,6 +22,8 @@ use crate::user::model::User;
 use crate::user::queries::{query_get_user_by_email, query_get_user_by_id};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const NEW_PASSWORD: &str = "another-strong-password";
 const PURPOSE: TokenPurpose = TokenPurpose::EmailChange;
 
@@ -34,6 +36,8 @@ struct Mover {
     link: Option<String>,
     pending: Option<String>,
     requests: usize,
+    baseline: String,
+    password: &'static str,
 }
 
 #[sqlx::test]
@@ -76,7 +80,7 @@ impl Mover {
             .execute(&app.db)
             .await
             .unwrap();
-        let email = format!("mover-{}@example.test", ip[3]);
+        let email = format!("mover-{}@example.test", u32::from_be_bytes(ip));
         let mut mover = Self {
             app: app.clone(),
             admin: admin.clone(),
@@ -86,12 +90,20 @@ impl Mover {
             link: None,
             pending: None,
             requests: 0,
+            baseline: email.clone(),
+            password: TEST_PASSWORD,
         };
         if from != S::Unchanged {
             assert!(mover.apply(E::Request).await, "requesting for {email}");
         }
+        if from == S::PendingTaken {
+            mover.apply(E::AddressTakenFirst).await;
+        }
         if from == S::Changed {
             assert!(mover.apply(E::Confirm).await, "confirming for {email}");
+        }
+        if from == S::Disabled {
+            assert!(mover.apply(E::AdminDisables).await, "disabling {email}");
         }
         assert_eq!(mover.state().await, from, "arranging {email}");
         mover
@@ -118,7 +130,7 @@ impl Mover {
                 broken.push(NEWEST_LINK_ONLY);
             }
         }
-        if event == E::RequestTakenAddress && !accepted {
+        if event == E::RequestTakenAddress && !accepted && state != S::Disabled {
             broken.push(SAME_ANSWER_EITHER_WAY);
         }
         if event == E::Confirm && accepted {
@@ -150,10 +162,15 @@ impl Mover {
             E::Confirm => self.confirm().await,
             E::AddressTakenFirst => {
                 let address = self.pending.clone().unwrap_or_else(|| self.fresh_address("gone"));
-                if query_get_user_by_email(&address, &self.app.db).await.unwrap().is_none() {
+                let free = query_get_user_by_email(&address, &self.app.db)
+                    .await
+                    .unwrap()
+                    .is_none();
+                if free {
                     active_user(&address, &self.app.db).await;
                 }
-                self.confirm().await
+                let confirmed = self.confirm().await;
+                free && !confirmed
             }
             E::LinkExpires => {
                 sqlx::query!(
@@ -182,9 +199,10 @@ impl Mover {
         self.requests += 1;
         let input = ChangeEmail {
             new_email: address.to_string(),
-            current_password: TEST_PASSWORD.to_string(),
+            current_password: self.password.to_string(),
         };
         let caller = Caller::browser(Arc::new(self.current().await));
+        let caller_email = caller.user.email.clone();
         let accepted = request_email_change(&self.env(), &caller, &input, None)
             .await
             .unwrap()
@@ -192,6 +210,7 @@ impl Mover {
         let worker = Worker::new(self.app.clone(), vec![Handler::of::<EmailChangeJob>()]);
         while worker.run_next().await.unwrap() {}
         if let Some(link) = latest_link(PURPOSE, address, &self.app.db).await {
+            self.baseline = caller_email;
             self.link = Some(link);
             self.pending = Some(address.to_string());
         }
@@ -203,20 +222,24 @@ impl Mover {
         self.browser.post(&path, "").await.status() == StatusCode::SEE_OTHER
     }
 
-    async fn change_password(&self) -> bool {
+    async fn change_password(&mut self) -> bool {
         let input = ChangePassword {
-            current_password: TEST_PASSWORD.to_string(),
+            current_password: self.password.to_string(),
             password: NEW_PASSWORD.to_string(),
             confirm_password: NEW_PASSWORD.to_string(),
         };
         let caller = Caller::browser(Arc::new(self.current().await));
-        change_password(&self.env(), &caller, &input)
+        let accepted = change_password(&self.env(), &caller, &input)
             .await
             .unwrap()
-            .is_ok()
+            .is_ok();
+        if accepted {
+            self.password = NEW_PASSWORD;
+        }
+        accepted
     }
 
-    async fn reset_password(&self) -> bool {
+    async fn reset_password(&mut self) -> bool {
         let raw = random_base62(32);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
@@ -232,10 +255,15 @@ impl Mover {
             confirm_password: NEW_PASSWORD.to_string(),
             code: String::new(),
         };
-        set_password_from_link(&self.env(), TokenPurpose::PasswordReset, &raw, &input)
-            .await
-            .unwrap()
-            .is_ok()
+        let accepted =
+            set_password_from_link(&self.env(), TokenPurpose::PasswordReset, &raw, &input)
+                .await
+                .unwrap()
+                .is_ok();
+        if accepted {
+            self.password = NEW_PASSWORD;
+        }
+        accepted
     }
 
     async fn opening_keeps_the_link(&mut self) -> bool {
@@ -261,18 +289,25 @@ impl Mover {
     }
 
     async fn state(&self) -> ChangeState {
-        let live = sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM user_tokens WHERE user_id = $1 AND purpose = $2 AND expires_at > now()) AS "live!""#,
+        let current = self.current().await;
+        if current.disabled_at.is_some() {
+            return S::Disabled;
+        }
+        let live = sqlx::query!(
+            r#"SELECT EXISTS (SELECT 1 FROM users u WHERE u.email = t.payload) AS "taken!"
+            FROM user_tokens t WHERE t.user_id = $1 AND t.purpose = $2 AND t.expires_at > now()"#,
             self.user.id.get(),
             PURPOSE.as_str(),
         )
-        .fetch_one(&self.app.db)
+        .fetch_optional(&self.app.db)
         .await
-        .unwrap();
-        match (live, self.current().await.email == self.user.email) {
-            (true, _) => S::Pending,
-            (false, true) => S::Unchanged,
-            (false, false) => S::Changed,
+        .unwrap()
+        .map(|row| row.taken);
+        match (live, current.email == self.baseline) {
+            (Some(true), _) => S::PendingTaken,
+            (Some(false), _) => S::Pending,
+            (None, true) => S::Unchanged,
+            (None, false) => S::Changed,
         }
     }
 
@@ -284,7 +319,11 @@ impl Mover {
     }
 
     fn fresh_address(&self, kind: &str) -> String {
-        format!("{kind}-{}-{}@example.test", self.ip[3], self.requests)
+        format!(
+            "{kind}-{}-{}@example.test",
+            u32::from_be_bytes(self.ip),
+            self.requests
+        )
     }
 
     fn link_or_random(&self) -> String {

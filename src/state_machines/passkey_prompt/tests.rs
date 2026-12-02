@@ -11,6 +11,8 @@ use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const PROMPT_PAGE: &str = "/passkey-setup";
 const OTHER_PASSWORD: &str = "another-strong-password";
 
@@ -21,7 +23,7 @@ struct Person {
     user_id: UserId,
     email: String,
     password: &'static str,
-    cell: u8,
+    cell: u32,
     sign_ins: u8,
     reset_landing: Option<String>,
 }
@@ -45,14 +47,9 @@ async fn every_passkey_prompt_state_and_event_behaves_as_declared(db: PgPool) {
                 });
                 continue;
             }
-            let cell = (row * 16 + column) as u8;
+            let cell = u32::try_from(row * 16 + column).unwrap();
             let mut person = Person::arrange(&app, &assets, cell, from).await;
-            let events_before = person.prompt_events().await;
-            person.apply(event).await;
-            let actual = person.state().await;
-            let broken = person
-                .broken_rules(from, event, actual, events_before)
-                .await;
+            let (actual, broken) = person.step(from, event).await;
             cells.push(CellResult {
                 from,
                 event,
@@ -70,13 +67,25 @@ async fn every_passkey_prompt_state_and_event_behaves_as_declared(db: PgPool) {
 }
 
 impl Person {
-    async fn arrange(app: &App, assets: &AssetBundle, cell: u8, from: PromptState) -> Self {
+    async fn step(
+        &mut self,
+        from: PromptState,
+        event: PromptEvent,
+    ) -> (PromptState, Vec<&'static str>) {
+        let events_before = self.prompt_events().await;
+        self.apply(event).await;
+        let actual = self.state().await;
+        let broken = self.broken_rules(from, event, actual, events_before).await;
+        (actual, broken)
+    }
+
+    async fn arrange(app: &App, assets: &AssetBundle, cell: u32, from: PromptState) -> Self {
         let email = format!("prompted-{cell}@example.test");
         let user = active_user(&email, &app.db).await;
         let mut person = Self {
             app: app.clone(),
             assets: assets.clone(),
-            browser: Browser::new(app, assets, [198, 51, 110, cell]),
+            browser: Browser::new(app, assets, (0x0c00_0000 + cell * 256).to_be_bytes()),
             user_id: user.id,
             email,
             password: TEST_PASSWORD,
@@ -90,6 +99,14 @@ impl Person {
             S::Snoozed => person.apply(E::PickNotNow).await,
             S::Declined => person.apply(E::PickNeverAsk).await,
             S::HasPasskey => person.apply(E::AddPasskey).await,
+            S::HasPasskeySnoozed => {
+                person.apply(E::PickNotNow).await;
+                person.apply(E::AddPasskey).await;
+            }
+            S::HasPasskeyDeclined => {
+                person.apply(E::PickNeverAsk).await;
+                person.apply(E::AddPasskey).await;
+            }
         }
         assert_eq!(person.state().await, from, "arranging {}", person.email);
         person
@@ -160,7 +177,7 @@ impl Person {
 
     async fn sign_in(&mut self) -> String {
         self.sign_ins += 1;
-        let ip = [198, 51, 111 + self.sign_ins, self.cell];
+        let ip = (0x0c00_0000 + self.cell * 256 + u32::from(self.sign_ins)).to_be_bytes();
         self.browser = Browser::new(&self.app, &self.assets, ip);
         let form = format!(
             "email={}&password={}",
@@ -173,16 +190,18 @@ impl Person {
     }
 
     async fn remove_passkey(&mut self) {
-        let id = sqlx::query_scalar!(
+        let ids = sqlx::query_scalar!(
             "SELECT public_id FROM user_passkeys WHERE user_id = $1",
             self.user_id.get()
         )
-        .fetch_one(&self.app.db)
+        .fetch_all(&self.app.db)
         .await
         .unwrap();
-        let form = format!("id={id}&current_password={}", self.password);
-        let response = self.browser.post("/account/passkeys/remove", &form).await;
-        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        for id in ids {
+            let form = format!("id={id}&current_password={}", self.password);
+            let response = self.browser.post("/account/passkeys/remove", &form).await;
+            assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        }
     }
 
     async fn reset_password(&mut self) {
@@ -232,7 +251,9 @@ impl Person {
         .await
         .unwrap();
         match (row.has_passkey, row.declined, row.snoozed) {
-            (true, _, _) => S::HasPasskey,
+            (true, true, _) => S::HasPasskeyDeclined,
+            (true, false, true) => S::HasPasskeySnoozed,
+            (true, false, false) => S::HasPasskey,
             (false, true, _) => S::Declined,
             (false, false, true) => S::Snoozed,
             (false, false, false) => S::Due,

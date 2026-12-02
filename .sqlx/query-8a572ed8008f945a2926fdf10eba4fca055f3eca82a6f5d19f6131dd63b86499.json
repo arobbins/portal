@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO billing_customers (user_id, stripe_customer_id) VALUES ($1, 'cus_handoff_' || $1::int::text) ON CONFLICT (user_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8a572ed8008f945a2926fdf10eba4fca055f3eca82a6f5d19f6131dd63b86499"
+}

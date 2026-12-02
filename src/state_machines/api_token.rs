@@ -6,6 +6,7 @@ pub enum TokenState {
     Active,
     Suspended,
     Expired,
+    ExpiredSuspended,
     Deleted,
 }
 
@@ -29,7 +30,14 @@ use TokenState as S;
 pub const API_TOKEN: Machine<TokenState, TokenEvent> = Machine {
     name: "API token",
     summary: "Whether one API token gets into the API: from creation, through use, to expiry, revocation or its owner being disabled.",
-    states: &[S::New, S::Active, S::Suspended, S::Expired, S::Deleted],
+    states: &[
+        S::New,
+        S::Active,
+        S::Suspended,
+        S::Expired,
+        S::ExpiredSuspended,
+        S::Deleted,
+    ],
     terminal: &[S::Deleted],
     events: &[
         E::Create,
@@ -126,7 +134,7 @@ pub fn expect(from: TokenState, event: TokenEvent) -> Expect<TokenState> {
 
         (S::Suspended, E::Create | E::Revoke | E::ChangePassword) => Unreachable(NO_SESSION),
         (S::Suspended, E::AdminEnables) => Moves(S::Active),
-        (S::Suspended, E::Expires) => Moves(S::Expired),
+        (S::Suspended, E::Expires) => Moves(S::ExpiredSuspended),
         (S::Suspended, E::AccountDeleted) => Moves(S::Deleted),
         (S::Suspended, E::Use | E::PasswordReset | E::AdminDisables | E::CleanupAWeekLater) => {
             Refused
@@ -140,11 +148,21 @@ pub fn expect(from: TokenState, event: TokenEvent) -> Expect<TokenState> {
             | E::CleanupAWeekLater
             | E::AccountDeleted,
         ) => Moves(S::Deleted),
-        (S::Expired, E::Create | E::Use | E::AdminDisables | E::AdminEnables | E::Expires) => {
-            Refused
-        }
+        (S::Expired, E::AdminDisables) => Moves(S::ExpiredSuspended),
+        (S::Expired, E::Create | E::Use | E::AdminEnables | E::Expires) => Refused,
+
+        (S::ExpiredSuspended, event) => expect_expired_suspended(event),
 
         (S::Deleted, _) => Refused,
+    }
+}
+
+fn expect_expired_suspended(event: TokenEvent) -> Expect<TokenState> {
+    match event {
+        E::Create | E::Revoke | E::ChangePassword => Expect::Unreachable(NO_SESSION),
+        E::AdminEnables => Expect::Moves(S::Expired),
+        E::CleanupAWeekLater | E::AccountDeleted => Expect::Moves(S::Deleted),
+        E::Use | E::PasswordReset | E::AdminDisables | E::Expires => Expect::Refused,
     }
 }
 
@@ -155,6 +173,7 @@ impl Labeled for TokenState {
             S::Active => "active",
             S::Suspended => "suspended",
             S::Expired => "expired",
+            S::ExpiredSuspended => "expired_suspended",
             S::Deleted => "deleted",
         }
     }
@@ -165,6 +184,7 @@ impl Labeled for TokenState {
             S::Active => "Active",
             S::Suspended => "Owner disabled",
             S::Expired => "Expired",
+            S::ExpiredSuspended => "Expired, owner disabled",
             S::Deleted => "Deleted",
         }
     }

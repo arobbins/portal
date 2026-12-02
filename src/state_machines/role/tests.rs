@@ -7,13 +7,15 @@ use crate::action::Caller;
 use crate::admin::console::{Change, RoleOutcome, change_role};
 use crate::api::scope::ApiScope;
 use crate::auth::actions::{Register, finish_registrations, register};
-use crate::env::App;
+use crate::env::{App, Env};
 use crate::ids::ApiTokenId;
 use crate::permission::Permission;
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::model::{Role, User};
 use crate::user::queries::query_get_user_by_email;
 use crate::user::testing::active_user;
+
+mod walk;
 
 #[derive(Debug, Default)]
 struct Snapshot {
@@ -90,8 +92,13 @@ fn administers_only_as_admin(user: &Arc<User>) -> bool {
 }
 
 async fn run(app: &App, from: RoleState, event: RoleEvent, email: &str) -> Run {
+    arrange(from, email, &app.db).await;
+    apply(&app.env(None), event, email).await
+}
+
+async fn apply(env: &Env<'_>, event: RoleEvent, email: &str) -> Run {
+    let app = env.app;
     let db = &app.db;
-    arrange(from, email, db).await;
     let before = snapshot(email, db).await;
     let accepted = match event {
         E::Register => {
@@ -102,7 +109,7 @@ async fn run(app: &App, from: RoleState, event: RoleEvent, email: &str) -> Run {
                 email: email.to_string(),
                 time_zone: None,
             };
-            let accepted = register(&app.env(None), &input).await.unwrap().is_ok();
+            let accepted = register(env, &input).await.unwrap().is_ok();
             finish_registrations(app).await;
             accepted
         }

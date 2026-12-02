@@ -14,6 +14,8 @@ use crate::user::events::delete_old_events;
 use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 #[derive(Debug, PartialEq, Eq)]
 struct Entry {
     kind: String,
@@ -27,6 +29,7 @@ struct Owner {
     user_id: UserId,
     entry: Option<i64>,
     renames: usize,
+    ip: Option<std::net::IpAddr>,
 }
 
 #[sqlx::test]
@@ -53,27 +56,10 @@ async fn every_account_event_state_and_event_behaves_as_declared(db: PgPool) {
                 user_id: user.id,
                 entry: None,
                 renames: 0,
+                ip: None,
             };
             owner.arrange(from).await;
-            let before = owner.entry_row().await;
-            let (name_before, count_before) = owner.profile_and_count().await;
-            owner.apply(event).await;
-            let actual = owner.state().await;
-            let mut broken = Vec::new();
-            let after = owner.entry_row().await;
-            if before.is_some() && after.is_some() && before != after {
-                broken.push(NEVER_EDITED);
-            }
-            if matches!(event, E::ChangeSucceeds | E::ChangeFails) {
-                let (name_after, count_after) = owner.profile_and_count().await;
-                let changed = name_after != name_before;
-                if count_after - count_before != i64::from(changed) {
-                    broken.push(EXACTLY_WITH_ITS_CHANGE);
-                }
-            }
-            if matches!(actual, S::Recorded | S::PastRetention) && !owner.listed().await {
-                broken.push(SHOWN_TO_THE_OWNER);
-            }
+            let (actual, broken) = owner.step(event).await;
             cells.push(CellResult {
                 from,
                 event,
@@ -91,6 +77,29 @@ async fn every_account_event_state_and_event_behaves_as_declared(db: PgPool) {
 }
 
 impl Owner {
+    async fn step(&mut self, event: EventEvent) -> (EventState, Vec<&'static str>) {
+        let before = self.entry_row().await;
+        let (name_before, count_before) = self.profile_and_count().await;
+        self.apply(event).await;
+        let actual = self.state().await;
+        let mut broken = Vec::new();
+        let after = self.entry_row().await;
+        if before.is_some() && after.is_some() && before != after {
+            broken.push(NEVER_EDITED);
+        }
+        if matches!(event, E::ChangeSucceeds | E::ChangeFails) {
+            let (name_after, count_after) = self.profile_and_count().await;
+            let changed = name_after != name_before;
+            if count_after - count_before != i64::from(changed) {
+                broken.push(EXACTLY_WITH_ITS_CHANGE);
+            }
+        }
+        if matches!(actual, S::Recorded | S::PastRetention) && !self.listed().await {
+            broken.push(SHOWN_TO_THE_OWNER);
+        }
+        (actual, broken)
+    }
+
     async fn arrange(&mut self, from: EventState) {
         match from {
             S::None => {}
@@ -143,7 +152,7 @@ impl Owner {
                     current_password: TEST_PASSWORD.to_string(),
                 };
                 let caller = self.caller().await;
-                delete_account(&self.app.env(None), &caller, &input, None)
+                delete_account(&self.app.env(self.ip), &caller, &input, None)
                     .await
                     .unwrap()
                     .unwrap();
@@ -156,7 +165,7 @@ impl Owner {
             name: name.to_string(),
         };
         let caller = self.caller().await;
-        let _ = update_profile(&self.app.env(None), &caller, &input)
+        let _ = update_profile(&self.app.env(self.ip), &caller, &input)
             .await
             .unwrap();
     }
@@ -169,7 +178,7 @@ impl Owner {
             return false;
         };
         let caller = Caller::browser(Arc::new(user));
-        let activity = list_recent_activity(&self.app.env(None), &caller)
+        let activity = list_recent_activity(&self.app.env(self.ip), &caller)
             .await
             .unwrap()
             .unwrap();

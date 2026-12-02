@@ -9,6 +9,8 @@ use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const USERS_PAGE: &str = "/admin/users";
 const CONFIRM_PAGE: &str = "/admin/confirm";
 const NEW_PASSWORD: &str = "another-strong-password";
@@ -17,6 +19,7 @@ struct Admin {
     browser: Browser,
     db: PgPool,
     last_confirm_target: Option<String>,
+    password: &'static str,
 }
 
 struct Seen {
@@ -64,15 +67,26 @@ async fn run_cell(
         browser: Browser::new(app, assets, [198, 51, 100, (row * 16 + column) as u8]),
         db: app.db.clone(),
         last_confirm_target: None,
+        password: TEST_PASSWORD,
     };
     admin.arrange(from, &email).await;
-    let accepted = admin.apply(event, &email).await;
-    let seen = admin.look().await;
-    let broken = admin.broken_rules(from, event, accepted, &seen).await;
-    (Some(seen.state), accepted, broken)
+    let (state, accepted, broken) = admin.step(from, event, &email).await;
+    (Some(state), accepted, broken)
 }
 
 impl Admin {
+    async fn step(
+        &mut self,
+        from: UnlockState,
+        event: UnlockEvent,
+        email: &str,
+    ) -> (UnlockState, bool, Vec<&'static str>) {
+        let accepted = self.apply(event, email).await;
+        let seen = self.look().await;
+        let broken = self.broken_rules(from, event, accepted, &seen).await;
+        (seen.state, accepted, broken)
+    }
+
     async fn arrange(&mut self, from: UnlockState, email: &str) {
         let user = active_user(email, &self.db).await;
         change_role(&self.db, Change::Grant, &user.email)
@@ -88,8 +102,9 @@ impl Admin {
 
     async fn apply(&mut self, event: UnlockEvent, email: &str) -> bool {
         let db = self.db.clone();
+        let password = self.password;
         match event {
-            E::Confirm => self.confirm(TEST_PASSWORD).await,
+            E::Confirm => self.confirm(password).await,
             E::ConfirmWrongPassword => self.confirm("not-the-password").await,
             E::OpenSoon => {
                 self.browser.minutes += SOON_MINUTES;
@@ -102,7 +117,7 @@ impl Admin {
             E::ChangePassword => self.change_password().await,
             E::SignInAgain => {
                 self.browser.post(crate::routes::LOGOUT_PATH, "").await;
-                self.browser.sign_in(email, TEST_PASSWORD).await
+                self.browser.sign_in(email, password).await
             }
             E::RoleRevoked => change_role(&db, Change::Revoke, email).await.is_ok(),
             E::RoleRevokedAndGranted => {
@@ -166,9 +181,15 @@ impl Admin {
 
     async fn change_password(&mut self) -> bool {
         let form = format!(
-            "current_password={TEST_PASSWORD}&password={NEW_PASSWORD}&confirm_password={NEW_PASSWORD}"
+            "current_password={}&password={NEW_PASSWORD}&confirm_password={NEW_PASSWORD}",
+            self.password
         );
         let response = self.browser.post("/account/password/change", &form).await;
-        response.status() == StatusCode::SEE_OTHER
+        let changed = response.status() == StatusCode::SEE_OTHER
+            && location(&response).as_deref() != Some("/account/password/change");
+        if changed {
+            self.password = NEW_PASSWORD;
+        }
+        changed
     }
 }

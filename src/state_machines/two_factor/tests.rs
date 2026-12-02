@@ -11,6 +11,8 @@ use crate::state_machines::{CellResult, failures, write_results};
 use crate::two_factor::codes::{code_at, new_secret};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const PAGE: &str = "/account/settings/authentication";
 const SHOWN_ONCE: &str = "see them again.";
 const ON_EMAIL: &str = "Two-factor authentication is on";
@@ -74,18 +76,21 @@ async fn run_cell(
         );
     }
     assert_eq!(person.look().await, from, "arranging {}", person.email);
-    let emails_before = subjects_to(&person.email, &person.db).await.len();
-    person.shown.clear();
-
-    let accepted = person.apply(event).await;
-    let seen = person.look().await;
-    let broken = person
-        .broken_rules(event, accepted, seen, emails_before)
-        .await;
-    (seen, accepted, broken)
+    person.step(event).await
 }
 
 impl Person {
+    async fn step(&mut self, event: TwoFactorEvent) -> (TwoFactorState, bool, Vec<&'static str>) {
+        let emails_before = subjects_to(&self.email, &self.db).await.len();
+        self.shown.clear();
+        let accepted = self.apply(event).await;
+        let seen = self.look().await;
+        let broken = self
+            .broken_rules(event, accepted, seen, emails_before)
+            .await;
+        (seen, accepted, broken)
+    }
+
     async fn apply(&mut self, event: TwoFactorEvent) -> bool {
         self.browser.minutes += 1;
         match event {

@@ -27,6 +27,8 @@ use crate::user::model::User;
 use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const HOOK_USER: &str = "hook";
 const HOOK_PASSWORD: &str = "hook-password";
 const ALERT: &str = "New sign-in to your account";
@@ -37,7 +39,8 @@ struct Recipient {
     assets: AssetBundle,
     browser: Browser,
     user: Arc<User>,
-    cell: u8,
+    cell: u16,
+    strangers: u8,
     activated: Activated,
     reports: i64,
     last_hard_bounce: Option<i64>,
@@ -86,16 +89,17 @@ async fn every_email_delivery_state_and_event_behaves_as_declared(db: PgPool) {
     let mut cells = Vec::new();
     for (row, &from) in EMAIL_DELIVERY.states.iter().enumerate() {
         for (column, &event) in EMAIL_DELIVERY.events.iter().enumerate() {
-            let cell = (row * 16 + column) as u8;
+            let cell = (row * 16 + column) as u16;
             let email = format!("delivery-{row}-{column}@example.test");
             let mut recipient = Recipient {
                 app: app.clone(),
                 assets: assets.clone(),
-                browser: Browser::new(&app, &assets, [198, 51, 173, cell]),
+                browser: Browser::new(&app, &assets, address(cell, 173)),
                 user: active_user(&email, &app.db).await,
                 cell,
+                strangers: 0,
                 activated: activated.clone(),
-                reports: i64::from(cell) * 100,
+                reports: i64::from(cell) * 1000,
                 last_hard_bounce: None,
                 last_report: None,
             };
@@ -126,6 +130,14 @@ impl Recipient {
         assert!(self.browser.sign_in(&email, TEST_PASSWORD).await);
         self.arrange(from).await;
         assert_eq!(self.look().await, from, "arranging {email}");
+        self.step(from, event).await
+    }
+
+    async fn step(
+        &mut self,
+        from: DeliveryState,
+        event: DeliveryEvent,
+    ) -> (DeliveryState, bool, Vec<&'static str>) {
         let events_before = self.delivery_events().await;
 
         let accepted = self.apply(event).await;
@@ -210,13 +222,15 @@ impl Recipient {
     }
 
     async fn confirm_new_address(&mut self) -> bool {
-        let address = format!("moved-{}@example.test", self.cell);
+        let id = self.next_id();
+        let address = format!("moved-{}-{id}@example.test", self.cell);
         let input = ChangeEmail {
             new_email: address.clone(),
             current_password: TEST_PASSWORD.to_string(),
         };
         let caller = Caller::browser(self.user.clone());
-        let env = self.app.env(None);
+        let ip = self.fresh_ip();
+        let env = self.app.env(Some(ip.into()));
         let requested = request_email_change(&env, &caller, &input, None).await;
         assert!(requested.unwrap().is_ok());
         let worker = Worker::new(self.app.clone(), vec![Handler::of::<EmailChangeJob>()]);
@@ -259,12 +273,19 @@ impl Recipient {
             .count()
     }
 
-    async fn alerted_on_new_sign_in(&self) -> bool {
+    async fn alerted_on_new_sign_in(&mut self) -> bool {
+        let ip = self.fresh_ip();
         let email = &self.user.email;
         let before = alerts_to(email, &self.app.db).await;
-        let mut stranger = Browser::new(&self.app, &self.assets, [198, 51, 174, self.cell]);
+        let mut stranger = Browser::new(&self.app, &self.assets, ip);
         assert!(stranger.sign_in(email, TEST_PASSWORD).await);
         alerts_to(email, &self.app.db).await > before
+    }
+
+    fn fresh_ip(&mut self) -> [u8; 4] {
+        self.strangers += 1;
+        let [high, low] = self.cell.to_be_bytes();
+        [10, high, low, self.strangers]
     }
 }
 
@@ -274,6 +295,11 @@ async fn alerts_to(email: &str, db: &PgPool) -> usize {
         .iter()
         .filter(|subject| *subject == ALERT)
         .count()
+}
+
+fn address(cell: u16, third: u8) -> [u8; 4] {
+    let [high, low] = cell.to_be_bytes();
+    [198, 51 + high, third, low]
 }
 
 fn basic(password: &str) -> String {

@@ -20,6 +20,8 @@ use crate::user::model::User;
 use crate::user::queries::query_get_user_by_id;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const ACCOUNT_PAGE: &str = "/account";
 const NEW_PASSWORD: &str = "another-strong-password";
 
@@ -30,6 +32,7 @@ struct Pair {
     here: Browser,
     other: Browser,
     other_device: String,
+    password: &'static str,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -47,14 +50,19 @@ async fn every_signed_in_state_and_event_behaves_as_declared(db: PgPool) {
     for (row, &from) in SIGNED_IN.states.iter().enumerate() {
         for (column, &event) in SIGNED_IN.events.iter().enumerate() {
             let expected = expect(from, event);
+            if let Expect::Unreachable(_) = expected {
+                cells.push(CellResult {
+                    from,
+                    event,
+                    expected,
+                    actual: None,
+                    accepted: false,
+                    broken: Vec::new(),
+                });
+                continue;
+            }
             let mut pair = Pair::arrange(&app, &assets, &admin, [row, column], from).await;
-            let before = pair.snapshot().await;
-            let old_cookie = pair.here.cookie.clone();
-            let accepted = pair.apply(event).await;
-            let state = signed_in(&mut pair.here).await;
-            let broken = pair
-                .broken_rules(event, accepted, state, &before, old_cookie)
-                .await;
+            let (state, accepted, broken) = pair.step(event).await;
             cells.push(CellResult {
                 from,
                 event,
@@ -72,6 +80,28 @@ async fn every_signed_in_state_and_event_behaves_as_declared(db: PgPool) {
 }
 
 impl Pair {
+    async fn step(&mut self, event: SignedInEvent) -> (SignedInState, bool, Vec<&'static str>) {
+        let before = self.snapshot().await;
+        let old_cookie = self.here.cookie.clone();
+        let accepted = self.apply(event).await;
+        let state = self.state().await;
+        let broken = self
+            .broken_rules(event, accepted, state, &before, old_cookie)
+            .await;
+        (state, accepted, broken)
+    }
+
+    async fn state(&mut self) -> SignedInState {
+        let user = query_get_user_by_id(self.user.id, &self.app.db)
+            .await
+            .unwrap()
+            .unwrap();
+        if user.disabled_at.is_some() {
+            return S::AccountDisabled;
+        }
+        signed_in(&mut self.here).await
+    }
+
     async fn arrange(
         app: &App,
         assets: &AssetBundle,
@@ -97,17 +127,25 @@ impl Pair {
             here,
             other,
             other_device,
+            password: TEST_PASSWORD,
         }
     }
 
     async fn apply(&mut self, event: SignedInEvent) -> bool {
         let email = self.user.email.clone();
+        let password = self.password;
         match event {
-            E::SignIn => self.here.sign_in(&email, TEST_PASSWORD).await,
+            E::SignIn => self.here.sign_in(&email, password).await,
             E::SignInWrongPassword => self.here.sign_in(&email, "not-the-password").await,
             E::SignOut => redirected(self.here.post(crate::routes::LOGOUT_PATH, "").await),
-            E::ChangePassword => change_password(&mut self.here).await,
-            E::OtherChangesPassword => change_password(&mut self.other).await,
+            E::ChangePassword => {
+                let changed = change_password(&mut self.here, password).await;
+                self.changed(changed)
+            }
+            E::OtherChangesPassword => {
+                let changed = change_password(&mut self.other, password).await;
+                self.changed(changed)
+            }
             E::OtherSignsThisOut => self.sign_out_this_device().await,
             E::OtherSignsOutOthers => {
                 let response = self
@@ -116,7 +154,10 @@ impl Pair {
                     .await;
                 redirected(response)
             }
-            E::PasswordReset => self.reset_password().await,
+            E::PasswordReset => {
+                let reset = self.reset_password().await;
+                self.changed(reset)
+            }
             E::EmailChangeConfirmed => self.confirm_new_email().await,
             E::AdminSignsOutEverywhere => {
                 let target = self.target();
@@ -172,7 +213,13 @@ impl Pair {
     }
 
     async fn sign_out_this_device(&mut self) -> bool {
-        let devices = devices_of(self.user.id, &self.app.db).await;
+        let devices = sqlx::query_scalar!(
+            "SELECT d.public_id FROM user_devices d JOIN users u ON u.id = d.user_id WHERE d.user_id = $1 AND d.session_version = u.session_version ORDER BY d.id",
+            self.user.id.get()
+        )
+        .fetch_all(&self.app.db)
+        .await
+        .unwrap();
         let Some(this) = devices.iter().find(|id| **id != self.other_device) else {
             return false;
         };
@@ -224,6 +271,13 @@ impl Pair {
         true
     }
 
+    fn changed(&mut self, accepted: bool) -> bool {
+        if accepted {
+            self.password = NEW_PASSWORD;
+        }
+        accepted
+    }
+
     fn env(&self) -> crate::env::Env<'_> {
         self.app.env(None)
     }
@@ -257,9 +311,9 @@ async fn signed_in(browser: &mut Browser) -> SignedInState {
     }
 }
 
-async fn change_password(browser: &mut Browser) -> bool {
+async fn change_password(browser: &mut Browser, current: &str) -> bool {
     let form = format!(
-        "current_password={TEST_PASSWORD}&password={NEW_PASSWORD}&confirm_password={NEW_PASSWORD}"
+        "current_password={current}&password={NEW_PASSWORD}&confirm_password={NEW_PASSWORD}"
     );
     let response = browser.post("/account/password/change", &form).await;
     response.status() == StatusCode::SEE_OTHER && location(&response).as_deref() != Some("/login")

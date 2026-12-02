@@ -29,7 +29,7 @@ use JobState as S;
 
 pub const JOB: Machine<JobState, JobEvent> = Machine {
     name: "Job",
-    summary: "One background job, from being queued to finishing or failing for good, with workers that can die halfway.",
+    summary: "One background job with two attempts (standing for any number), from being queued to finishing or failing for good, with workers that can die halfway.",
     states: &[
         S::New,
         S::Queued,
@@ -141,8 +141,7 @@ pub fn expect(from: JobState, event: JobEvent) -> Expect<JobState> {
         (S::LastAttempt, E::RunFails) => Moves(S::Failed),
         (S::Queued, E::WorkerDies) => Moves(S::Running),
         (S::LastAttempt, E::WorkerDies) => Moves(S::RunningLastAttempt),
-        (S::Waiting, E::BackoffPasses) => Moves(S::Queued),
-        (S::Running, E::LockExpires) => Moves(S::Queued),
+        (S::Waiting, E::BackoffPasses) | (S::Running, E::LockExpires) => Moves(S::LastAttempt),
         (S::RunningLastAttempt, E::LockExpires) => Moves(S::OutOfAttempts),
         (S::OutOfAttempts, E::RunSucceeds | E::RunFails) => Moves(S::Failed),
         (S::Failed, E::FailedCleanup) => Moves(S::Done),

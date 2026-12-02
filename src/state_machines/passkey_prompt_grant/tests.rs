@@ -12,6 +12,8 @@ use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const PROMPT_PAGE: &str = "/passkey-setup";
 const OTHER_PASSWORD: &str = "another-strong-password";
 const WINDOW_SECONDS: i64 = 5 * 60;
@@ -20,6 +22,7 @@ struct Visitor {
     db: PgPool,
     browser: Browser,
     user_id: UserId,
+    own_id: UserId,
     email: String,
     other_email: String,
     password: &'static str,
@@ -48,21 +51,13 @@ async fn every_passkey_prompt_grant_state_and_event_behaves_as_declared(db: PgPo
                 db: db.clone(),
                 browser: Browser::new(&app, &assets, [198, 51, 120, cell]),
                 user_id: user.id,
+                own_id: user.id,
                 email,
                 other_email,
                 password: TEST_PASSWORD,
             };
             visitor.arrange(from).await;
-            let started = visitor.apply(event).await;
-            let actual = visitor.state().await;
-            let mut broken = Vec::new();
-            if event == E::StartWithoutPassword && started != (from == S::Fresh) {
-                broken.push(SKIPS_PASSWORD_ONLY_WHEN_FRESH);
-            }
-            let opens = visitor.browser.get(PROMPT_PAGE).await.status() == StatusCode::OK;
-            if opens != (actual == S::Fresh && visitor.due().await) {
-                broken.push(PAGE_ONLY_WITH_A_FRESH_GRANT);
-            }
+            let (actual, broken) = visitor.step(from, event).await;
             cells.push(CellResult {
                 from,
                 event,
@@ -80,6 +75,24 @@ async fn every_passkey_prompt_grant_state_and_event_behaves_as_declared(db: PgPo
 }
 
 impl Visitor {
+    async fn step(
+        &mut self,
+        from: GrantState,
+        event: GrantEvent,
+    ) -> (GrantState, Vec<&'static str>) {
+        let started = self.apply(event).await;
+        let actual = self.state().await;
+        let mut broken = Vec::new();
+        if event == E::StartWithoutPassword && started != (from == S::Fresh) {
+            broken.push(SKIPS_PASSWORD_ONLY_WHEN_FRESH);
+        }
+        let opens = self.browser.get(PROMPT_PAGE).await.status() == StatusCode::OK;
+        if opens != (actual == S::Fresh && self.due().await) {
+            broken.push(PAGE_ONLY_WITH_A_FRESH_GRANT);
+        }
+        (actual, broken)
+    }
+
     async fn arrange(&mut self, from: GrantState) {
         match from {
             S::None => {
@@ -100,10 +113,12 @@ impl Visitor {
     async fn apply(&mut self, event: GrantEvent) -> bool {
         match event {
             E::SignInWhenDue => {
+                self.user_id = self.own_id;
                 self.set_due(true).await;
                 self.sign_in().await
             }
             E::SignInWhenNotDue => {
+                self.user_id = self.own_id;
                 self.set_due(false).await;
                 self.sign_in().await
             }
@@ -152,6 +167,7 @@ impl Visitor {
     }
 
     async fn reset_password(&mut self) -> bool {
+        self.user_id = self.own_id;
         let raw = random_base62(32);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
@@ -172,8 +188,11 @@ impl Visitor {
             .browser
             .post(&TokenPurpose::PasswordReset.path(&raw), &form)
             .await;
-        self.password = next;
-        redirected(response)
+        let reset = redirected(response);
+        if reset {
+            self.password = next;
+        }
+        reset
     }
 
     async fn set_due(&self, due: bool) {

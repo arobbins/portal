@@ -3,6 +3,9 @@ use super::{Expect, Labeled, Machine, Writer};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LockState {
     Clear,
+    OneFailure,
+    TwoFailures,
+    ThreeFailures,
     Failing,
     Locked,
 }
@@ -22,7 +25,14 @@ use LockState as S;
 pub const RATE_LIMIT: Machine<LockState, LockEvent> = Machine {
     name: "Rate limit",
     summary: "The sign-in lockout for one account from one IP address: wrong passwords build up over a sliding 15-minute window, and five lock it.",
-    states: &[S::Clear, S::Failing, S::Locked],
+    states: &[
+        S::Clear,
+        S::OneFailure,
+        S::TwoFailures,
+        S::ThreeFailures,
+        S::Failing,
+        S::Locked,
+    ],
     terminal: &[],
     events: &[
         E::WrongPassword,
@@ -100,11 +110,13 @@ const fn writer(
 pub fn expect(from: LockState, event: LockEvent) -> Expect<LockState> {
     use Expect::{Moves, Refused};
     match (from, event) {
-        (S::Clear, E::WrongPassword) => Moves(S::Failing),
+        (S::Clear, E::WrongPassword) => Moves(S::OneFailure),
+        (S::OneFailure, E::WrongPassword) => Moves(S::TwoFailures),
+        (S::TwoFailures, E::WrongPassword) => Moves(S::ThreeFailures),
+        (S::ThreeFailures, E::WrongPassword) => Moves(S::Failing),
         (S::Failing, E::WrongPassword) => Moves(S::Locked),
-        (S::Failing, E::RightPassword) | (S::Failing | S::Locked, E::WindowPasses) => {
-            Moves(S::Clear)
-        }
+        (S::Clear, E::RightPassword | E::WindowPasses) | (S::Locked, E::RightPassword) => Refused,
+        (_, E::RightPassword | E::WindowPasses) => Moves(S::Clear),
         _ => Refused,
     }
 }
@@ -113,6 +125,9 @@ impl Labeled for LockState {
     fn id(self) -> &'static str {
         match self {
             S::Clear => "clear",
+            S::OneFailure => "one_failure",
+            S::TwoFailures => "two_failures",
+            S::ThreeFailures => "three_failures",
             S::Failing => "failing",
             S::Locked => "locked",
         }
@@ -121,6 +136,9 @@ impl Labeled for LockState {
     fn label(self) -> &'static str {
         match self {
             S::Clear => "No failures",
+            S::OneFailure => "One failure",
+            S::TwoFailures => "Two failures",
+            S::ThreeFailures => "Three failures",
             S::Failing => "Four failures",
             S::Locked => "Locked",
         }

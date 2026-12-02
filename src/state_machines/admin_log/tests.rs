@@ -4,7 +4,7 @@ use time::Duration;
 use super::*;
 use crate::action::Caller;
 use crate::admin::actions::{TargetUser, delete_user, enable_user, list_admin_log, sign_out_user};
-use crate::admin::console::{Change, change_role};
+use crate::admin::console::{Change, RoleOutcome, change_role};
 use crate::api_tokens::lifecycle::delete_long_expired;
 use crate::auth::actions::{DeleteAccount, delete_account};
 use crate::auth::links::delete_stale_sign_ups;
@@ -15,6 +15,8 @@ use crate::state_machines::testing::admin_caller;
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::events::delete_old_events;
 use crate::user::testing::{TEST_PASSWORD, active_user};
+
+mod walk;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
@@ -62,17 +64,13 @@ async fn every_admin_log_state_and_event_behaves_as_declared(db: PgPool) {
                 target_email: target.email.clone(),
             };
             bench.arrange(from).await;
-            let before = bench.entries().await;
-            bench.apply(event).await;
-            let after = bench.entries().await;
-            let actual = bench.state().await;
-            let broken = bench.broken_rules(event, &before, &after, actual).await;
+            let (actual, accepted, broken) = bench.step(event).await;
             cells.push(CellResult {
                 from,
                 event,
                 expected,
                 actual: Some(actual),
-                accepted: true,
+                accepted,
                 broken,
             });
         }
@@ -84,60 +82,63 @@ async fn every_admin_log_state_and_event_behaves_as_declared(db: PgPool) {
 }
 
 impl Bench {
+    async fn step(&self, event: LogEvent) -> (LogState, bool, Vec<&'static str>) {
+        let before = self.entries().await;
+        let accepted = self.apply(event).await;
+        let after = self.entries().await;
+        let actual = self.state().await;
+        let broken = self.broken_rules(event, &before, &after, actual).await;
+        (actual, accepted, broken)
+    }
+
     async fn arrange(&self, from: LogState) {
         match from {
             S::Nothing => {}
-            S::Logged => self.apply(E::AdminActs).await,
-            S::AccountGone => self.apply(E::AdminDeletesAccount).await,
+            S::Logged => assert!(self.apply(E::AdminActs).await),
+            S::LoggedAdmin => assert!(self.apply(E::ConsoleGrantsAdmin).await),
+            S::AccountGone => assert!(self.apply(E::AdminDeletesAccount).await),
         }
         assert_eq!(self.state().await, from, "arranging {}", self.target_email);
     }
 
-    async fn apply(&self, event: LogEvent) {
+    async fn apply(&self, event: LogEvent) -> bool {
         let env = self.app.env(None);
+        let (admin, target) = (&self.admin, &self.target);
         match event {
-            E::AdminActs => {
-                sign_out_user(&env, &self.admin, &self.target)
-                    .await
-                    .unwrap()
-                    .unwrap();
-            }
-            E::AdminChangesNothing => {
-                enable_user(&env, &self.admin, &self.target)
-                    .await
-                    .unwrap()
-                    .unwrap();
-            }
+            E::AdminActs => sign_out_user(&env, admin, target).await.unwrap().is_ok(),
+            E::AdminChangesNothing => enable_user(&env, admin, target).await.unwrap().is_ok(),
             E::ConsoleGrantsAdmin => {
                 change_role(&self.app.db, Change::Grant, &self.target_email)
                     .await
-                    .unwrap();
-            }
-            E::AdminDeletesAccount => {
-                delete_user(&env, &self.admin, &self.target)
-                    .await
                     .unwrap()
-                    .unwrap();
+                    == RoleOutcome::Changed
             }
+            E::AdminDeletesAccount => delete_user(&env, admin, target).await.unwrap().is_ok(),
             E::ActingAdminLeaves => {
                 let input = DeleteAccount {
                     confirmation: "DELETE".to_string(),
                     current_password: TEST_PASSWORD.to_string(),
                 };
-                delete_account(&env, &self.admin, &input, None)
+                delete_account(&env, admin, &input, None)
                     .await
                     .unwrap()
-                    .unwrap();
+                    .is_ok()
             }
-            E::CleanupYearsLater => self.clean_up_years_later().await,
+            E::CleanupYearsLater => {
+                self.clean_up_years_later().await;
+                true
+            }
         }
     }
 
     async fn clean_up_years_later(&self) {
-        sqlx::query!("UPDATE admin_log SET created_at = created_at - interval '5 years'")
-            .execute(&self.app.db)
-            .await
-            .unwrap();
+        sqlx::query!(
+            "UPDATE admin_log SET created_at = created_at - interval '5 years' WHERE target_public_id = $1",
+            self.target.id
+        )
+        .execute(&self.app.db)
+        .await
+        .unwrap();
         let later = App {
             clock: Clock::Fixed(time::OffsetDateTime::now_utc() + Duration::days(5 * 365)),
             ..self.app.clone()
@@ -206,6 +207,16 @@ impl Bench {
         .unwrap()
     }
 
+    async fn target_is_admin(&self) -> bool {
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM users WHERE public_id = $1 AND role = 'admin') AS "admin!""#,
+            self.target.id
+        )
+        .fetch_one(&self.app.db)
+        .await
+        .unwrap()
+    }
+
     async fn state(&self) -> LogState {
         let exists = sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM users WHERE public_id = $1) AS "exists!""#,
@@ -216,6 +227,7 @@ impl Bench {
         .unwrap();
         match (self.entries().await.is_empty(), exists) {
             (true, _) => S::Nothing,
+            (false, true) if self.target_is_admin().await => S::LoggedAdmin,
             (false, true) => S::Logged,
             (false, false) => S::AccountGone,
         }

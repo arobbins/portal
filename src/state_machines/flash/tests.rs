@@ -9,6 +9,8 @@ use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+mod walk;
+
 const OTHER_PASSWORD: &str = "another-strong-password";
 const OPEN_TOAST: &str = "class=\"a-toaster a-toaster--is-open\"";
 

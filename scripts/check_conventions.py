@@ -126,10 +126,12 @@ import changed_specs
 import clean_code
 import module_graph
 import safety_checks
+import state_machine_walks
 
 problems.extend(clean_code.problems())
 problems.extend(module_graph.problems())
 problems.extend(safety_checks.problems())
+problems.extend(state_machine_walks.problems())
 for spec in changed_specs.unmapped_specs():
     problems.append(f"e2e/tests/{spec}: add it to an area in scripts/changed_specs.py, or `check-summary.sh --changed` never runs it")
 

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM rate_limit_hits WHERE bucket = 'failed_api_auth_by_ip'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "da74619b9699bb8c8654a70ca93088a9e38b70bfdcc13965256aa41865ea3989"
+}

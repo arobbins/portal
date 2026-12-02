@@ -6,6 +6,9 @@ pub enum ConnectionState {
     Connected,
     Suspended,
     Disconnected,
+    NoneSuspended,
+    DisconnectedSuspended,
+    AccountGone,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,8 +32,16 @@ use ConnectionState as S;
 pub const CONNECTION: Machine<ConnectionState, ConnectionEvent> = Machine {
     name: "Connection",
     summary: "An app the owner connected through OAuth: its connection row and the access and refresh tokens it calls the MCP endpoint with.",
-    states: &[S::None, S::Connected, S::Suspended, S::Disconnected],
-    terminal: &[],
+    states: &[
+        S::None,
+        S::Connected,
+        S::Suspended,
+        S::Disconnected,
+        S::NoneSuspended,
+        S::DisconnectedSuspended,
+        S::AccountGone,
+    ],
+    terminal: &[S::AccountGone],
     events: &[
         E::Connect,
         E::Refresh,
@@ -120,6 +131,7 @@ pub const CHANGES_ARE_RECORDED: &str = "Connecting records app_connected and ema
 pub const ONLY_HASHES_ARE_STORED: &str = "Only hashes of the access and refresh tokens are stored.";
 
 const NO_TOKENS: &str = "The app has no tokens before it connects.";
+const GONE: &str = "The account is gone, and its connections with it.";
 const NO_SESSION: &str = "A disabled owner can't sign in to approve or manage apps.";
 
 const fn writer(
@@ -137,6 +149,13 @@ const fn writer(
 pub fn expect(from: ConnectionState, event: ConnectionEvent) -> Expect<ConnectionState> {
     use Expect::{Moves, Refused, Unreachable};
     match (from, event) {
+        (S::AccountGone, _) => Unreachable(GONE),
+        (_, E::AccountDeleted) => Moves(S::AccountGone),
+        (S::NoneSuspended | S::DisconnectedSuspended, _) => {
+            expect_unconnected_disabled(from, event)
+        }
+        (S::None, E::AdminDisables) => Moves(S::NoneSuspended),
+        (S::Disconnected, E::AdminDisables) => Moves(S::DisconnectedSuspended),
         (S::None, E::Refresh | E::ReuseRefreshToken | E::AppRevokes) => Unreachable(NO_TOKENS),
         (S::Suspended, E::Connect | E::OwnerDisconnects | E::SignOutOtherDevices) => {
             Unreachable(NO_SESSION)
@@ -147,8 +166,26 @@ pub fn expect(from: ConnectionState, event: ConnectionEvent) -> Expect<Connectio
         (S::Suspended, E::AdminEnables) => Moves(S::Connected),
         (S::Connected, E::AdminEnables) => Refused,
         (S::Suspended, E::Refresh | E::AdminDisables | E::PasswordReset) => Refused,
-        (S::Connected | S::Suspended, _) => Moves(S::Disconnected),
+        (S::Connected, _) => Moves(S::Disconnected),
+        (S::Suspended, _) => Moves(S::DisconnectedSuspended),
         (S::None | S::Disconnected, _) => Refused,
+    }
+}
+
+fn expect_unconnected_disabled(
+    from: ConnectionState,
+    event: ConnectionEvent,
+) -> Expect<ConnectionState> {
+    match (from, event) {
+        (_, E::Connect | E::OwnerDisconnects | E::SignOutOtherDevices) => {
+            Expect::Unreachable(NO_SESSION)
+        }
+        (S::NoneSuspended, E::Refresh | E::ReuseRefreshToken | E::AppRevokes) => {
+            Expect::Unreachable(NO_TOKENS)
+        }
+        (S::NoneSuspended, E::AdminEnables) => Expect::Moves(S::None),
+        (_, E::AdminEnables) => Expect::Moves(S::Disconnected),
+        _ => Expect::Refused,
     }
 }
 
@@ -159,6 +196,9 @@ impl Labeled for ConnectionState {
             S::Connected => "connected",
             S::Suspended => "suspended",
             S::Disconnected => "disconnected",
+            S::NoneSuspended => "none_suspended",
+            S::DisconnectedSuspended => "disconnected_suspended",
+            S::AccountGone => "account_gone",
         }
     }
 
@@ -168,6 +208,9 @@ impl Labeled for ConnectionState {
             S::Connected => "Connected",
             S::Suspended => "Owner disabled",
             S::Disconnected => "Disconnected",
+            S::NoneSuspended => "Not connected, owner disabled",
+            S::DisconnectedSuspended => "Disconnected, owner disabled",
+            S::AccountGone => "Account deleted",
         }
     }
 }
