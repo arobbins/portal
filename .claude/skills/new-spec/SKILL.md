@@ -137,9 +137,9 @@ Options: build with them (recommended), or change some (the user says which).
 
 - **Build**: their interview answers plus this answer are the approval. Set
   `status: approved`, add `unbuilt: S1, S3` to the frontmatter listing the scenarios
-  the scenario writer confirmed fail today (CI and the main checkout expect them to
-  fail until the merge, so one left listed after it turns CI red; builders run them
-  normally in their worktree), add a Changes line, commit only the spec and its scenario file
+  the scenario writer confirmed fail today (every run expects them to fail until the
+  merge, so one left listed after it turns CI red; runs with
+  `E2E_BUILDING=<capability>` treat that spec's as built), add a Changes line, commit only the spec and its scenario file
   (`Approve <capability> spec`; a standing authorisation for that one commit), and
   continue with "After approval" in the same turn. Every commit message in this
   workflow is one terse, human-readable line, with no body or trailers.
@@ -176,7 +176,7 @@ All in this window; give the user a one-line milestone as each step finishes.
 3. Spawn a fresh `convention-reviewer` to check the branch (`git diff <base>...<branch>`)
    against the spec rule by rule, including the builder's server tests. Meanwhile, run
    the full `check` (all browsers) in the builder's worktree with
-   `scripts/check-worktree.sh <worktree>`: it points `DATABASE_URL` at the worktree's own
+   `E2E_BUILDING=<capability> scripts/check-worktree.sh <worktree>`: it points `DATABASE_URL` at the worktree's own
    test database (creating and migrating it first), so a new migration needn't touch the
    dev database before the merge.
    Must-fix findings or a red check go back to the builder (`SendMessage`); then review

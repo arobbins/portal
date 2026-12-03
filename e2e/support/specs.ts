@@ -15,6 +15,11 @@ function status(spec: string): string | undefined {
   return frontmatter(spec, "status")?.match(/^\w+$/)?.[0];
 }
 
+export function isBeingBuilt(scenarioFile: string): boolean {
+  const building = (process.env.E2E_BUILDING ?? "").split(",").map((name) => name.trim());
+  return building.includes(basename(scenarioFile).replace(/\.spec\.ts$/, ""));
+}
+
 export function unbuiltScenarios(scenarioFile: string): string[] {
   const spec = `${basename(scenarioFile).replace(/\.spec\.ts$/, "")}.md`;
   if (!existsSync(`${SPECS_DIR}/${spec}`)) return [];

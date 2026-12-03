@@ -1,6 +1,5 @@
 import { test as base, expect } from "@playwright/test";
-import { worktreeSlug } from "./environment";
-import { unbuiltScenarios } from "./specs";
+import { isBeingBuilt, unbuiltScenarios } from "./specs";
 import { adoptStyles } from "./styles";
 
 type Fixtures = {
@@ -18,12 +17,12 @@ const HELD_TOAST_CSS =
 export const test = base.extend<Fixtures>({
   allowedConsoleErrors: [[], { option: true }],
   holdToasts: [true, { option: true }],
-  runUnbuilt: [worktreeSlug() !== null, { option: true }],
+  runUnbuilt: [false, { option: true }],
 
   expectUnbuiltToFail: [
     async ({ runUnbuilt }, use, testInfo) => {
       const id = testInfo.title.match(/^(S\d+)\b/)?.[1];
-      if (!runUnbuilt && id && testInfo.file.includes("/scenarios/")) {
+      if (!runUnbuilt && id && testInfo.file.includes("/scenarios/") && !isBeingBuilt(testInfo.file)) {
         const unbuilt = unbuiltScenarios(testInfo.file);
         testInfo.fail(
           unbuilt.includes(id),
