@@ -143,11 +143,13 @@ def specs():
         code_commits = git_count(f"--since={changed}", "HEAD", "--", "src", "migrations", "assets") if changed else None
         age = (date.today() - date.fromisoformat(changed)).days if changed else None
         rows.append({
-            "name": name, "status": changed_specs.spec_status(name), "last_changed": changed or "uncommitted",
+            "name": name, "status": changed_specs.spec_status(name), "unbuilt": changed_specs.spec_unbuilt(name),
+            "last_changed": changed or "uncommitted",
             "age_days": age, "scenarios": scenarios, "code_commits_since_spec_change": code_commits,
         })
     flags = {
         "approved_without_scenarios": [row["name"] for row in rows if row["status"] == "approved" and row["scenarios"] == 0],
+        "approved_unbuilt": [f"{row['name']} ({', '.join(row['unbuilt'])})" for row in rows if row["unbuilt"]],
         "approved_without_code_since": [row["name"] for row in rows if row["status"] == "approved" and row["code_commits_since_spec_change"] == 0],
         "drafts_older_than_7d": [row["name"] for row in rows if row["status"] == "draft" and (row["age_days"] or 0) > 7],
     }

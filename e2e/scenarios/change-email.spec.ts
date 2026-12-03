@@ -108,6 +108,7 @@ test("S3 confirming another account's link says so and keeps this browser's acco
   await logIn(fresh, other.newEmail, ACCOUNT_PASSWORD);
   await expect(fresh).toHaveURL("/account");
   await expect(fresh.locator("#email")).toContainText(other.newEmail);
+  await waitForEmailAbout(other.oldEmail, "Your email was changed");
   expect(await emailsAbout(other.oldEmail, "Your email was changed")).toHaveLength(1);
   await fresh.context().close();
 });

@@ -1,6 +1,7 @@
 ---
 status: approved
 capability: Email deliverability
+unbuilt: S6
 ---
 
 # Email deliverability
@@ -112,18 +113,21 @@ mark, delivery or open tracking, other providers' webhooks.
 - S6 Given a sign-in alert email, then it has the List-Unsubscribe headers and a "Turn
   off these alerts" link; opening it signed out shows "Turn off new sign-in alerts?"
   and alerts are still on; pressing Turn off alerts shows "New sign-in alerts are
-  off.", Settings shows the switch off, activity shows "Notification settings changed",
+  off.", Settings shows the switch off, activity shows "Sign-in alerts turned off",
   and a "Sign-in alerts were turned off" email arrives; Turn them back on turns them on
-  (covers R9, R10, R11, R13).
+  and activity then also shows "Sign-in alerts turned on" (covers R9, R10, R11, R13).
 - S7 Given the one-click POST a mail client sends, then alerts turn off with no page
   visit (covers R9, R10).
 - S8 Given a tampered unsubscribe link, then it shows "This link isn't valid." and
-  nothing changes (covers R9).
+  nothing changes: activity shows neither "Sign-in alerts turned off" nor "Sign-in
+  alerts turned on" (covers R9).
 - Server-tested: the 404 without credentials configured, repeated and unknown-address
   reports (R1, R2), what is and isn't sent
   while marked (R3), the Try again limit (R5), the export fields (R12).
 
 ## Changes
+- 2026-12-02: amendment approved.
+- 2026-12-02: activity wording for sign-in alerts follows recent-activity R7 (S6, S8).
 - 2026-11-29: approved.
 - 2026-11-29: drafted; Change email link, toast, date format, one-click status, the
   file mailer's headers (R13) and extra scenario checks filled in after the scenario

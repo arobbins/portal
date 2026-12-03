@@ -67,7 +67,9 @@ rather than grow one (`check_conventions.py` enforces it).
 - rtk leaves `cargo test`, Playwright and `git diff` unfiltered (its
   `exclude_commands`), so run them plainly; never add `rtk proxy`.
 - Dev database (read-only, secret columns hidden): `scripts/sql.sh "SELECT …"`.
-  Writes go through the app or a migration, never this.
+  Writes go through the app or a migration, never this. Follow it live:
+  `scripts/tail-events.sh` (account events), `scripts/tail-jobs.sh` (jobs
+  queued, attempted, done, failed); optional argument: seconds between polls.
 - Checks: `scripts/check-summary.sh --changed` (Chromium, only the specs for
   changed areas) while iterating and before commit; no flag for
   infrastructure or security work. Failed Playwright tests are rerun once

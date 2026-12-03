@@ -136,7 +136,10 @@ labels, field names and paths, and any gaps filled after the scenario writer's r
 Options: build with them (recommended), or change some (the user says which).
 
 - **Build**: their interview answers plus this answer are the approval. Set
-  `status: approved`, add a Changes line, commit only the spec and its scenario file
+  `status: approved`, add `unbuilt: S1, S3` to the frontmatter listing the scenarios
+  the scenario writer confirmed fail today (CI and the main checkout expect them to
+  fail until the merge, so one left listed after it turns CI red; builders run them
+  normally in their worktree), add a Changes line, commit only the spec and its scenario file
   (`Approve <capability> spec`; a standing authorisation for that one commit), and
   continue with "After approval" in the same turn. Every commit message in this
   workflow is one terse, human-readable line, with no body or trailers.
@@ -180,8 +183,9 @@ All in this window; give the user a one-line milestone as each step finishes.
    and check again.
 4. Merge when everything is green: scenarios and full `check` pass and the review has no
    must-fix. The user authorised this. Merge locally into their current branch with
-   `git merge --no-ff <branch> -m "Merge <capability>"` (one merge commit, so
-   `git revert -m 1 <sha>` backs it out), then remove the worktree (`git worktree
+   `git merge --no-ff --no-commit <branch>`, delete the spec's `unbuilt:` line, then
+   `git commit -m "Merge <capability>"` (one merge commit, so `git revert -m 1 <sha>`
+   backs out the build and its scenarios stop running again), then remove the worktree (`git worktree
    unlock` first if it's locked; if it refuses because of leftover files, look at them
    first, never `--force` blindly: uncommitted `.sqlx/` files go back to the builder) and
    branch, drop its databases (`scripts/scratch-databases.sh drop`: every scratch

@@ -49,13 +49,22 @@ def unmapped_specs():
                   if path.name.removesuffix(".spec.ts") not in mapped)
 
 
-def spec_status(name):
+def spec_field(name, key):
     path = FEATURE_SPECS / f"{name}.md"
     if not path.exists():
         return None
     front = re.match(r"---\n(.*?)\n---\n", path.read_text(), re.S)
-    status = re.search(r"^status:\s*(\w+)\s*$", front.group(1), re.M) if front else None
-    return status.group(1) if status else None
+    value = re.search(rf"^{key}:\s*(.*?)\s*$", front.group(1), re.M) if front else None
+    return value.group(1) if value else None
+
+
+def spec_status(name):
+    value = spec_field(name, "status")
+    return value if value and re.fullmatch(r"\w+", value) else None
+
+
+def spec_unbuilt(name):
+    return [item for item in re.split(r"[\s,]+", spec_field(name, "unbuilt") or "") if item]
 
 
 def approved_scenarios():
