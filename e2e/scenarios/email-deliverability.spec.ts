@@ -322,7 +322,7 @@ test("S6 the alert's unsubscribe link turns alerts off and back on", async ({
   await expect(stranger.getByText(email)).toHaveCount(0);
   await expectAlertsSwitch(page, false);
   await page.goto("/account/settings/devices");
-  await expect(activity(page).filter({ hasText: "Notification settings changed" })).toHaveCount(1);
+  await expect(activity(page).filter({ hasText: "Sign-in alerts turned off" })).toHaveCount(1);
   const notice = await waitForEmailAbout(email, ALERTS_OFF_EMAIL);
   expect(notice.text).toContain("/account/settings/notifications");
 
@@ -330,7 +330,8 @@ test("S6 the alert's unsubscribe link turns alerts off and back on", async ({
   await expect(stranger.getByText("New sign-in alerts are on.")).toBeVisible();
   await expectAlertsSwitch(page, true);
   await page.goto("/account/settings/devices");
-  await expect(activity(page).filter({ hasText: "Notification settings changed" })).toHaveCount(2);
+  await expect(activity(page).filter({ hasText: "Sign-in alerts turned off" })).toHaveCount(1);
+  await expect(activity(page).filter({ hasText: "Sign-in alerts turned on" })).toHaveCount(1);
   await stranger.context().close();
 });
 
@@ -379,5 +380,6 @@ test("S8 a tampered unsubscribe link isn't valid and changes nothing", async ({
 
   await expectAlertsSwitch(page, true);
   await page.goto("/account/settings/devices");
-  await expect(activity(page).filter({ hasText: "Notification settings changed" })).toHaveCount(0);
+  await expect(activity(page).filter({ hasText: "Sign-in alerts turned off" })).toHaveCount(0);
+  await expect(activity(page).filter({ hasText: "Sign-in alerts turned on" })).toHaveCount(0);
 });
