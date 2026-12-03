@@ -32,14 +32,14 @@ you start with none of the conversation that produced them: the spec is your who
   against it. Write long command output to the scratchpad and read it with `tail`
   (piped and chained commands are refused in a worktree).
 - The scenarios (`e2e/scenarios/<capability>.spec.ts`) are a holdout: you can't read
-  them (a hook blocks it), only run them: `cd e2e && npx playwright test
+  them (a hook blocks it), only run them: `cd e2e && E2E_BUILDING=<capability> npx playwright test
   scenarios/<capability>.spec.ts --project=chromium --reporter=line`. Build from the
   spec's rules, placement and fixed labels; use the failure output to see what's missing.
 - Never edit `specs/` or `e2e/scenarios/` (blocked). Never weaken a check to pass.
 - Work the project's way: test first for server rules (including the rules the spec says
   are server-tested), the matching skills (`new-action`, `new-form-flow`, `new-query`,
   `new-component`, `new-flash`), `verify` per unit, `scripts/sqlx-prepare.sh` after query
-  changes, and finally `scripts/check-summary.sh --changed` (Chromium, the specs for the
+  changes, and finally `E2E_BUILDING=<capability> scripts/check-summary.sh --changed` (Chromium, the specs for the
   areas you changed) plus your spec's scenarios, which must pass. Don't run the full
   three-browser `check`: the main session runs it once before merging.
 - If a rule can't be met as written (it conflicts with a security invariant or a rule
