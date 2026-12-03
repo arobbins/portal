@@ -254,6 +254,49 @@ async fn confirming_deletes_every_other_device_so_none_can_be_revived(db: PgPool
 }
 
 #[sqlx::test]
+async fn confirming_from_another_accounts_browser_signs_out_every_device_of_the_link_account(
+    db: PgPool,
+) {
+    let user = active_user("linked@example.test", &db).await;
+    let other = active_user("visitor@example.test", &db).await;
+    insert_link(user.id, NEW_EMAIL, &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let first = start_device(&env, &user, "", SignInMethod::Password)
+        .await
+        .unwrap();
+    let second = start_device(&env, &user, "", SignInMethod::Password)
+        .await
+        .unwrap();
+    let visitor = start_device(&env, &other, "", SignInMethod::Password)
+        .await
+        .unwrap();
+
+    let changed = confirm_email_change(&env, RAW_TOKEN, Some(&visitor))
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(changed.id, user.id);
+    assert_eq!(email_of(user.id, &db).await, NEW_EMAIL);
+    assert_eq!(email_of(other.id, &db).await, "visitor@example.test");
+    assert!(load_device(&app, user.id, &first).await.unwrap().is_none());
+    assert!(load_device(&app, user.id, &second).await.unwrap().is_none());
+    assert!(
+        load_device(&app, user.id, &visitor)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        load_device(&app, other.id, &visitor)
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[sqlx::test]
 async fn a_queued_link_is_dropped_once_the_session_version_moves_on(db: PgPool) {
     let user = active_user("raced@example.test", &db).await;
     let app = App::for_tests(db.clone());
