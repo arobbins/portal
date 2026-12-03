@@ -3,6 +3,7 @@ use sqlx::PgPool;
 use super::*;
 use crate::action::{ActionError, Denied};
 use crate::api::scope::ApiScope;
+use crate::auth::actions::confirm_email::PendingEmailChange;
 use crate::auth::actions::{ConfirmEmailProblem, confirm_email_change, pending_email_change};
 use crate::auth::password::CurrentPasswordProblem;
 use crate::auth::queries::{NewUserToken, query_delete_user_tokens, query_insert_user_token};
@@ -197,11 +198,11 @@ async fn confirming_switches_the_email_once_and_tells_the_old_address(db: PgPool
     let env = app.env(None);
 
     assert_eq!(
-        pending_email_change(&env, RAW_TOKEN)
-            .await
-            .unwrap()
-            .as_deref(),
-        Some(NEW_EMAIL)
+        pending_email_change(&env, RAW_TOKEN).await.unwrap(),
+        Some(PendingEmailChange {
+            user_id: user.id,
+            new_email: NEW_EMAIL.to_string(),
+        })
     );
     assert_eq!(email_of(user.id, &db).await, "old@example.test");
     let changed = confirm_email_change(&env, RAW_TOKEN, None)
@@ -250,6 +251,49 @@ async fn confirming_deletes_every_other_device_so_none_can_be_revived(db: PgPool
     assert!(keep_device(&app, &here, version, &changed).await.unwrap());
     assert!(load_device(&app, user.id, &here).await.unwrap().is_some());
     assert!(load_device(&app, user.id, &stolen).await.unwrap().is_none());
+}
+
+#[sqlx::test]
+async fn confirming_from_another_accounts_browser_signs_out_every_device_of_the_link_account(
+    db: PgPool,
+) {
+    let user = active_user("linked@example.test", &db).await;
+    let other = active_user("visitor@example.test", &db).await;
+    insert_link(user.id, NEW_EMAIL, &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let first = start_device(&env, &user, "", SignInMethod::Password)
+        .await
+        .unwrap();
+    let second = start_device(&env, &user, "", SignInMethod::Password)
+        .await
+        .unwrap();
+    let visitor = start_device(&env, &other, "", SignInMethod::Password)
+        .await
+        .unwrap();
+
+    let changed = confirm_email_change(&env, RAW_TOKEN, Some(&visitor))
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(changed.id, user.id);
+    assert_eq!(email_of(user.id, &db).await, NEW_EMAIL);
+    assert_eq!(email_of(other.id, &db).await, "visitor@example.test");
+    assert!(load_device(&app, user.id, &first).await.unwrap().is_none());
+    assert!(load_device(&app, user.id, &second).await.unwrap().is_none());
+    assert!(
+        load_device(&app, user.id, &visitor)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        load_device(&app, other.id, &visitor)
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[sqlx::test]

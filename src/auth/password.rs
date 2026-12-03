@@ -70,7 +70,7 @@ pub fn check_new_password(password: &str, confirmation: &str) -> Result<(), Pass
     Ok(())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CurrentPasswordProblem {
     Wrong,
     TooManyAttempts,

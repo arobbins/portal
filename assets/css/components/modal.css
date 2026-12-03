@@ -10,6 +10,14 @@
   overflow: visible;
 }
 
+.a-modal:not(:modal) {
+  position: fixed;
+  inset-block-start: 0;
+  max-block-size: 80dvh;
+  overflow-y: auto;
+  z-index: var(--z-toast);
+}
+
 .a-modal__heading {
   font-size: var(--text-xl);
   border-bottom: 1px solid var(--color-border-divider);

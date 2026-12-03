@@ -189,3 +189,90 @@ test.describe("with a passkey", () => {
     await expect(dialog(page).getByRole("button", { name: "Use your password instead" })).toBeVisible();
   });
 });
+
+test("a link opened while signed in to another account says so and keeps that account", async ({
+  browser,
+  page,
+}, testInfo) => {
+  const mover = await browser.newPage();
+  const moverEmail = await createAccount(mover, testInfo, "Other Mover");
+  const newEmail = newAddress(testInfo);
+  await requestChange(mover, newEmail);
+  await expect(mover.getByText(SENT)).toHaveCSS("opacity", "1");
+  await mover.close();
+  const viewer = await createAccount(page, testInfo, "Viewer");
+
+  await page.goto(confirmEmailLink((await waitForEmails(newEmail))[0]));
+  await expect(
+    page.getByText(
+      `You're signed in as ${viewer}. This link changes the email of a different account; you'll stay signed in.`,
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(moverEmail)).toHaveCount(0);
+  await page.getByRole("button", { name: "Confirm email" }).press("Enter");
+
+  await expect(page).toHaveURL("/account");
+  await expect(page.getByText("The other account's email has been changed.")).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  await expect(page.getByText(CHANGED)).toHaveCount(0);
+  await expect(page.locator("#email")).toContainText(viewer);
+});
+
+test("a link opened by its own account has no signed-in note", async ({ page }, testInfo) => {
+  await createAccount(page, testInfo, "Own Mover");
+  const newEmail = newAddress(testInfo);
+  await requestChange(page, newEmail);
+  await expect(page.getByText(SENT)).toHaveCSS("opacity", "1");
+
+  await page.goto(confirmEmailLink((await waitForEmails(newEmail))[0]));
+  await expect(page.getByRole("heading", { name: "Confirm your new email" })).toBeVisible();
+  await expect(page.getByText("You're signed in as")).toHaveCount(0);
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("an accepted request lands on Profile with the sent message", async ({
+    page,
+  }, testInfo) => {
+    await createAccount(page, testInfo, "No Script Mover");
+    const newEmail = newAddress(testInfo);
+
+    await requestChange(page, newEmail);
+
+    await expect(page).toHaveURL("/account");
+    await expect(page.getByText(SENT)).toBeVisible();
+    const [email] = await waitForEmails(newEmail);
+    expect(email.subject).toBe("Confirm your new email");
+  });
+
+  test("a refused request reopens the dialog with the error and the typed address", async ({
+    page,
+  }, testInfo) => {
+    await createAccount(page, testInfo, "No Script Wrong");
+    const newEmail = newAddress(testInfo);
+
+    await requestChange(page, newEmail, "not-my-password");
+
+    await expect(page).toHaveURL("/account");
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByRole("alert")).toHaveText("Your current password is incorrect.");
+    await expect(dialog(page).getByLabel("Current password")).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog(page).getByLabel("Current password")).toHaveValue("");
+    await expect(dialog(page).getByLabel("New email")).toHaveValue(newEmail);
+    await expectNoEmails(newEmail);
+  });
+
+  test("the current address is refused on the new email field", async ({ page }, testInfo) => {
+    const email = await createAccount(page, testInfo, "No Script Same");
+
+    await requestChange(page, email);
+
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByRole("alert")).toHaveText("That's already your email address.");
+    await expect(dialog(page).getByLabel("New email")).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog(page).getByLabel("New email")).toHaveValue(email);
+  });
+});

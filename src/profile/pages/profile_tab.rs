@@ -11,7 +11,7 @@ use super::delete_account_card::{
 };
 use super::delete_routes::delete_account_problem;
 use super::email_card::{EMAIL_MODAL, EmailDrafts, change_email_dialog, email_row};
-use super::email_routes::email_change_problem;
+use super::email_routes::take_email_change_failure;
 use super::profile_routes::{ProfileUpdateFailed, save_profile_name, update_profile_submit};
 use crate::action::ActionProblem;
 use crate::assets::DIALOG_LINK_SCRIPT;
@@ -38,6 +38,13 @@ const FLASHES: &[Flash] = &[
     Flash::EmailConfirmed,
     Flash::EmailChangeSent,
     Flash::EmailChanged,
+    Flash::OtherEmailChanged,
+    Flash::PasswordReset,
+];
+const TOASTS: &[Flash] = &[
+    Flash::ProfileSaved,
+    Flash::EmailConfirmed,
+    Flash::EmailChangeSent,
     Flash::PasswordReset,
 ];
 
@@ -52,20 +59,21 @@ pub async fn profile_tab(cx: &Cx, user: &User, display_name: &Signal<String>) ->
     let failed = try_context::<ProfileUpdateFailed>(cx);
     let name = failed.map_or_else(|| user.name.clone(), |failed| failed.name.clone());
     let name_failure = failed.map(|failed| failed.problem.spec());
-    let email_failure = email_change_problem(cx).map(ActionProblem::spec);
+    let email_failed = take_email_change_failure(cx).await?;
+    let email_failure = email_failed.as_ref().map(|failed| failed.problem.spec());
+    let typed_email = email_failed
+        .map(|failed| failed.new_email)
+        .unwrap_or_default();
     let delete_failure = delete_account_problem(cx).map(ActionProblem::spec);
     let export_failure = export_problem(cx).map(ActionProblem::spec);
-    let failure = name_failure
-        .or(email_failure)
-        .or(export_failure)
-        .or(delete_failure);
+    let failure = name_failure.or(export_failure).or(delete_failure);
     let form = DialogForm::new(cx, MODAL_ID, name_failure);
     let email_form = DialogForm::new(cx, EMAIL_MODAL, email_failure);
     let delete_form = DialogForm::new(cx, DELETE_MODAL, delete_failure);
     let export_form = DialogForm::new(cx, EXPORT_MODAL, export_failure);
     let export_drafts = ExportDrafts::new(cx);
     let toast = page_toast(cx, failure.is_some(), flash);
-    let email_drafts = EmailDrafts::new(cx);
+    let email_drafts = EmailDrafts::new(cx, &typed_email);
     let delete_drafts = DeleteDrafts::new(cx);
     let drafts = NameDrafts {
         value: signal(cx, || name.clone()),
@@ -94,7 +102,8 @@ pub async fn profile_tab(cx: &Cx, user: &User, display_name: &Signal<String>) ->
                 form: &email_form,
                 email: &user.email,
                 drafts: &email_drafts,
-                toast: &toast
+                toast: &toast,
+                open: email_failure.is_some()
             )
             delete_account_dialog(
                 form: &delete_form,
@@ -103,7 +112,7 @@ pub async fn profile_tab(cx: &Cx, user: &User, display_name: &Signal<String>) ->
                 toast: &toast
             )
             export_dialog(form: &export_form, drafts: &export_drafts, toast: &toast)
-            flash_toasts(toast: &toast, flashes: FLASHES)
+            flash_toasts(toast: &toast, flashes: TOASTS, taken: flash)
             dialog_error_toast(failure: failure, toast: &toast)
             <script src=(DIALOG_LINK_SCRIPT) defer=(true)></script>
         </div>

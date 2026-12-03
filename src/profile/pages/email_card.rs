@@ -11,7 +11,7 @@ use crate::auth::actions::NEW_EMAIL_FIELD;
 use crate::auth::pages::reauth_field::reauth_field;
 use crate::auth::password::CURRENT_PASSWORD_FIELD;
 use crate::components::button::{ButtonSize, ButtonVariant, button};
-use crate::components::form::{Autocomplete, InputType, form_field};
+use crate::components::form::{Autocomplete, InputType, form_field, form_group, form_label};
 use crate::components::form::{DialogForm, ModalSubmit, dialog_input, dialog_opener, modal_form};
 use crate::components::icon::{IconName, icon};
 use crate::components::property_list::property;
@@ -22,15 +22,18 @@ pub(super) const EMAIL_MODAL: &str = "change-email";
 
 pub struct EmailDrafts {
     blank: Signal<String>,
+    typed: Signal<String>,
     new_email: Signal<String>,
     password: Signal<String>,
 }
 
 impl EmailDrafts {
-    pub fn new(cx: &Cx) -> Self {
+    pub fn new(cx: &Cx, typed: &str) -> Self {
+        let (shown, kept) = (typed.to_string(), typed.to_string());
         Self {
             blank: signal(cx, String::new),
-            new_email: signal(cx, String::new),
+            typed: signal(cx, move || shown),
+            new_email: signal(cx, move || kept),
             password: signal(cx, String::new),
         }
     }
@@ -45,9 +48,9 @@ pub async fn email_row(
 ) -> Result<impl View> {
     let EmailDrafts {
         blank,
+        typed,
         new_email,
         password,
-        ..
     } = drafts;
 
     Ok(view! {
@@ -65,7 +68,7 @@ pub async fn email_row(
                     cx,
                     form,
                     EMAIL_MODAL,
-                    &[blank, new_email, password],
+                    &[blank, typed, new_email, password],
                 ),
                 icon(name: IconName::Edit)
                 "Change email"
@@ -81,6 +84,7 @@ pub async fn change_email_dialog(
     email: &str,
     drafts: &EmailDrafts,
     toast: &Signal<String>,
+    open: bool,
 ) -> Result<impl View> {
     let EmailDrafts {
         new_email,
@@ -103,6 +107,7 @@ pub async fn change_email_dialog(
             toast: toast,
             submit: submit,
             args: $((new_email.get(), password.get())),
+            open: open,
             email_fields(form: form, email: email, drafts: drafts)
         )
     })
@@ -117,19 +122,21 @@ async fn email_fields(
 ) -> Result<impl View> {
     let EmailDrafts {
         blank,
+        typed,
         new_email,
         password,
-        ..
     } = drafts;
 
     Ok(view! {
-        form_field(
-            label: "Current email",
-            id: "change-email-current",
-            name: "current_email",
-            input_type: InputType::Email,
-            value: Some(email),
-            attrs: attributes! { readonly="" }
+        form_group(
+            form_label(for_id: "change-email-current", "Current email")
+            <input
+                class="a-form-input"
+                id="change-email-current"
+                type="email"
+                value=(email)
+                readonly=(true)
+            >
         )
         form_field(
             label: "New email",
@@ -140,7 +147,7 @@ async fn email_fields(
             required: true,
             attrs: attributes! {
                 autofocus=""
-                (dialog_input(cx, form, NEW_EMAIL_FIELD, blank, new_email))
+                (dialog_input(cx, form, NEW_EMAIL_FIELD, typed, new_email))
             }
         )
         reauth_field(

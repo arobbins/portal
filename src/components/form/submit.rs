@@ -69,6 +69,7 @@ pub async fn modal_form<P>(
     #[default] variant: ButtonVariant,
     #[default] on_success: ModalSuccess<'_>,
     #[default] clear: Option<(&Signal<String>, &Signal<String>)>,
+    #[default] open: bool,
     #[default] child: Child<'_>,
 ) -> Result<impl View>
 where
@@ -87,6 +88,7 @@ where
         modal(
             id: id,
             heading: heading,
+            attrs: attributes! { open=(open) },
             dialog_submit_form(
                 form: form,
                 toast: toast,

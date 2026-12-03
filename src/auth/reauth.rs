@@ -39,7 +39,7 @@ impl PasskeyProof {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReauthProblem {
     Missing,
     Password(CurrentPasswordProblem),

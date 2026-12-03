@@ -20,6 +20,7 @@ pub enum Flash {
     EmailConfirmed,
     EmailChangeSent,
     EmailChanged,
+    OtherEmailChanged,
     ResetLinkSent,
     PasswordReset,
     PasswordChanged,
@@ -52,6 +53,7 @@ impl Flash {
             Self::EmailConfirmed => "email-confirmed",
             Self::EmailChangeSent => "email-change-sent",
             Self::EmailChanged => "email-changed",
+            Self::OtherEmailChanged => "other-email-changed",
             Self::ResetLinkSent => "reset-link-sent",
             Self::PasswordReset => "password-reset",
             Self::PasswordChanged => "password-changed",
@@ -86,6 +88,7 @@ impl Flash {
                 "Check your new inbox for a link to confirm the change. Your email stays the same until you do."
             }
             Self::EmailChanged => "Your email has been changed.",
+            Self::OtherEmailChanged => "The other account's email has been changed.",
             Self::ResetLinkSent => {
                 "If an account exists for that email, we've sent a link to reset your password."
             }
@@ -131,10 +134,14 @@ pub async fn flash_toasts(
     cx: &Cx,
     toast: &Signal<String>,
     flashes: &'static [Flash],
+    #[default] taken: Option<Flash>,
 ) -> Result<impl View> {
+    let taken = taken.filter(|flash| !flashes.contains(flash));
+    let shown: Vec<Flash> = flashes.iter().copied().chain(taken).collect();
+
     Ok(view! {
         #[key(flash.name())]
-        for flash in flashes {
+        for flash in shown {
             toaster(
                 toast: toast,
                 name: flash.name(),
