@@ -92,7 +92,7 @@ async fn a_sign_in_token_names_its_app_in_recent_activity(db: PgPool) {
         .unwrap();
 
     let activity = activity_of(&env, user.id).await.unwrap();
-    assert_eq!(activity[0].summary, "Profile updated");
+    assert_eq!(activity[0].summary, "Name changed");
     assert_eq!(activity[0].by.as_deref(), Some("By Claude (claude.ai)"));
     assert_eq!(activity[1].summary, "Connected Claude (claude.ai)");
     assert_eq!(activity[1].by, None);

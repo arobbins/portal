@@ -84,6 +84,9 @@ fn summarize(kind: AccountEventKind, detail: &Value) -> String {
         AccountEventKind::PasskeyRemoved => format!("Passkey “{name}” removed"),
         AccountEventKind::NewsletterSubscribed => format!("Subscribed to {name}"),
         AccountEventKind::NewsletterUnsubscribed => format!("Unsubscribed from {name}"),
+        AccountEventKind::ProfileUpdated => profile_updated(detail),
+        AccountEventKind::NotificationsUpdated => sign_in_alerts(detail),
+        AccountEventKind::TimeZoneChanged => time_zone_changed(detail),
         AccountEventKind::Billing(kind) => billing_summary(kind, detail),
         AccountEventKind::Delivery(kind) => delivery_summary(kind).to_string(),
         AccountEventKind::Terms(TermsEventKind::Agreed) => {
@@ -148,7 +151,6 @@ fn fixed_summary(kind: AccountEventKind) -> &'static str {
         AccountEventKind::EmailChanged => "Email changed",
         AccountEventKind::PasswordChanged => "Password changed",
         AccountEventKind::PasswordReset => "Password reset",
-        AccountEventKind::ProfileUpdated => "Profile updated",
         AccountEventKind::ApiFeedbackSent => "API feedback sent",
         AccountEventKind::DataExported => "Account data exported",
         AccountEventKind::RecoveryCodeUsed => "Signed in with a recovery code",
@@ -162,10 +164,60 @@ fn fixed_summary(kind: AccountEventKind) -> &'static str {
         AccountEventKind::AdminGranted => "Admin role granted",
         AccountEventKind::AdminRevoked => "Admin role removed",
         AccountEventKind::SignedOutEverywhere => "Signed out of every device",
-        AccountEventKind::TimeZoneChanged => "Time zone changed",
-        AccountEventKind::NotificationsUpdated => "Notification settings changed",
         AccountEventKind::VerificationResent => "Confirmation email resent",
         _ => "Account changed",
+    }
+}
+
+fn sign_in_alerts(detail: &Value) -> String {
+    match detail["sign_in_alerts"].as_bool() {
+        Some(true) => "Sign-in alerts turned on".to_string(),
+        Some(false) => "Sign-in alerts turned off".to_string(),
+        None => "Notification settings changed".to_string(),
+    }
+}
+
+fn time_zone_changed(detail: &Value) -> String {
+    match text(detail, "time_zone") {
+        Some(zone) => format!("Time zone changed to {zone}"),
+        None => "Time zone changed".to_string(),
+    }
+}
+
+const PROFILE_FIELDS: &[(&str, &str)] = &[("name", "name")];
+
+fn profile_updated(detail: &Value) -> String {
+    let labels: Option<Vec<&str>> = detail["fields"].as_array().map(|fields| {
+        fields
+            .iter()
+            .filter_map(|field| {
+                let field = field.as_str()?;
+                PROFILE_FIELDS
+                    .iter()
+                    .find(|(key, _)| *key == field)
+                    .map(|(_, label)| *label)
+            })
+            .collect()
+    });
+    let count = detail["fields"].as_array().map_or(0, Vec::len);
+    match labels {
+        Some(labels) if !labels.is_empty() && labels.len() == count => {
+            let changed = joined(&labels);
+            let mut letters = changed.chars();
+            let first = letters
+                .next()
+                .map(|letter| letter.to_uppercase().to_string());
+            format!("{}{} changed", first.unwrap_or_default(), letters.as_str())
+        }
+        _ => "Profile updated".to_string(),
+    }
+}
+
+fn joined(items: &[&str]) -> String {
+    match items {
+        [] => String::new(),
+        [only] => (*only).to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
 }
 

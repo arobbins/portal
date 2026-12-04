@@ -182,9 +182,7 @@ impl Owner {
             .await
             .unwrap()
             .unwrap();
-        activity
-            .iter()
-            .any(|entry| entry.summary == "Profile updated")
+        activity.iter().any(|entry| entry.summary == "Name changed")
     }
 
     async fn caller(&self) -> Caller {

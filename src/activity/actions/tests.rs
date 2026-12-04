@@ -55,6 +55,58 @@ fn terms_entries_name_the_version_and_never_call_shown_agreed() {
     );
 }
 
+#[test]
+fn profile_changes_name_the_fields_but_never_their_values() {
+    let profile = AccountEventKind::ProfileUpdated;
+
+    assert_eq!(
+        summarize(profile, &json!({ "fields": ["name"] })),
+        "Name changed"
+    );
+    assert_eq!(
+        summarize(profile, &json!({ "fields": [] })),
+        "Profile updated"
+    );
+    assert_eq!(
+        summarize(profile, &json!({ "fields": ["name", "photo"] })),
+        "Profile updated"
+    );
+    assert_eq!(summarize(profile, &json!({})), "Profile updated");
+}
+
+#[test]
+fn changed_fields_are_joined_like_a_sentence() {
+    assert_eq!(joined(&["name"]), "name");
+    assert_eq!(joined(&["name", "photo"]), "name and photo");
+    assert_eq!(joined(&["name", "photo", "bio"]), "name, photo and bio");
+}
+
+#[test]
+fn sign_in_alert_changes_say_on_or_off() {
+    let kind = AccountEventKind::NotificationsUpdated;
+
+    assert_eq!(
+        summarize(kind, &json!({ "sign_in_alerts": true })),
+        "Sign-in alerts turned on"
+    );
+    assert_eq!(
+        summarize(kind, &json!({ "sign_in_alerts": false })),
+        "Sign-in alerts turned off"
+    );
+    assert_eq!(summarize(kind, &json!({})), "Notification settings changed");
+}
+
+#[test]
+fn time_zone_changes_name_the_new_zone() {
+    let kind = AccountEventKind::TimeZoneChanged;
+
+    assert_eq!(
+        summarize(kind, &json!({ "time_zone": "Europe/Paris" })),
+        "Time zone changed to Europe/Paris"
+    );
+    assert_eq!(summarize(kind, &json!({})), "Time zone changed");
+}
+
 #[sqlx::test]
 async fn recent_activity_is_newest_first_and_names_the_device(db: PgPool) {
     let user = active_user("history@example.test", &db).await;

@@ -1,7 +1,6 @@
 ---
 status: approved
 capability: Email deliverability
-unbuilt: S6
 ---
 
 # Email deliverability
