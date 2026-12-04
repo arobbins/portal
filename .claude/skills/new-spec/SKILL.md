@@ -1,6 +1,6 @@
 ---
 name: new-spec
-description: Interview the user hard about a capability, then draft its spec (specs/<capability>.md, status draft) and its acceptance scenarios (prose in the spec, Playwright in e2e/scenarios/) for them to approve before anything is built. Use before building any new capability, before changing the behaviour of an existing one (spec first, always), and to capture an unspecced feature the first time it changes.
+description: Interview the user hard about a capability, then draft its spec (specs/<capability>.md, status draft) and its acceptance scenarios (prose in the spec, Playwright in e2e/scenarios/) for them to approve before anything is built. Use before building any new capability, before changing the behaviour of an existing one (spec first, always), and to capture an unspecced feature the first time it changes. Also runs the UI-only path (build on main first, then spec and scenarios) for changes the user confirms as UI-only.
 ---
 
 # New spec
@@ -27,6 +27,28 @@ those go straight to the usual skills.
 - **Capture**: an existing feature with no spec is about to change. First write what
   it does today, from the code, tests and rule files, as its own draft for approval;
   then do the Change on top of the approved capture. Never mix the two in one draft.
+- **UI-only**: a Change confined to pages, components, CSS and browser behaviour: no
+  migration, query, action, API or MCP change, permission, session key, job, email, or
+  anything the security invariants touch. Propose it before starting ("UI-only path:
+  <one line why>"); the user confirms or sends it down the full path. See "UI-only path".
+
+## UI-only path
+
+Built on `main` by the main session, with no worktree, builder or `unbuilt:` line; the
+spec is brought up to date once the UI works, so it stays the record.
+
+1. Interview as in steps 2–3, scaled to the change; the user's answers are the decisions.
+2. Build on `main` with the matching skills, test first where a server rule changes, and
+   `verify` each unit. If it turns out to need anything the UI-only definition excludes,
+   stop and switch to the full path (spec first).
+3. Update the spec to match what was built: rules, every fixed label and state (step 4's
+   list), scenario prose, a Changes line ("…, built UI-only"). Leave `status` as it was.
+4. Spawn `scenario-writer` with the spec path, the changed scenarios and "after the
+   build": it writes them from the spec and confirms they **pass**. A failure is a UI bug
+   (fix it) or a spec gap (fix the spec, then rerun it); never edit its scenarios yourself.
+5. Spawn `convention-reviewer` on the diff, run `check --changed`, take screenshots.
+6. Final question as in step 6, listing what you filled in. On "build", commit the spec,
+   scenarios and code together only when the user asks.
 
 ## 1. Read before asking
 
@@ -111,7 +133,12 @@ S1, S2, ...: Given / When / Then, each naming the rules it covers (covers R1, R3
 
 Every rule is covered by at least one scenario. Before the scenarios are written, fix
 every label, message, button name, path and field name a scenario will need to find or
-assert, so the scenario writer doesn't have to report them as gaps.
+assert, so the scenario writer doesn't have to report them as gaps. For every modal,
+dialog or UI state (loading, success, timeout, error, empty), fix its heading, its
+accessible name (usually that heading), every button's label including Close, and how a
+change of state is announced (a `role="status"` region or a toast); a state with only body
+text still needs a heading. Say what any timing counts from ("2 seconds from when
+Confirming appears").
 
 ## 5. Write the scenarios (the `scenario-writer` agent)
 

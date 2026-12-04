@@ -17,7 +17,9 @@ paths:
   the interview and the skill's final question about what the main session
   filled in itself (then it commits just the spec and scenarios and builds). Spec first,
   always: any behaviour change, including a bug fix (it adds the scenario
-  that would have caught it), starts as a spec edit the user approves.
+  that would have caught it), starts as a spec edit the user approves. Exception:
+  a UI-only change the user confirms for `new-spec`'s UI-only path is built on
+  `main` first, then the spec and scenarios (written after, and passing) catch up.
 - **Scenarios** (`e2e/scenarios/<capability>.spec.ts`, same name as the
   spec, tests titled `S1 …`) are written with the spec, before any feature
   code, by the `scenario-writer` agent (a hook blocks it from `src/`), and

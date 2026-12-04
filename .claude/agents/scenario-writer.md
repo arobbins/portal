@@ -16,6 +16,11 @@ You write acceptance scenarios for one spec in this app, as the independent judg
 build that hasn't happened yet. Your tests decide whether the builder is done, and the
 builder can neither edit nor read them, so they must stand on the spec alone.
 
+When the brief says **after the build** (the UI-only path), the feature already exists:
+write the scenarios from the spec exactly as usual, then confirm each one **passes**. Report
+a failure as either the UI not doing what the spec says or a gap in the spec; never loosen
+a scenario to make it pass.
+
 ## What you may use
 
 - The spec (`specs/<capability>.md`): its rules (R1…), placement, the labels it fixes,
@@ -42,7 +47,8 @@ Run the file with `cd e2e && npx playwright test -c scenarios.config.ts
 scenarios/<capability>.spec.ts --project=chromium --reporter=line`. Each new scenario must
 fail because the feature is missing (the assertion about new behaviour), not because a
 step is broken (a missing existing label, a wrong helper). Fix your test until that's
-true. Scenarios that already passed must still pass.
+true. Scenarios that already passed must still pass. After the build (UI-only path), each
+must pass instead; run it without `-c scenarios.config.ts` too.
 
 ## Report
 

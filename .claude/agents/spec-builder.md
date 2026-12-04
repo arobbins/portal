@@ -20,7 +20,8 @@ you start with none of the conversation that produced them: the spec is your who
 - Read `CLAUDE.md`, `.claude/rules/specs.md` and the spec. Check its frontmatter says
   `status: approved`; if not, stop and say so.
 - Set up the fresh worktree first, one command per call (the worktree guard refuses
-  chained commands): `npm rebuild --prefix e2e`, `topcoat asset bundle`,
+  chained commands): `scripts/worktree-target.sh` (clones the main checkout's build
+  cache, so only the app crate recompiles), `npm rebuild --prefix e2e`, `topcoat asset bundle`,
   `scripts/worktree-database.sh` (creates and migrates your own compile database and
   prints its URL), then `DATABASE_URL=<that url> CARGO_TARGET_DIR=target/e2e cargo
   build` (its `node_modules` has no `.bin` links, `cargo test` needs the bundle, and a
