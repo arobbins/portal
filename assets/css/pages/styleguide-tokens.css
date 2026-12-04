@@ -222,6 +222,10 @@
   background-color: var(--color-toggle-knob);
 }
 
+.p-styleguide__token--color-status-mark-check {
+  background-color: var(--color-status-mark-check);
+}
+
 .p-styleguide__token--color-copy-border {
   background-color: var(--color-copy-border);
 }

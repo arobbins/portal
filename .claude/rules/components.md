@@ -9,8 +9,7 @@ paths:
 
 # Components
 
-- `a-lead` (CSS only, `components/lead.css`): the intro paragraph right
-  under a page heading.
+- `a-lead` (CSS only): the intro paragraph under a page heading.
 - `src/components/` — reusable UI, one file per component; each has a matching
   CSS file in `assets/css/components/` and a demo in `src/pages/styleguide/`.
   Import components by module path: `components::button::{button, ButtonSize}`
@@ -51,7 +50,6 @@ paths:
   (dark code with a copy button; `language: CodeLanguage::Json | Shell`
   highlights it on the server via `src/syntax.rs`, its `<pre>` is focusable, `line_numbers: true`
   adds CSS-only line numbers that are never copied; its Copy button is
-  its own small dark-panel button on purpose, because `button` variants are
-  styled for light surfaces, while `copy_field` uses a Secondary `button`),
-  `toaster` (`persistent: true` keeps it open until its own buttons close it), `modal` (`locked: $(…)` sets `closedby="none"`), `confirm_dialog`
+  its own dark-panel button, as `button` variants suit light surfaces),
+  `toaster` (`persistent: true` keeps it open until its own buttons close it), `modal` (`locked: $(…)` sets `closedby="none"`; `heading: ""` + `labelled_by` for a heading of your own), `status_mark` (spinner, then a check: `done`), `confirm_dialog`
   (destructive confirmations), `notice`, `notice_body` (a message and its buttons inside a notice), `icon`, `theme_switcher`. Use these before writing page-specific markup.

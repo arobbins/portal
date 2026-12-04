@@ -5,7 +5,9 @@ use topcoat::{
     view::{View, ViewExt, component, view},
 };
 
-use super::checkout_pending::{checkout_pending, clear_checkout_pending};
+use super::checkout_pending::{checkout_pending, clear_checkout_pending, take_checkout_returned};
+use super::confirmation_modal::confirmation_modal;
+use super::payment_confirmation::{Arrival, Confirmation, plan_arrived};
 use super::plan_actions::manage_billing_button;
 use super::plan_includes::plan_includes;
 use super::routes::take_billing_problem;
@@ -16,7 +18,7 @@ use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::notice::notice;
 use crate::components::tone::Tone;
-use crate::flash::{Flash, take_flash};
+use crate::flash::{Flash, flash_toast, take_flash};
 use crate::routes::PRICING_PATH;
 use crate::time_zone::Zone;
 use crate::web::{env, session};
@@ -25,10 +27,19 @@ const FLASHES: &[Flash] = &[Flash::CheckoutCancelled];
 pub const NOT_SET_UP: &str = "Billing isn't set up yet.";
 const PAYMENT_RECEIVED: &str = "Payment received. Your plan will update in a moment.";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PaymentWait {
+    None,
+    Waiting,
+    Arrived,
+}
+
 #[component]
 pub async fn plan_page(cx: &Cx) -> Result<impl View> {
     let cancelled = take_flash(cx, FLASHES).await?;
     let problem = take_billing_problem(cx).await?;
+    let returned = take_checkout_returned(&session(cx)?).await?;
+    let confirmation = Confirmation::new(cx, flash_toast(cx, None));
 
     Ok(view! {
         <div class="p-account__sub-page-content">
@@ -38,24 +49,67 @@ pub async fn plan_page(cx: &Cx) -> Result<impl View> {
             if let Some(flash) = cancelled {
                 <div role="status">notice(tone: Tone::Info, (flash.message()))</div>
             }
-            your_plan()
+            your_plan(
+                stage: confirmation.stage.clone(),
+                waited: confirmation.waited.clone(),
+                arrival: confirmation.arrival.clone(),
+                toast: confirmation.toast.clone()
+            )
+            if returned {
+                confirmation_modal(confirmation: &confirmation)
+            }
         </div>
-    })
+    }
+    .boxed())
 }
 
 #[shard]
-async fn your_plan(cx: &Cx) -> Result<impl View> {
+async fn your_plan(
+    cx: &Cx,
+    stage: Signal<String>,
+    waited: Signal<bool>,
+    arrival: Signal<Arrival>,
+    toast: Signal<String>,
+) -> Result<impl View> {
     let Some(caller) = browser_caller(cx) else {
         return Ok(
             view! { <p>"Your session has ended. Sign in again to see your plan."</p> }.boxed(),
         );
     };
-    let env = env(cx);
-    let billing = get_billing(&env, &caller).await?.for_page()?;
-    let waiting = awaiting_confirmation(cx, &billing).await?;
+    let billing = get_billing(&env(cx), &caller).await?.for_page()?;
+    let wait = payment_wait(cx, &billing).await?;
     let checks = signal(cx, || 0u32);
     let _ = checks.get();
     let zone = caller.user.zone();
+    let confirmation = Confirmation {
+        stage,
+        waited,
+        arrival,
+        toast,
+    };
+
+    Ok(view! {
+        if wait == PaymentWait::Arrived {
+            plan_arrived(confirmation: &confirmation, billing: &billing, zone: &zone)
+        }
+        plan_card(
+            billing: &billing,
+            zone: &zone,
+            waiting: wait == PaymentWait::Waiting,
+            checks: &checks
+        )
+    }
+    .boxed())
+}
+
+#[component]
+async fn plan_card(
+    cx: &Cx,
+    billing: &Billing,
+    zone: &Zone,
+    waiting: bool,
+    checks: &Signal<u32>,
+) -> Result<impl View> {
     let subscribed = billing.configured && billing.status != BillingStatus::Free;
 
     Ok(view! {
@@ -69,9 +123,9 @@ async fn your_plan(cx: &Cx) -> Result<impl View> {
             )
             card_body(
                 if waiting {
-                    payment_received(checks: &checks)
+                    payment_received(checks: checks)
                 }
-                plan_summary(billing: &billing, zone: &zone)
+                plan_summary(billing: billing, zone: zone)
                 if billing.configured {
                     plan_includes(plan: &billing.plan, always_titled: true)
                 }
@@ -100,13 +154,16 @@ async fn plan_summary(cx: &Cx, billing: &Billing, zone: &Zone) -> Result<impl Vi
     })
 }
 
-async fn awaiting_confirmation(cx: &Cx, billing: &Billing) -> Result<bool> {
+async fn payment_wait(cx: &Cx, billing: &Billing) -> Result<PaymentWait> {
     let session = session(cx)?;
-    if billing.status != BillingStatus::Free {
-        clear_checkout_pending(&session).await?;
-        return Ok(false);
+    if !checkout_pending(&session, env(cx).now()).await? {
+        return Ok(PaymentWait::None);
     }
-    checkout_pending(&session, env(cx).now()).await
+    if billing.status == BillingStatus::Free {
+        return Ok(PaymentWait::Waiting);
+    }
+    clear_checkout_pending(&session).await?;
+    Ok(PaymentWait::Arrived)
 }
 
 #[component]
@@ -151,3 +208,6 @@ async fn subscription_details(cx: &Cx, billing: &Billing, zone: &Zone) -> Result
         }
     })
 }
+
+#[cfg(test)]
+mod tests;

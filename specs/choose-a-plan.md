@@ -1,6 +1,5 @@
 ---
 status: approved
-unbuilt: S2, S21, S22, S23, S25
 capability: Choose a plan and pay
 ---
 

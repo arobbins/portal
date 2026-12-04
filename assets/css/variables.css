@@ -278,6 +278,11 @@
   );
   --color-toggle-knob: light-dark(var(--palette-white), var(--palette-cream));
 
+  --color-status-mark-check: light-dark(
+    var(--palette-white),
+    var(--palette-cream)
+  );
+
   --color-copy-border: light-dark(
     var(--palette-green-300),
     var(--palette-green-750)

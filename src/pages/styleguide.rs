@@ -13,6 +13,7 @@ mod notices;
 mod property_list;
 mod segmented;
 mod special_fields;
+mod status_marks;
 mod tables;
 mod text;
 mod theme_switcher;
@@ -44,7 +45,10 @@ const GROUPS: &[(&str, &[&str])] = &[
         ],
     ),
     ("Actions", &["Buttons", "Toggles", "Modals", "Modal forms"]),
-    ("Feedback", &["Notices", "Toaster", "Badges", "Avatars"]),
+    (
+        "Feedback",
+        &["Notices", "Toaster", "Status marks", "Badges", "Avatars"],
+    ),
     ("Forms", &["Forms"]),
     ("Content", &["Cards", "Tables", "Property lists", "Code"]),
     ("Navigation", &["Navigation"]),
@@ -106,6 +110,7 @@ pub async fn styleguide_page(cx: &Cx) -> Result<impl View> {
                 modal_forms::modal_forms_section()
                 notices::notices_section()
                 toaster::toaster_section()
+                status_marks::status_marks_section()
                 badges::badges_section()
                 avatars::avatars_section()
                 forms::forms_section()

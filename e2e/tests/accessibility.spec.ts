@@ -23,12 +23,14 @@ import {
   registerClient,
 } from "../support/oauth";
 import { ensurePro } from "../support/plan-entitlements";
+import { stripe } from "../support/stripe";
 import { addPasskeyToAccount, addVirtualAuthenticator, withoutPasskeyAutofill } from "../support/passkeys";
 import { totp, turnOnTwoFactor } from "../support/totp";
 import { adminUser, verifiedUser } from "../support/users";
 import { expect, test } from "../support/test";
 
-const FAILING_IMPACTS = ["serious", "critical"];
+const CONFIRM_MODAL = "payment-confirmation";
+const FAILING_IMPACTS =["serious", "critical"];
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
 const LOOKS = [
@@ -311,6 +313,23 @@ for (const look of LOOKS) {
         await page.getByLabel("Code").press("Enter");
         await expect(page).toHaveURL("/account");
       });
+    });
+
+    test("the payment confirmation modal, confirming and confirmed", async ({ page }, testInfo) => {
+      const email = await createAccount(page, testInfo, "Confirm Tester");
+      await page.goto("/pricing?billing=monthly");
+      await page.locator("main").getByRole("button", { name: "Choose Pro" }).first().click();
+      await page.getByRole("button", { name: "Pay", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Confirming your payment…" })).toBeVisible();
+      await settle(page);
+      await audit.scan(page, "/account/billing/plan confirming", `[id="${CONFIRM_MODAL}"]`);
+
+      for (const delivery of await stripe.send(email, "checkout_completed")) {
+        expect(delivery.status, `${delivery.type} gets 200`).toBe(200);
+      }
+      await expect(page.getByRole("dialog", { name: "You're on Pro!" })).toBeVisible({ timeout: 15_000 });
+      await settle(page);
+      await audit.scan(page, "/account/billing/plan confirmed", `[id="${CONFIRM_MODAL}"]`);
     });
 
     test("the admin area, locked and unlocked", async ({ page, browser }) => {

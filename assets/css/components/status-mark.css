@@ -1,0 +1,118 @@
+.a-status-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--space-16);
+  block-size: var(--space-16);
+  color: var(--color-accent);
+}
+
+.a-status-mark__glow {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--color-accent) 55%, transparent) 0%,
+    color-mix(in oklab, var(--color-accent) 20%, transparent) 45%,
+    transparent 70%
+  );
+  opacity: 0;
+}
+
+.a-status-mark__figure {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.a-status-mark__track,
+.a-status-mark__arc {
+  fill: none;
+  stroke-width: 3;
+}
+
+.a-status-mark__track {
+  stroke: color-mix(in oklab, var(--color-accent) 22%, transparent);
+}
+
+.a-status-mark__arc {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-dasharray: 26 100;
+  transform-box: fill-box;
+  transform-origin: center;
+  rotate: -90deg;
+  animation: a-status-mark-spin 0.9s linear infinite;
+  transition: stroke-dasharray 0.3s ease-out;
+}
+
+.a-status-mark__disc {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+  scale: 0.4;
+  opacity: 0;
+  transition:
+    scale 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s,
+    opacity var(--duration-fast) ease-out 0.15s;
+}
+
+.a-status-mark__tick {
+  fill: none;
+  stroke: var(--color-status-mark-check);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.3s ease-out 0.4s;
+}
+
+.a-status-mark--is-done {
+  .a-status-mark__arc {
+    animation: none;
+    stroke-dasharray: 100 0;
+  }
+
+  .a-status-mark__disc {
+    scale: 1;
+    opacity: 1;
+  }
+
+  .a-status-mark__tick {
+    stroke-dashoffset: 0;
+  }
+
+  .a-status-mark__glow {
+    animation: a-status-mark-glow 0.9s ease-out 0.2s 1 both;
+  }
+}
+
+@keyframes a-status-mark-spin {
+  to {
+    rotate: 270deg;
+  }
+}
+
+@keyframes a-status-mark-glow {
+  from {
+    opacity: 0.9;
+    scale: 0.9;
+  }
+  to {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a-status-mark__arc,
+  .a-status-mark__disc,
+  .a-status-mark__tick,
+  .a-status-mark--is-done .a-status-mark__glow {
+    animation: none;
+    transition: none;
+  }
+}

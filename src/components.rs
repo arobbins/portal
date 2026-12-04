@@ -17,6 +17,7 @@ pub mod pager;
 pub mod property_list;
 pub mod segmented;
 pub mod setting_toggle;
+pub mod status_mark;
 pub mod table;
 pub mod tabs;
 pub mod theme_switcher;

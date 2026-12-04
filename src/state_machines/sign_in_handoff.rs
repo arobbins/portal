@@ -69,7 +69,7 @@ pub const SIGN_IN_HANDOFF: Machine<HandoffState, HandoffEvent> = Machine {
             events: &[E::ReturnsFromCheckout],
         },
         Writer {
-            caller: "src/billing/pages/plan_page.rs:awaiting_confirmation",
+            caller: "src/billing/pages/plan_page.rs:payment_wait",
             query: "clear_checkout_pending",
             events: &[E::SubscriptionArrives],
         },
