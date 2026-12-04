@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import { openAdmin } from "../support/admin";
 import { bearer, createToken, createTokenDialog, type Access } from "../support/api";
 import {
@@ -12,6 +12,8 @@ import {
 import { verificationLink, waitForEmails } from "../support/mail";
 import { stripe, stripeStubUrl, type Delivery } from "../support/stripe";
 import { expect, test } from "../support/test";
+import { watchTextTimes, textTimes } from "../support/text-times";
+import { expectShown } from "../support/toasts";
 
 const PRICING = "/pricing";
 const MONTHLY = "/pricing?billing=monthly";
@@ -29,6 +31,44 @@ const DELETE_WARNING = "Your Pro subscription is cancelled now, with no refund."
 const INVOICES_IN_STRIPE = "Invoices and receipts are in Stripe.";
 const BILLING_READ = "Read your billing (billing:read)";
 const BILLING_WRITE = "Read your billing and start checkouts (billing:write)";
+const CONFIRMING = "Confirming your payment…";
+const THANKS = "Thanks for upgrading.";
+const UNLOCKED = "What's unlocked";
+const STILL_WAITING = "Your payment went through. Your plan will update shortly.";
+const STILL_WAITING_HEADING = "Payment received";
+
+function confirmedHeading(plan: string): string {
+  return `You're on ${plan}!`;
+}
+
+function modal(page: Page, heading?: string) {
+  return heading === undefined
+    ? page.getByRole("dialog")
+    : page.getByRole("dialog", { name: heading, exact: true });
+}
+
+function planToast(page: Page, plan: string) {
+  return page.getByRole("status").filter({ hasText: new RegExp(`You're on ${plan}(?!!)`) });
+}
+
+async function expectNoModal(page: Page) {
+  await expect(modal(page)).toHaveCount(0);
+  await expect(page.getByText(CONFIRMING)).toHaveCount(0);
+  await expect(page.getByText(/You're on \w+!/)).toHaveCount(0);
+}
+
+async function markPage(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as { stayedOnPage: boolean }).stayedOnPage = true;
+  });
+}
+
+async function expectStayedOnPage(page: Page) {
+  expect(
+    await page.evaluate(() => (window as unknown as { stayedOnPage?: boolean }).stayedOnPage),
+    "the page updated without a reload",
+  ).toBe(true);
+}
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -268,7 +308,7 @@ test("S1 Pricing lists the plans cheapest first and a new account is on Free", a
   await expect(manageBilling(page)).toHaveCount(0);
 });
 
-test("S2 paying in Checkout moves the account to Pro once Stripe confirms", async ({
+test("S2 paying in Checkout shows the confirmation modal and moves the account to Pro", async ({
   page,
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Plan Payer");
@@ -277,22 +317,36 @@ test("S2 paying in Checkout moves the account to Pro once Stripe confirms", asyn
   await leaveStripe(page, "Pay");
 
   await expect(page).toHaveURL(onPath(PLAN));
-  await expect(main(page).getByText(PAYMENT_RECEIVED)).toBeVisible();
-  await expectOnFree(page);
-  await page.evaluate(() => {
-    (window as unknown as { stayedOnPage: boolean }).stayedOnPage = true;
-  });
+  await expect(modal(page, CONFIRMING).getByText(CONFIRMING)).toBeVisible();
+  await markPage(page);
 
   expectAccepted(await stripe.send(email, "checkout_completed"));
 
-  await expectOnPro(page, "Active", 15_000);
-  expect(
-    await page.evaluate(() => (window as unknown as { stayedOnPage?: boolean }).stayedOnPage),
-    "the page updated without a reload",
-  ).toBe(true);
+  const confirmed = modal(page, confirmedHeading("Pro"));
+  await expect(confirmed).toBeVisible({ timeout: 15_000 });
+  await expect(
+    confirmed.getByRole("status").filter({ hasText: confirmedHeading("Pro") }),
+  ).toBeVisible();
   const { subscription } = await stripe.account(email);
-  await expect(main(page)).toContainText(`Renews ${dateShown(subscription!.current_period_end)}`);
+  const renews = `Renews ${dateShown(subscription!.current_period_end)}`;
+  await expect(confirmed.getByText(THANKS)).toBeVisible();
+  await expect(confirmed).toContainText(renews);
+  await expect(confirmed.getByText(UNLOCKED)).toBeVisible();
+  await expect(confirmed.getByText("Connected AI apps")).toBeVisible();
+  const continueButton = confirmed.getByRole("button", { name: "Continue" });
+  await expect(continueButton).toBeFocused();
+
+  await continueButton.click();
+
+  await expect(modal(page)).toHaveCount(0);
+  await expectOnPro(page, "Active");
+  await expect(main(page)).toContainText(renews);
   await expect(page.getByText(PAYMENT_RECEIVED)).toHaveCount(0);
+  await expectStayedOnPage(page);
+
+  await page.reload();
+  await expectOnPro(page, "Active");
+  await expectNoModal(page);
 
   await openPricing(page);
   await expect(chooseButtons(page)).toHaveCount(0);
@@ -772,4 +826,155 @@ test("S20 without JavaScript Choose Free reaches Register", async ({ browser }) 
   await expect(page).toHaveURL(onPath("/register"));
   await expect(page.getByLabel("Email")).toBeVisible();
   await page.context().close();
+});
+
+async function payForPro(page: Page, testInfo: TestInfo, name: string) {
+  const email = await createAccount(page, testInfo, name);
+  await choosePro(page);
+  await leaveStripe(page, "Pay");
+  await expect(page).toHaveURL(onPath(PLAN));
+  return email;
+}
+
+async function runningAnimations(page: Page, heading: string): Promise<string[]> {
+  return modal(page, heading).evaluate((element) =>
+    element
+      .getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running")
+      .map((animation) => (animation as CSSAnimation).animationName ?? "transition"),
+  );
+}
+
+test("S21 Stripe confirming before the return still shows Confirming for 2 seconds", async ({
+  page,
+}, testInfo) => {
+  const email = await createAccount(page, testInfo, "Plan Quick Business");
+  await watchTextTimes(page, [CONFIRMING, confirmedHeading("Business")]);
+  await openPricing(page);
+  await main(page).getByRole("button", { name: "Choose Business" }).click();
+  await expect(page).toHaveURL(onStripe("checkout"));
+  await expect(page.getByRole("heading", { name: "Subscribe to Business" })).toBeVisible();
+
+  let holdReturn = true;
+  await page.route(
+    (url) => holdReturn && !url.href.startsWith(stripeStubUrl()),
+    async (route) => {
+      holdReturn = false;
+      expectAccepted(await stripe.send(email, "checkout_completed"));
+      await route.continue();
+    },
+  );
+
+  await leaveStripe(page, "Pay");
+
+  expect(holdReturn, "Stripe confirmed before the account got back").toBe(false);
+  await expect(page).toHaveURL(onPath(PLAN));
+  const confirmed = modal(page, confirmedHeading("Business"));
+  await expect(confirmed).toBeVisible({ timeout: 15_000 });
+  const times = await textTimes(page);
+  expect(times[CONFIRMING], `"${CONFIRMING}" was shown`).toBeDefined();
+  expect(
+    times[confirmedHeading("Business")] - times[CONFIRMING],
+    "milliseconds Confirming was shown",
+  ).toBeGreaterThanOrEqual(1_900);
+  await expect(confirmed.getByText(THANKS)).toBeVisible();
+  await expect(confirmed.getByText(UNLOCKED)).toHaveCount(0);
+});
+
+test("S22 after 30 seconds the modal says the plan will update, and a late confirmation toasts", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  await watchTextTimes(page, [CONFIRMING, STILL_WAITING]);
+  const email = await payForPro(page, testInfo, "Plan Slow Stripe");
+  await expect(modal(page, CONFIRMING).getByText(CONFIRMING)).toBeVisible();
+
+  const waiting = modal(page, STILL_WAITING_HEADING);
+  await expect(waiting.getByText(STILL_WAITING)).toBeVisible({ timeout: 45_000 });
+  const times = await textTimes(page);
+  expect(
+    times[STILL_WAITING] - times[CONFIRMING],
+    "milliseconds before Still waiting",
+  ).toBeGreaterThanOrEqual(29_500);
+  await expectOnFree(page);
+  await waiting.getByRole("button", { name: "Got it" }).click();
+  await expect(modal(page)).toHaveCount(0);
+  await markPage(page);
+
+  expectAccepted(await stripe.send(email, "checkout_completed"));
+
+  await expectOnPro(page, "Active", 15_000);
+  await expectShown(planToast(page, "Pro"), 'toast "You\'re on Pro"');
+  await expectStayedOnPage(page);
+  await page.waitForTimeout(2_500);
+  await expectNoModal(page);
+});
+
+async function closeWhileConfirming(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  close: (page: Page) => Promise<void>,
+) {
+  const email = await payForPro(page, testInfo, name);
+  await expect(modal(page, CONFIRMING).getByText(CONFIRMING)).toBeVisible();
+
+  await close(page);
+
+  await expect(modal(page)).toHaveCount(0);
+  await markPage(page);
+  expectAccepted(await stripe.send(email, "checkout_completed"));
+
+  await expectOnPro(page, "Active", 15_000);
+  await expectShown(planToast(page, "Pro"), 'toast "You\'re on Pro"');
+  await expectStayedOnPage(page);
+  await page.waitForTimeout(2_500);
+  await expectNoModal(page);
+}
+
+test("S23 pressing Escape while confirming leaves a toast when Stripe confirms", async ({
+  page,
+}, testInfo) => {
+  await closeWhileConfirming(page, testInfo, "Plan Impatient", (page) =>
+    page.keyboard.press("Escape"),
+  );
+});
+
+test("S23 pressing Close while confirming leaves a toast when Stripe confirms", async ({
+  page,
+}, testInfo) => {
+  await closeWhileConfirming(page, testInfo, "Plan Closer", (page) =>
+    modal(page, CONFIRMING).getByRole("button", { name: "Close", exact: true }).click(),
+  );
+});
+
+test("S24 without JavaScript paying shows the notice, no modal, and a reload shows Pro", async ({
+  browser,
+}, testInfo) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+  const email = await payForPro(page, testInfo, "Plan Plain Payer");
+
+  await expect(main(page).getByText(PAYMENT_RECEIVED)).toBeVisible();
+  await expectNoModal(page);
+  await expectOnFree(page);
+
+  expectAccepted(await stripe.send(email, "checkout_completed"));
+
+  await untilPlanPage(page, () => expectOnPro(page, "Active", 1_000));
+  await expectNoModal(page);
+  await page.context().close();
+});
+
+test("S25 with reduced motion the modal confirms without animating", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const email = await payForPro(page, testInfo, "Plan Still");
+  await expect(modal(page, CONFIRMING).getByText(CONFIRMING)).toBeVisible();
+  await expect.poll(() => runningAnimations(page, CONFIRMING), { message: "nothing spins while confirming" }).toEqual([]);
+
+  expectAccepted(await stripe.send(email, "checkout_completed"));
+
+  await expect(modal(page, confirmedHeading("Pro"))).toBeVisible({ timeout: 15_000 });
+  expect(await runningAnimations(page, confirmedHeading("Pro")), "nothing animates once confirmed").toEqual([]);
 });

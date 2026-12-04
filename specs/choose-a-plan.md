@@ -1,5 +1,6 @@
 ---
 status: approved
+unbuilt: S2, S21, S22, S23, S25
 capability: Choose a plan and pay
 ---
 
@@ -60,12 +61,41 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   passkey prompt and then their account (`/account`), with nothing bought and no
   Checkout. Signed-in accounts never see it (Free shows "Current plan" when it's theirs,
   and nothing when they're on a paid plan). Works without JavaScript.
-- R6 Returning from Checkout after paying shows the notice "Payment received. Your plan
-  will update in a moment." until Stripe confirms; returning after cancelling shows
-  "Checkout cancelled. You haven't been charged." Both returns land on the Plan and
-  payment page with the message as an inline notice, and neither changes the plan. With
-  JavaScript, the page checks every few seconds after paying and updates in place, without
+- R6 Returning from Checkout after paying lands on the Plan and payment page, which
+  shows the inline notice "Payment received. Your plan will update in a moment." until
+  Stripe confirms; with JavaScript the confirmation modal (R22) opens over it. Returning
+  after cancelling lands on the same page with the notice "Checkout cancelled. You
+  haven't been charged." and no modal. Neither return changes the plan. With
+  JavaScript, the page keeps checking after paying and updates in place, without
   reloading, as soon as Stripe confirms; without it, a reload does.
+- R22 The confirmation modal (JavaScript only) opens once, on the page load that comes
+  straight back from a paid Checkout; a reload or a later visit never shows it (the page
+  then behaves as R6 says).
+  - **Confirming**: heading "Confirming your payment…" with a spinning ring. It stays
+    for at least 2 seconds, even when Stripe confirmed before the user got back, and
+    checks for confirmation about once a second.
+  - **Confirmed**: once 2 seconds have passed and Stripe has confirmed, the ring turns
+    into a check mark with one soft pulse of accent-coloured glow, and the modal shows
+    the heading "You're on <plan name>!", the line "Thanks for upgrading.", the renewal
+    date in the account's time zone ("Renews Dec 4, 2026"), and, when the plan includes
+    features (plan-entitlements R1), "What's unlocked" listing them with a check beside
+    each (Pro: "Connected AI apps"); a plan with none shows no such list. One primary
+    button, **Continue**, closes the modal; the page behind it already shows the new
+    plan. Focus moves to Continue.
+  - **Still waiting**: if Stripe hasn't confirmed 30 seconds after the modal opened, it
+    shows the heading "Payment received", the line "Your payment went through. Your plan
+    will update shortly." and a **Got it**
+    button that closes it.
+  - It can be closed at any time (Escape, the button labelled "Close", a click outside). If it was
+    closed, or ended in Still waiting, before Stripe confirmed, the confirmed modal
+    never opens later: the page updates in place when Stripe confirms and shows the
+    success toast "You're on <plan name>".
+  - With reduced motion the ring doesn't spin and nothing animates: the states swap
+    with the check shown still.
+  - The modal's accessible name is its current heading, and each state's heading and
+    text sit in a `role="status"` region inside it, so screen readers announce each
+    state as it changes. The 2 seconds count from when "Confirming your payment…"
+    appears. The check mark and glow are judged from screenshots, not tests.
 - R7 The plan changes only when Stripe sends a signed event. Unsigned, wrongly signed,
   or repeated events never change state. A subscription event applies the
   subscription's current state as Stripe reports it when the event is handled, whatever
@@ -155,6 +185,10 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   are in Stripe." and offers Manage billing to any account that has ever paid, including
   one back on Free; an account that never paid sees "No invoices yet."
 - The account menu's billing link goes to the Plan and payment page.
+- The confirmation modal (R22) opens over the Plan and payment page. Fixed text the
+  scenarios rely on: "Confirming your payment…", "You're on <plan name>!", "Thanks for
+  upgrading.", "Renews <date>", "What's unlocked", "Continue", "Your payment went
+  through. Your plan will update shortly.", "Payment received", "Got it", the toast "You're on <plan name>".
 - The webhook is a public `POST /webhooks/stripe`.
 - Channels: UI to choose and manage; API and MCP to read and start a Checkout (R14).
 
@@ -207,10 +241,12 @@ until the user adds a card in the portal (R9); no special handling.
   Free "Current plan", its Plan and payment page says "You're on the Free plan." with See
   plans, and its Invoices page says "No invoices yet." (covers R1, R2, R3, R8)
 - S2 Given a Free account, when it clicks "Choose Pro" on Pricing and pays in Checkout,
-  then it lands on Plan and payment with "Payment received. Your plan will update in a
-  moment.", and once Stripe confirms, the page shows Pro, "Status: Active", a renewal
-  date and "Manage billing" without a reload, and Pricing shows no Choose buttons.
-  (covers R4, R6, R7, R8, R9)
+  then it lands on Plan and payment with the modal "Confirming your payment…"; once
+  Stripe confirms, the modal shows "You're on Pro!", "Thanks for upgrading.", "Renews
+  <date>" and "What's unlocked" with "Connected AI apps"; Continue closes it, and the
+  page shows Pro, "Status: Active", a renewal date and "Manage billing" without a
+  reload; reloading shows no modal, and Pricing shows no Choose buttons. (covers R4, R6,
+  R7, R8, R9, R22)
 - S3 Given a Free account, when it cancels in Checkout, then it sees "Checkout
   cancelled. You haven't been charged." and is still on Free. (covers R6)
 - S4 Given a Pro account, when its renewal fails, then the page warns "Your last payment
@@ -268,7 +304,27 @@ until the user adds a card in the portal (R9); no special handling.
   sees neither on Free; with JavaScript off, "Choose Free" still reaches `/register`.
   (covers R20)
 
+- S21 Given Stripe confirms a Free account's Business subscription before it returns
+  from Checkout, when it lands on Plan and payment, then "Confirming your payment…"
+  shows for at least 2 seconds before "You're on Business!", and there's no "What's
+  unlocked". (covers R22)
+- S22 Given Stripe hasn't confirmed, when 30 seconds pass after returning from paying,
+  then the modal says "Your payment went through. Your plan will update shortly."; after
+  "Got it", when Stripe confirms, the page shows Pro without a reload and the toast
+  "You're on Pro", and no modal opens. (covers R22)
+- S23 Given a Free account that just paid for Pro, when it presses Escape while the
+  modal is confirming and Stripe then confirms, then the page shows Pro and the toast
+  "You're on Pro", and no modal opens. (covers R22)
+- S24 Given JavaScript is off, when a Free account pays for Pro, then it sees "Payment
+  received. Your plan will update in a moment." and no modal; after Stripe confirms, a
+  reload shows Pro. (covers R6, R16)
+- S25 Given the person prefers reduced motion, when they return from paying and Stripe
+  confirms, then "You're on Pro!" shows with no animation running in the modal. (covers
+  R22)
+
 ## Changes
+- 2026-12-04: approved R6 and R22.
+- 2026-12-04: R6 and R22: after paying, a confirmation modal (at least 2 s confirming, then "You're on <plan>!", a 30 s fallback, a toast for late confirmation) replaces the bare notice for JavaScript users.
 - 2026-11-28: R9: Stripe `unpaid` ends the plan (back on Free); a later payment brings it back. R7: a newer re-read is
   never overwritten; a deleted account's subscription is never refunded by a late event.
   R14: plans list `interval_count`. R17: a retried refund after the cancellation. R19:
