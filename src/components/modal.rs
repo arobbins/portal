@@ -34,10 +34,19 @@ pub async fn modal(
     #[into]
     #[default(false.into())]
     locked: Expr<bool>,
+    #[into]
+    #[default(String::new().into())]
+    labelled_by: Expr<String>,
     #[default] attrs: Attributes,
     #[default] child: Child<'_>,
 ) -> Result<impl View> {
     let heading_id = format!("{id}-heading");
+    let titled = !heading.is_empty();
+    let labelled_by = if titled {
+        Expr::from(heading_id.clone())
+    } else {
+        labelled_by
+    };
     let closed_by = closed_by.as_str();
     let none = ClosedBy::None.as_str();
 
@@ -46,10 +55,12 @@ pub async fn modal(
             id=(id)
             class="a-modal"
             :closedby=$(if locked { none } else { closed_by })
-            aria-labelledby=(heading_id.as_str())
+            :aria-labelledby=$(labelled_by)
             (attrs)
         >
-            <h2 id=(heading_id.as_str()) class="a-modal__heading">(heading)</h2>
+            if titled {
+                <h2 id=(heading_id.as_str()) class="a-modal__heading">(heading)</h2>
+            }
             (child)
             <button
                 type="button"

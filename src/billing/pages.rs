@@ -1,5 +1,7 @@
 mod checkout_pending;
+mod confirmation_modal;
 pub mod invoices_page;
+mod payment_confirmation;
 mod plan_actions;
 mod plan_includes;
 mod plan_offers;

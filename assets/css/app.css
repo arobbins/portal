@@ -34,6 +34,7 @@
 @import "./components/tabs.css";
 @import "./components/toggle.css";
 @import "./components/setting-toggle.css";
+@import "./components/status-mark.css";
 @import "./pages/auth.css";
 @import "./pages/passkey-setup.css";
 @import "./pages/authorize.css";

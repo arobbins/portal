@@ -35,6 +35,16 @@ paths:
   animation class only after a flip), and one Choose button whose hidden
   price input is `:value`-bound. Without JS a `<noscript>` link replaces
   the switch (`:has()` hides the toggle). The JSON-LD lists every price.
+- Returning paid (`/account/checkout/paid`) sets `checkout_pending` and a
+  one-time `checkout_returned`; the Plan page takes the latter and only
+  then renders the confirmation modal (`pages/payment_confirmation.rs`,
+  R22). The `your_plan` shard polls once a second while pending; when the
+  subscription appears it renders a one-shot `p-billing__signal` span whose
+  `@animationend` fills the page-level `Arrival` record (heading, renewal,
+  unlocked feature markers) and moves the modal's `stage` signal
+  (Confirmed after the 2 s minimum, or the toast once it was closed or
+  Still waiting). Every modal text is a `$(…)` of `stage`, so nothing
+  hidden sits in the DOM.
 - What each plan includes (`features` in `get_billing`): `plan-entitlements.md`.
 - `export.rs` gives the data export `billing.csv` from `billing_of` (the
   API's plan, status and dates) plus the customer id, and
