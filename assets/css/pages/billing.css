@@ -1,5 +1,7 @@
 .p-billing__manage {
   margin: 0;
+  width: auto;
+  flex-shrink: 0;
 }
 
 .p-billing__plan-name strong {
