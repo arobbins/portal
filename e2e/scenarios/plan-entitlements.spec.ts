@@ -160,7 +160,7 @@ test("S1 a Free account sees Connected apps need Pro and Deny returns access_den
   await expectUpgradePage(page, client);
   expect(status, "the upgrade page answers 403").toBe(403);
   await page.getByRole("button", { name: "Deny" }).click();
-  const params = await client.loopback.nextCallback();
+  const params = await client.loopback.nextCallback(page);
   expect(params.get("error")).toBe("access_denied");
   expect(params.get("state")).toBe(state);
   expect(params.get("code")).toBeNull();

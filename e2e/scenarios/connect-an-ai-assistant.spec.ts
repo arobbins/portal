@@ -169,8 +169,12 @@ async function openApproval(
   return { state, verifier };
 }
 
-async function receiveCode(client: Client, authorization: Authorization): Promise<string> {
-  const params = await client.loopback.nextCallback();
+async function receiveCode(
+  page: Page,
+  client: Client,
+  authorization: Authorization,
+): Promise<string> {
+  const params = await client.loopback.nextCallback(page);
   expect(params.get("state"), "the state comes back unchanged").toBe(authorization.state);
   expect(params.get("error")).toBeNull();
   const code = params.get("code");
@@ -195,12 +199,13 @@ function exchange(
 }
 
 async function exchangeForTokens(
+  page: Page,
   request: APIRequestContext,
   client: Client,
   authorization: Authorization,
   testInfo: TestInfo,
 ): Promise<Tokens> {
-  const code = await receiveCode(client, authorization);
+  const code = await receiveCode(page, client, authorization);
   const tokens = await expectTokens(await exchange(request, client, code, authorization, testInfo));
   expect(tokens.expires_in).toBe(3600);
   return tokens;
@@ -210,7 +215,7 @@ async function approveForCode(page: Page, client: Client, scope: string, testInf
   const authorization = await openApproval(page, client, scope, testInfo);
   await expect(approvalHeading(page, client)).toBeVisible();
   await page.getByRole("button", { name: "Allow access" }).click();
-  const code = await receiveCode(client, authorization);
+  const code = await receiveCode(page, client, authorization);
   return { code, authorization };
 }
 
@@ -224,7 +229,7 @@ async function connect(
   const authorization = await openApproval(page, client, scope, testInfo);
   await expect(approvalHeading(page, client)).toBeVisible();
   await page.getByRole("button", { name: "Allow access" }).click();
-  return exchangeForTokens(request, client, authorization, testInfo);
+  return exchangeForTokens(page, request, client, authorization, testInfo);
 }
 
 async function openConnectedApps(page: Page) {
@@ -305,7 +310,7 @@ test("S2 approving a registered client with one scope unticked connects it with 
   await scopeBox(page, "billing:read").uncheck();
   await page.getByRole("button", { name: "Allow access" }).click();
 
-  const tokens = await exchangeForTokens(request, client, authorization, testInfo);
+  const tokens = await exchangeForTokens(page, request, client, authorization, testInfo);
   expect(tokens.scope).toBe("profile:read");
 
   const profile = await expectToolWorks(await callTool(request, tokens.access_token, "get_profile"));
@@ -338,7 +343,7 @@ test("S3 a write scope asks for the password before connecting", async ({
   await password.fill(ACCOUNT_PASSWORD);
   await password.press("Enter");
 
-  const tokens = await exchangeForTokens(request, client, authorization, testInfo);
+  const tokens = await exchangeForTokens(page, request, client, authorization, testInfo);
   expect(tokens.scope).toBe("billing:write");
   await expectToolWorks(await callTool(request, tokens.access_token, "get_billing"));
   expect(client.loopback.received).toHaveLength(1);
@@ -353,7 +358,7 @@ test("S4 denying sends access_denied and connects nothing", async ({ page, reque
 
   await page.getByRole("button", { name: "Deny" }).click();
 
-  const params = await client.loopback.nextCallback();
+  const params = await client.loopback.nextCallback(page);
   expect(params.get("error")).toBe("access_denied");
   expect(params.get("state")).toBe(authorization.state);
   expect(params.get("code")).toBeNull();
@@ -454,7 +459,7 @@ test.describe("with a new Free account", () => {
     const again = await openApproval(second, client, "profile:read", testInfo);
     await expect(approvalHeading(second, client)).toBeVisible();
     await second.getByRole("button", { name: "Allow access" }).click();
-    const tokens = await exchangeForTokens(request, client, again, testInfo);
+    const tokens = await exchangeForTokens(second, request, client, again, testInfo);
     const profile = await expectToolWorks(await callTool(request, tokens.access_token, "get_profile"));
     expect(profile).toMatchObject({ name: "Assistant Newcomer", email });
 
@@ -582,7 +587,7 @@ test("S11 a signed-out person with an account signs in and lands on the approval
   await expect(approvalHeading(page, client)).toBeVisible();
   await expect(page).toHaveURL(/\/oauth\/authorize/);
   await page.getByRole("button", { name: "Allow access" }).click();
-  const tokens = await exchangeForTokens(request, client, authorization, testInfo);
+  const tokens = await exchangeForTokens(page, request, client, authorization, testInfo);
   const profile = await expectToolWorks(await callTool(request, tokens.access_token, "get_profile"));
   expect(profile).toMatchObject({ name: "Returning Owner", email });
 });

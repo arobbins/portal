@@ -281,7 +281,7 @@ for (const look of LOOKS) {
           await ensurePro(page);
           await audit.pages(page, [approval]);
           await page.getByRole("button", { name: "Allow access" }).click();
-          const code = (await loopback.nextCallback()).get("code")!;
+          const code = (await loopback.nextCallback(page)).get("code")!;
           await expectTokens(
             await exchangeCode(request, { clientId, redirectUri: loopback.redirectUri, code, verifier, resource }),
           );

@@ -39,7 +39,7 @@ export async function connectApp(
     );
     await expect(page.getByRole("heading", { name: `Connect ${name}` })).toBeVisible();
     await page.getByRole("button", { name: "Allow access" }).click();
-    const params = await loopback.nextCallback();
+    const params = await loopback.nextCallback(page);
     expect(params.get("state"), "the state comes back unchanged").toBe(state);
     const code = params.get("code");
     expect(code, "the redirect carries a code").toBeTruthy();

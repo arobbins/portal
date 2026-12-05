@@ -45,7 +45,7 @@ async function openApproval(page: Page, baseURL: string, scope: string) {
   );
   await expect(page.getByRole("heading", { name: "Connect Approval Tester" })).toBeVisible();
   return async () => {
-    const params = await loopback.nextCallback();
+    const params = await loopback.nextCallback(page);
     const code = params.get("code");
     expect(code, `the client got a code, not ${params.get("error")}`).toBeTruthy();
     const response = await exchangeCode(page.request, {
