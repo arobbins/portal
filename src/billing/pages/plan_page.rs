@@ -26,6 +26,16 @@ use crate::web::{env, session};
 const FLASHES: &[Flash] = &[Flash::CheckoutCancelled];
 pub const NOT_SET_UP: &str = "Billing isn't set up yet.";
 const PAYMENT_RECEIVED: &str = "Payment received. Your plan will update in a moment.";
+const STATUS_PREFIX: &str = "Status:";
+
+fn status_tone(status: BillingStatus) -> Tone {
+    match status {
+        BillingStatus::Free => Tone::Neutral,
+        BillingStatus::Active => Tone::Success,
+        BillingStatus::Cancelling => Tone::Warning,
+        BillingStatus::PastDue => Tone::Error,
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PaymentWait {
@@ -117,8 +127,19 @@ async fn plan_card(
             id: Some(AccountSection::YourPlan.anchor()),
             card_header(
                 title: AccountSection::YourPlan.label(),
+                status: billing.configured.then(
+                    || (billing.status.label(), status_tone(billing.status)),
+                ),
+                status_prefix: Some(STATUS_PREFIX),
                 if subscribed {
                     manage_billing_button(from: BillingPage::Plan)
+                } else if billing.configured {
+                    button(
+                        variant: ButtonVariant::Secondary,
+                        size: ButtonSize::Sm,
+                        href: Some(PRICING_PATH),
+                        "See plans"
+                    )
                 }
             )
             card_body(
@@ -143,13 +164,7 @@ async fn plan_summary(cx: &Cx, billing: &Billing, zone: &Zone) -> Result<impl Vi
         } else if billing.status != BillingStatus::Free {
             subscription_details(billing: billing, zone: zone)
         } else {
-            <p>"You're on the Free plan."</p>
-            button(
-                variant: ButtonVariant::Secondary,
-                size: ButtonSize::Sm,
-                href: Some(PRICING_PATH),
-                "See plans"
-            )
+            <h3 class="p-billing__plan-name">(billing.plan_name.as_str())</h3>
         }
     })
 }
@@ -181,13 +196,11 @@ async fn payment_received(cx: &Cx, checks: &Signal<u32>) -> Result<impl View> {
 #[component]
 async fn subscription_details(cx: &Cx, billing: &Billing, zone: &Zone) -> Result<impl View> {
     let name = billing.plan_name.as_str();
-    let status = format!("Status: {}", billing.status.label());
-    let renews = billing
-        .renews_at
-        .map(|at| format!("Renews {}", zone.date(at)));
-    let ends = billing
-        .ends_at
-        .map(|at| format!("{name} until {}, then Free.", zone.date(at)));
+    let next = match (billing.ends_at, billing.renews_at) {
+        (Some(ends), _) => Some(format!("Ends {}, then you're on Free.", zone.date(ends))),
+        (None, Some(renews)) => Some(format!("Renews {}", zone.date(renews))),
+        (None, None) => None,
+    };
     let failed = (billing.status == BillingStatus::PastDue)
         .then(|| format!("Your last payment failed. Update your card to keep {name}."));
 
@@ -195,16 +208,9 @@ async fn subscription_details(cx: &Cx, billing: &Billing, zone: &Zone) -> Result
         if let Some(warning) = &failed {
             <div role="alert">notice(tone: Tone::Warning, (warning.as_str()))</div>
         }
-        <p class="p-billing__plan-name">
-            "You're on the "
-            <strong>(name)</strong>
-            " plan."
-        </p>
-        <p>(status.as_str())</p>
-        if let Some(ends) = &ends {
-            <p>(ends.as_str())</p>
-        } else if let Some(renews) = &renews {
-            <p>(renews.as_str())</p>
+        <h3 class="p-billing__plan-name">(name)</h3>
+        if let Some(next) = &next {
+            <p class="p-billing__next">(next.as_str())</p>
         }
     })
 }

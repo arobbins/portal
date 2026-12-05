@@ -7,6 +7,10 @@ function main(page: Page) {
   return page.locator("main");
 }
 
+function planBadge(page: Page, state: string) {
+  return page.locator("#your-plan").getByText(new RegExp(`^Status:\\s*(?:${state})$`));
+}
+
 async function untilPlanShows(page: Page, check: () => Promise<void>) {
   await expect(async () => {
     await page.goto(PLAN);
@@ -36,7 +40,7 @@ export async function subscribeToPro(page: Page, email: string) {
     expect(delivery.status, `${delivery.type} gets 200`).toBe(200);
   }
   await untilPlanShows(page, () =>
-    expect(main(page)).toContainText(/Status:\s*Active/, { timeout: 1_000 }),
+    expect(planBadge(page, "Active")).toBeVisible({ timeout: 1_000 }),
   );
 }
 
@@ -45,9 +49,7 @@ export async function endSubscription(page: Page, email: string) {
     expect(delivery.status, `${delivery.type} gets 200`).toBe(200);
   }
   await untilPlanShows(page, () =>
-    expect(main(page).getByText("You're on the Free plan.")).toBeVisible({
-      timeout: 1_000,
-    }),
+    expect(planBadge(page, "Free")).toBeVisible({ timeout: 1_000 }),
   );
 }
 
@@ -64,9 +66,6 @@ export async function ensurePro(page: Page) {
   await expect(
     page.getByRole("heading", { name: "Billing", level: 1 }),
   ).toBeVisible();
-  if (
-    /Status:\s*(Active|Past due|Cancelling)/.test(await main(page).innerText())
-  )
-    return;
+  if ((await planBadge(page, "Active|Past due|Cancelling").count()) > 0) return;
   await subscribeToPro(page, await signedInEmail(page));
 }

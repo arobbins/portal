@@ -106,15 +106,20 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   account has since been deleted, is cancelled at Stripe and its payment refunded, unless
   the deletion itself is cancelling it (R11: no refund) (server-tested: late events,
   unknown customers, deleted accounts, events between a deletion and its cancellation).
-- R8 The Plan and payment page shows the current plan. On Free it says "You're on the
-  Free plan." with a **See plans** link to `/pricing`. With a subscription it shows the
-  plan, "Status: Active" (or Cancelling, Past due), the next renewal date in the
-  account's time zone ("Renews Dec 25, 2026"), and **Manage billing**, which opens
-  Stripe's customer portal (change plan, update card, invoices, cancel). While a
+- R8 The Plan and payment page's "Your plan" card shows the current plan. Its header
+  carries a status badge beside the title, read by screen readers as "Status: <state>":
+  **Free** (neutral), **Active** (green), **Cancelling** (yellow), **Past due** (red), and
+  the card's action: **See plans** (a link to `/pricing`) on Free, **Manage billing** with
+  a subscription, which opens Stripe's customer portal (change plan, update card,
+  invoices, cancel). The body shows the plan's name large ("Free", "Pro"), then one line
+  saying what happens next: "Renews Dec 25, 2026" (the account's time zone) while Active
+  or Past due, "Ends Dec 25, 2026, then you're on Free." while Cancelling, nothing on
+  Free; then "What's included" with each feature beside a check mark
+  (plan-entitlements R7). While a
   subscription exists no second Checkout can start: Pricing shows no Choose buttons for
   that account, only "Current plan" on its plan and Manage billing.
 - R9 States: Free → Active (payment confirmed) → Cancelling (cancelled, paid until the
-  period ends: "Pro until <date>, then Free.") → Free when the period ends. Active →
+  period ends: "Ends <date>, then you're on Free.") → Free when the period ends. Active →
   Past due when a renewal fails; the plan keeps its paid access and the page warns "Your
   last payment failed. Update your card to keep <plan name>." Past due → Active when paid,
   → Free when Stripe ends the subscription or marks it unpaid (`unpaid` counts as ended); paying the unpaid invoice later brings the plan back ("Subscribed to Pro"), unless the account has a newer live subscription, in which case the revived one is cancelled and refunded as a duplicate. Changing plan in the portal keeps the state
@@ -237,13 +242,13 @@ until the user adds a card in the portal (R9); no special handling.
 - S1 Given a signed-out visitor, when they open `/pricing` (linked as "Pricing" in the
   header), then Free ("$0"), Pro and Business are listed with their prices, cheapest
   first, with "Choose Pro" and "Choose Business"; given a new account, the same page marks
-  Free "Current plan", its Plan and payment page says "You're on the Free plan." with See
+  Free "Current plan", its Plan and payment page shows "Free" with the badge "Free" and See
   plans, and its Invoices page says "No invoices yet." (covers R1, R2, R3, R8)
 - S2 Given a Free account, when it clicks "Choose Pro" on Pricing and pays in Checkout,
   then it lands on Plan and payment with the modal "Confirming your payment…"; once
   Stripe confirms, the modal shows "You're on Pro!", "Thanks for upgrading.", "Renews
   <date>" and "What's unlocked" with "Connected AI apps"; Continue closes it, and the
-  page shows Pro, "Status: Active", a renewal date and "Manage billing" without a
+  page shows Pro, the badge "Active", "Renews <date>" and "Manage billing" without a
   reload; reloading shows no modal, and Pricing shows no Choose buttons. (covers R4, R6,
   R7, R8, R9, R22)
 - S3 Given a Free account, when it cancels in Checkout, then it sees "Checkout
@@ -252,9 +257,9 @@ until the user adds a card in the portal (R9); no special handling.
   failed. Update your card to keep Pro." and Pro stays current; when Stripe ends the
   subscription, it's back on Free and the Invoices page still offers Manage billing.
   (covers R9, Placement)
-- S5 Given a Pro account, when it cancels in the portal, then the page shows "Pro until
-  <date>, then Free." and "Status: Cancelling"; when the period ends, it's on Free.
-  (covers R8, R9)
+- S5 Given a Pro account, when it cancels in the portal, then the page shows "Ends
+  <date>, then you're on Free." and the badge "Cancelling"; when the period ends, it's on
+  Free. (covers R8, R9)
 - S6 Given an account that subscribed to Pro, had a renewal fail, cancelled and ended,
   when it opens Recent activity, then "Subscribed to Pro", "Payment failed for Pro",
   "Cancelled Pro (ends <date>)" and "Pro ended, back on Free" are listed. (covers R10)
@@ -322,6 +327,7 @@ until the user adds a card in the portal (R9); no special handling.
   R22)
 
 ## Changes
+- 2026-12-04: R8, R9: the Your plan card shows a status badge in its header, the plan name large, one "what's next" line and checked features; See plans moved to the header. Built UI-only.
 - 2026-12-04: approved R6 and R22.
 - 2026-12-04: R6 and R22: after paying, a confirmation modal (at least 2 s confirming, then "You're on <plan>!", a 30 s fallback, a toast for late confirmation) replaces the bare notice for JavaScript users.
 - 2026-11-28: R9: Stripe `unpaid` ends the plan (back on Free); a later payment brings it back. R7: a newer re-read is

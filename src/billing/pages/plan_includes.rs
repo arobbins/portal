@@ -5,6 +5,7 @@ use topcoat::{
 };
 
 use crate::billing::plan_features;
+use crate::components::icon::{IconName, icon};
 use crate::components::label::{LabelSize, label};
 
 pub const WHATS_INCLUDED: &str = "What's included";
@@ -26,9 +27,12 @@ pub async fn plan_includes(
             if features.is_empty() {
                 <p>(FREE_INCLUDES)</p>
             } else {
-                <ul class="p-billing__features">
-                    for feature in features {
-                        <li>(feature.label())</li>
+                <ul class="p-billing__check-list">
+                    for feature in features.iter() {
+                        <li class="p-billing__check-item">
+                            icon(name: IconName::Checkmark)
+                            (feature.label())
+                        </li>
                     }
                 </ul>
             }

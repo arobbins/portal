@@ -17,7 +17,7 @@ test("billing pages show their own cards instead of the profile", async ({
       path: "/account/billing/plan",
       heading: "Billing",
       page: "Plan and payment",
-      cards: [{ id: "your-plan", text: "You're on the Free plan." }],
+      cards: [{ id: "your-plan", text: "Everything you need to get started" }],
     },
     {
       path: "/account/billing/invoices",

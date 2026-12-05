@@ -29,6 +29,7 @@ pub async fn card_header(
     title: &str,
     #[default] level: CardHeadingLevel,
     #[default] status: Option<(&str, Tone)>,
+    #[default] status_prefix: Option<&str>,
     #[default] child: Child<'_>,
 ) -> Result<impl View> {
     Ok(view! {
@@ -41,7 +42,16 @@ pub async fn card_header(
                 }
                 if let Some((label, tone)) = status {
                     " "
-                    badge(tone: tone, (label))
+                    badge(
+                        tone: tone,
+                        if let Some(prefix) = status_prefix {
+                            <span class="u-visually-hidden">
+                                (prefix)
+                                " "
+                            </span>
+                        }
+                        (label)
+                    )
                 }
             </div>
             (child)

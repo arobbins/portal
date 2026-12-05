@@ -135,10 +135,10 @@ async fn unlocked_features(cx: &Cx, confirmation: &Confirmation) -> Result<impl 
                     ""
                 })
             )
-            <ul class="p-billing__unlocked-list">
+            <ul class="p-billing__check-list">
                 for (marker, name) in features {
                     <li
-                        class="p-billing__unlocked-item"
+                        class="p-billing__check-item"
                         :hidden=$(!arrival.read().unlocks.contains(marker.trim()))
                     >
                         icon(name: IconName::Checkmark)

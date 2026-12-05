@@ -45,7 +45,7 @@
   transform-origin: center;
   rotate: -90deg;
   animation: a-status-mark-spin 0.9s linear infinite;
-  transition: stroke-dasharray 0.3s ease-out;
+  transition: stroke-dasharray var(--duration-normal) ease-out;
 }
 
 .a-status-mark__disc {
@@ -67,7 +67,7 @@
   stroke-linejoin: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  transition: stroke-dashoffset 0.3s ease-out 0.4s;
+  transition: stroke-dashoffset var(--duration-normal) ease-out 0.4s;
 }
 
 .a-status-mark--is-done {

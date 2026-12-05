@@ -22,7 +22,6 @@ const INVOICES = "/account/billing/invoices";
 const ACTIVITY = "/account/settings/devices";
 const PLAN_NAMES = ["Free", "Pro", "Business"];
 const CURRENT = "Current plan";
-const ON_FREE = "You're on the Free plan.";
 const PAYMENT_RECEIVED = "Payment received. Your plan will update in a moment.";
 const CHECKOUT_CANCELLED = "Checkout cancelled. You haven't been charged.";
 const PAYMENT_FAILED = "Your last payment failed. Update your card to keep Pro.";
@@ -98,8 +97,26 @@ function isoDate(epochSeconds: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function status(value: "Active" | "Past due" | "Cancelling"): RegExp {
+type PlanState = "Free" | "Active" | "Past due" | "Cancelling";
+
+function status(value: Exclude<PlanState, "Free">): RegExp {
   return new RegExp(`Status:\\s*${value}`);
+}
+
+function yourPlan(page: Page) {
+  return page.locator("#your-plan");
+}
+
+function badge(page: Page, state: PlanState) {
+  return yourPlan(page).getByText(new RegExp(`^Status:\\s*${state}$`));
+}
+
+function planName(page: Page, name: string) {
+  return yourPlan(page).getByText(name, { exact: true });
+}
+
+function cancellingLine(epochSeconds: number): string {
+  return `Ends ${dateShown(epochSeconds)}, then you're on Free.`;
 }
 
 function main(page: Page) {
@@ -140,14 +157,18 @@ async function expectCurrentOnPricing(page: Page, name: string) {
 }
 
 async function expectOnFree(page: Page, timeout?: number) {
-  await expect(main(page).getByText(ON_FREE)).toBeVisible({ timeout });
+  await expect(badge(page, "Free")).toBeVisible({ timeout });
+  await expect(planName(page, "Free")).toBeVisible();
+  await expect(yourPlan(page).getByRole("link", { name: "See plans" })).toBeVisible();
+  await expect(yourPlan(page)).not.toContainText(/Renews|Ends/);
+  await expect(manageBilling(page)).toHaveCount(0);
 }
 
-async function expectOnPro(page: Page, value: "Active" | "Past due" | "Cancelling", timeout?: number) {
-  await expect(main(page)).toContainText(status(value), { timeout });
-  await expect(main(page)).toContainText(/\bPro\b/);
-  await expect(manageBilling(page)).toBeVisible();
-  await expect(main(page).getByText(ON_FREE)).toHaveCount(0);
+async function expectOnPro(page: Page, state: Exclude<PlanState, "Free">, timeout?: number) {
+  await expect(badge(page, state)).toBeVisible({ timeout });
+  await expect(planName(page, "Pro")).toBeVisible();
+  await expect(yourPlan(page).getByRole("button", { name: "Manage billing" })).toBeVisible();
+  await expect(badge(page, "Free")).toHaveCount(0);
 }
 
 async function untilPlanPage(page: Page, check: () => Promise<void>) {
@@ -298,7 +319,7 @@ test("S1 Pricing lists the plans cheapest first and a new account is on Free", a
 
   await openPlan(page);
   await expectOnFree(page);
-  await expect(main(page).getByRole("link", { name: "See plans" })).toHaveAttribute(
+  await expect(yourPlan(page).getByRole("link", { name: "See plans" })).toHaveAttribute(
     "href",
     onPath(PRICING),
   );
@@ -340,7 +361,7 @@ test("S2 paying in Checkout shows the confirmation modal and moves the account t
 
   await expect(modal(page)).toHaveCount(0);
   await expectOnPro(page, "Active");
-  await expect(main(page)).toContainText(renews);
+  await expect(yourPlan(page).getByText(renews, { exact: true })).toBeVisible();
   await expect(page.getByText(PAYMENT_RECEIVED)).toHaveCount(0);
   await expectStayedOnPage(page);
 
@@ -399,16 +420,17 @@ test("S5 cancelling in the portal keeps Pro until the period ends", async ({
   await expect(page).toHaveURL(onStripe("portal"));
   await leaveStripe(page, "Cancel subscription");
 
-  const until = `Pro until ${dateShown(subscription.current_period_end)}, then Free.`;
+  const ends = cancellingLine(subscription.current_period_end);
   await untilPlanPage(page, () =>
-    expect(main(page)).toContainText(until, { timeout: 1_000 }),
+    expect(yourPlan(page).getByText(ends, { exact: true })).toBeVisible({ timeout: 1_000 }),
   );
   await expectOnPro(page, "Cancelling");
+  await expect(yourPlan(page)).not.toContainText("Renews");
 
   expectAccepted(await stripe.send(email, "ended"));
 
   await untilPlanPage(page, () => expectOnFree(page, 1_000));
-  await expect(main(page)).not.toContainText(until);
+  await expect(main(page)).not.toContainText(ends);
 });
 
 test("S6 each billing change is listed in Recent activity", async ({ page }, testInfo) => {
