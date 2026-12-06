@@ -46,7 +46,7 @@ before they delete their account, so nobody deletes without the chance to keep a
   of that kind.
 - R5. CSVs are UTF-8 with a header row. Every date and time is UTC in ISO 8601
   (`2026-11-18T14:03:00Z`), except `billing.csv`'s `renews_on` and `ends_on`, which are
-  days (`2026-12-24`) in the account's time zone, as on the Plan and payment page; the
+  days (`2026-12-24`) in the account's time zone, as on the Plan page; the
   README says so.
 - R6. The export never contains a secret: no password hash, API token or token hash,
   two-factor secret, recovery codes, passkey key material, emailed-link tokens or
@@ -141,6 +141,7 @@ before they delete their account, so nobody deletes without the chance to keep a
   scenarios.
 
 ## Changes
+- 2026-12-04: the Plan and payment page is now called Plan (wording).
 - 2026-11-29: approved the scenario amendments.
 - 2026-11-29: `terms.csv` added to the file list (terms-and-privacy).
 - 2026-11-29: approved S9 on Pro.

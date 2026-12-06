@@ -272,7 +272,7 @@ test("S5 Pricing shows what each plan includes", async ({ page }) => {
   await expect(free.getByText(INCLUDED)).toHaveCount(0);
 });
 
-test("S6 Plan and payment lists what the current plan includes", async ({
+test("S6 the Plan page lists what the current plan includes", async ({
   page,
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Entitlement Included");

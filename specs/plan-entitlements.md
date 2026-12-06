@@ -42,7 +42,7 @@ Pro feature. People can see what each plan includes before and after they pay.
   apps connected."). With the feature, the card is unchanged.
 - R7 The Pricing page shows, under each plan's price, "What's included" with the
   plan's features as a list (Pro: "Connected AI apps"); Free shows "Everything you need
-  to get started" and no "What's included". The Plan and payment page
+  to get started" and no "What's included". The Plan page
   (`/account/billing/plan`) shows "What's included" for the current plan: its list, or
   on Free "Everything you need to get started".
 - R8 The billing read (`GET /api/v1/billing`, MCP `get_billing`) adds `features`: the
@@ -86,7 +86,7 @@ trials, resuming the approval flow after Checkout, gating API tokens.
   after subscribing again the same connection's call succeeds (covers R2, R5).
 - S5 Given anyone, when they open `/pricing`, then Pro shows "What's included" with
   "Connected AI apps" and Free shows "Everything you need to get started" (covers R7).
-- S6 Given a Pro account, when it opens Plan and payment, then "What's included" lists
+- S6 Given a Pro account, when it opens the Plan page, then "What's included" lists
   "Connected AI apps" (covers R7).
 - S7 Given a Free and a Pro account each with an API token, when each calls
   `GET /api/v1/billing`, then `features` is `[]` and `["connected_apps"]`, and both
@@ -97,6 +97,7 @@ trials, resuming the approval flow after Checkout, gating API tokens.
   the POST re-check, paused refresh (R5).
 
 ## Changes
+- 2026-12-04: the Plan and payment page is now called Plan (wording).
 - 2026-11-29: approved.
 - 2026-11-29: drafted; status, message placement, empty card, Free lists and admin
   features filled in after the scenario writer's report; connect-an-ai-assistant

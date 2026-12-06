@@ -16,7 +16,7 @@ test("billing pages show their own cards instead of the profile", async ({
     {
       path: "/account/billing/plan",
       heading: "Billing",
-      page: "Plan and payment",
+      page: "Plan",
       cards: [{ id: "your-plan", text: "Everything you need to get started" }],
     },
     {
@@ -52,7 +52,7 @@ test("a section with several pages opens its first page and shows them as tabs",
   await expect(page).toHaveURL("/account/billing/plan");
   const tabs = page.getByRole("navigation", { name: "Billing" });
   await expect(
-    tabs.getByRole("link", { name: "Plan and payment" }),
+    tabs.getByRole("link", { name: "Plan", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await tabs.getByRole("link", { name: "Invoices" }).click();
   await expect(page).toHaveURL("/account/billing/invoices");

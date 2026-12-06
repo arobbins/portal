@@ -123,7 +123,7 @@ impl Labeled for TabEvent {
             E::Open(P::Profile) => "Opens the Profile page's URL",
             E::Open(P::SignIn) => "Opens the Sign-in page's URL",
             E::Open(P::Devices) => "Opens the Devices and activity page's URL",
-            E::Open(P::Plan) => "Opens the Plan and payment page's URL",
+            E::Open(P::Plan) => "Opens the Plan page's URL",
             E::Open(P::Invoices) => "Opens the Invoices page's URL",
             E::Open(P::Notifications) => "Opens the Notifications page's URL",
             E::Open(P::TimeZone) => "Opens the Time zone page's URL",

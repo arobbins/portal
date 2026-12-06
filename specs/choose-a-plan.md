@@ -60,7 +60,7 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   passkey prompt and then their account (`/account`), with nothing bought and no
   Checkout. Signed-in accounts never see it (Free shows "Current plan" when it's theirs,
   and nothing when they're on a paid plan). Works without JavaScript.
-- R6 Returning from Checkout after paying lands on the Plan and payment page, which
+- R6 Returning from Checkout after paying lands on the Plan page, which
   shows the inline notice "Payment received. Your plan will update in a moment." until
   Stripe confirms; with JavaScript the confirmation modal (R22) opens over it. Returning
   after cancelling lands on the same page with the notice "Checkout cancelled. You
@@ -106,7 +106,7 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   account has since been deleted, is cancelled at Stripe and its payment refunded, unless
   the deletion itself is cancelling it (R11: no refund) (server-tested: late events,
   unknown customers, deleted accounts, events between a deletion and its cancellation).
-- R8 The Plan and payment page's "Your plan" card shows the current plan. Its header
+- R8 The Plan page's "Your plan" card shows the current plan. Its header
   carries a status badge beside the title, read by screen readers as "Status: <state>":
   **Free** (neutral), **Active** (green), **Cancelling** (yellow), **Past due** (red), and
   the card's action: **See plans** (a link to `/pricing`) on Free, **Manage billing** with
@@ -181,15 +181,15 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
 
 ## Placement
 - **Pricing** (`/pricing`): a public page linked as "Pricing" from the site header
-  (signed in and out) and from the Plan and payment page's See plans link.
-- Billing section, **Plan and payment** page (`/account/billing/plan`, the existing name):
+  (signed in and out) and from the Plan page's See plans link.
+- Billing section, **Plan** page (`/account/billing/plan`):
   a "Your plan" card (R8, R9 notices) replacing the Subscriptions and Payment methods
   placeholders.
 - **Invoices** page (`/account/billing/invoices`): its card says "Invoices and receipts
   are in Stripe." and offers Manage billing to any account that has ever paid, including
   one back on Free; an account that never paid sees "No invoices yet."
-- The account menu's billing link goes to the Plan and payment page.
-- The confirmation modal (R22) opens over the Plan and payment page. Fixed text the
+- The account menu's billing link goes to the Plan page.
+- The confirmation modal (R22) opens over the Plan page. Fixed text the
   scenarios rely on: "Confirming your payment…", "You're on <plan name>!", "Thanks for
   upgrading.", "Renews <date>", "What's unlocked", "Continue", "Your payment went
   through. Your plan will update shortly.", "Payment received", "Got it", the toast "You're on <plan name>".
@@ -242,10 +242,10 @@ until the user adds a card in the portal (R9); no special handling.
 - S1 Given a signed-out visitor, when they open `/pricing` (linked as "Pricing" in the
   header), then Free ("$0"), Pro and Business are listed with their prices, cheapest
   first, with "Choose Pro" and "Choose Business"; given a new account, the same page marks
-  Free "Current plan", its Plan and payment page shows "Free" with the badge "Free" and See
+  Free "Current plan", its Plan page shows "Free" with the badge "Free" and See
   plans, and its Invoices page says "No invoices yet." (covers R1, R2, R3, R8)
 - S2 Given a Free account, when it clicks "Choose Pro" on Pricing and pays in Checkout,
-  then it lands on Plan and payment with the modal "Confirming your payment…"; once
+  then it lands on the Plan page with the modal "Confirming your payment…"; once
   Stripe confirms, the modal shows "You're on Pro!", "Thanks for upgrading.", "Renews
   <date>" and "What's unlocked" with "Connected AI apps"; Continue closes it, and the
   page shows Pro, the badge "Active", "Renews <date>" and "Manage billing" without a
@@ -309,7 +309,7 @@ until the user adds a card in the portal (R9); no special handling.
   (covers R20)
 
 - S21 Given Stripe confirms a Free account's Business subscription before it returns
-  from Checkout, when it lands on Plan and payment, then "Confirming your payment…"
+  from Checkout, when it lands on the Plan page, then "Confirming your payment…"
   shows for at least 2 seconds before "You're on Business!", and there's no "What's
   unlocked". (covers R22)
 - S22 Given Stripe hasn't confirmed, when 30 seconds pass after returning from paying,
@@ -327,6 +327,7 @@ until the user adds a card in the portal (R9); no special handling.
   R22)
 
 ## Changes
+- 2026-12-04: the Plan and payment page is now called Plan (wording).
 - 2026-12-04: R8, R9: the Your plan card shows a status badge in its header, the plan name large, one "what's next" line and checked features; See plans moved to the header. Built UI-only.
 - 2026-12-04: approved R6 and R22.
 - 2026-12-04: R6 and R22: after paying, a confirmation modal (at least 2 s confirming, then "You're on <plan>!", a 30 s fallback, a toast for late confirmation) replaces the bare notice for JavaScript users.
@@ -351,7 +352,7 @@ until the user adds a card in the portal (R9); no special handling.
   open questions into rules, as decided; admin deletion named in R11.
 - 2026-11-25: approved.
 - 2026-11-25: public Pricing page; signed-out visitors sign in or register first and go
-  straight on to Checkout; Plan and payment shows the current plan with See plans; public
+  straight on to Checkout; the Plan page shows the current plan with See plans; public
   plans endpoint; billing changes named as Recent activity entries.
 - 2026-11-25: Link via automatic payment methods; API and MCP can list plans and start
   a Checkout (`billing:write`).

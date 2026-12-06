@@ -109,7 +109,7 @@ impl AccountPage {
             Self::Profile => "Profile",
             Self::SignIn => "Authentication",
             Self::Devices => "Devices and activity",
-            Self::Plan => "Plan and payment",
+            Self::Plan => "Plan",
             Self::Invoices => "Invoices",
             Self::Notifications => "Notifications",
             Self::TimeZone => "Time zone",
