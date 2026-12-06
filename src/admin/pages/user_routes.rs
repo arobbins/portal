@@ -1,6 +1,6 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     router::{
         content::Form,
         error::{SeeOther, see_other},
@@ -17,11 +17,7 @@ use crate::admin::actions::{
     sign_out_user,
 };
 use crate::flash::{Flash, set_flash};
-use crate::web::{env, redisplay, session};
-
-struct AdminActionFailed {
-    problem: AdminUserProblem,
-}
+use crate::web::{env, failure, redisplay, session};
 
 #[route(POST "/admin/users/disable")]
 pub async fn disable_user_submit(cx: &Cx, Form(input): Form<TargetUser>) -> Result<SeeOther> {
@@ -88,11 +84,11 @@ fn fail(cx: &Cx, input: &TargetUser, error: ActionError<AdminUserProblem>) -> Re
         AdminUserProblem::NotFound => Ok(see_other(href!(admin_users_page).resolve(cx))),
         problem => {
             let path = href!(admin_user_page, id: input.id.as_str()).resolve(cx);
-            Err(redisplay(path, AdminActionFailed { problem }))
+            Err(redisplay(path, problem))
         }
     }
 }
 
 pub(super) fn admin_action_problem(cx: &Cx) -> Option<AdminUserProblem> {
-    try_context::<AdminActionFailed>(cx).map(|failed| failed.problem)
+    failure::<AdminUserProblem>(cx)
 }

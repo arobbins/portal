@@ -138,3 +138,15 @@ async fn a_sign_in_alert_carries_a_one_click_unsubscribe_link(db: PgPool) {
         "{text}"
     );
 }
+
+#[sqlx::test]
+async fn recognizing_a_new_browser_never_needs_two_database_connections_at_once(db: PgPool) {
+    let user = active_user("one-connection@example.test", &db).await;
+    let app = App::for_tests(crate::env::one_connection_pool(&db).await);
+
+    let token = recognize_device(&app.env(None), &user, None, SignInMethod::Password, "")
+        .await
+        .unwrap();
+
+    assert!(is_well_formed(&token));
+}

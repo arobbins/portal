@@ -27,7 +27,7 @@ pub use password_reset::{
 #[cfg(test)]
 pub use register::finish_registrations;
 pub use register::{Register, RegisterProblem, RegistrationJob, register};
-pub use sign_in::{AccountDisabled, SignIn, SignInProblem, sign_in_with_password};
+pub use sign_in::{AccountDisabled, PasswordSignIn, SignIn, SignInProblem, sign_in_with_password};
 
 pub const EMAIL_FIELD: &str = "email";
 fn invalid_email(field: &'static str) -> ProblemSpec {

@@ -6,17 +6,16 @@ use topcoat::{
     router::{
         Method,
         error::{not_found, see_other},
-        href, request,
+        request,
     },
 };
 use tower_sessions::Session;
 
-use super::admin_confirm::admin_confirm_page;
-use super::users_page::admin_users_page;
 use crate::action::{Caller, browser_caller};
 use crate::env::is_within;
 use crate::ids::UserId;
 use crate::permission::Permission;
+use crate::routes::{ADMIN_CONFIRM_PATH, ADMIN_USERS_PATH};
 use crate::user::model::User;
 use crate::web::{app, session};
 
@@ -52,7 +51,7 @@ pub async fn require_admin(cx: &Cx) -> Result<Caller> {
                 .map_or("", |path| path.as_str());
             session.insert(ADMIN_RETURN_TO, path.to_string()).await?;
         }
-        return Err(see_other(href!(admin_confirm_page).resolve(cx)).into());
+        return Err(see_other(ADMIN_CONFIRM_PATH).into());
     }
     unlock_admin(&session, &caller.user, now).await?;
 
@@ -75,9 +74,9 @@ pub async fn admin_is_locked(cx: &Cx, user: &User) -> Result<bool> {
     Ok(!is_unlocked(&session, user, app(cx).clock.now()).await?)
 }
 
-pub fn admin_destination(cx: &Cx, next: Option<String>) -> String {
+pub fn admin_destination(next: Option<String>) -> String {
     next.filter(|path| is_admin_path(path))
-        .unwrap_or_else(|| href!(admin_users_page).resolve(cx))
+        .unwrap_or_else(|| ADMIN_USERS_PATH.to_string())
 }
 
 pub async fn take_return_to(session: &Session) -> Result<Option<String>> {

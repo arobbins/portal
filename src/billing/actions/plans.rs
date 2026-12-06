@@ -4,58 +4,13 @@ use serde::Serialize;
 use super::{Unavailable, too_many_attempts};
 use crate::action::{ActionProblem, ListedProblem, Outcome, ProblemSpec, fail};
 use crate::billing::catalog::{PaidPrice, load_catalog};
-use crate::billing::period::{BillingPeriod, Interval};
 use crate::env::Env;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[schemars(description = "One price of a paid plan. Free isn't listed: it needs no Checkout.")]
-pub struct PlanPrice {
-    #[schemars(description = "The plan's stable key, e.g. pro.")]
-    pub plan: String,
-    #[schemars(description = "The plan's display name, e.g. Pro.")]
-    pub plan_name: String,
-    #[schemars(description = "The Stripe price id to pass to start_checkout (price_…).")]
-    pub price: String,
-    #[schemars(description = "The price in the currency's smallest unit (cents).")]
-    pub amount: i64,
-    #[schemars(description = "Lowercase ISO currency code, e.g. usd.")]
-    pub currency: String,
-    #[schemars(description = "How often it's charged: day, week, month or year.")]
-    pub interval: Interval,
-    #[schemars(
-        description = "How many intervals each charge covers, e.g. 3 with month for every three months; usually 1."
-    )]
-    pub interval_count: i64,
-    #[serde(skip)]
-    pub label: String,
-    #[serde(skip)]
-    pub decimal_amount: String,
-    #[serde(skip)]
-    pub period: Option<BillingPeriod>,
-}
-
-impl PlanPrice {
-    fn of(price: &PaidPrice) -> Self {
-        Self {
-            plan: price.plan_key.clone(),
-            plan_name: price.plan_name.clone(),
-            price: price.price_id.clone(),
-            amount: price.amount,
-            currency: price.currency.clone(),
-            interval: price.interval,
-            interval_count: price.interval_count,
-            label: price.label(),
-            decimal_amount: price.decimal_amount(),
-            period: BillingPeriod::of_interval(price.interval, price.interval_count),
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(description = "The paid plans' prices, cheapest first.")]
 pub struct PlanList {
     #[schemars(description = "Every price on offer.")]
-    pub data: Vec<PlanPrice>,
+    pub data: Vec<PaidPrice>,
     #[schemars(description = "Always null: every price fits on one page.")]
     pub next_cursor: Option<String>,
 }
@@ -104,7 +59,7 @@ pub async fn list_plans(env: &Env<'_>) -> Outcome<PlanList, PlansProblem> {
     };
 
     Ok(Ok(PlanList {
-        data: catalog.prices.iter().map(PlanPrice::of).collect(),
+        data: catalog.prices,
         next_cursor: None,
     }))
 }
@@ -112,6 +67,7 @@ pub async fn list_plans(env: &Env<'_>) -> Outcome<PlanList, PlansProblem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::billing::period::Interval;
 
     #[test]
     fn a_price_lists_how_many_intervals_it_charges_for() {
@@ -125,7 +81,7 @@ mod tests {
             interval_count: 3,
         };
 
-        let listed = serde_json::to_value(PlanPrice::of(&quarterly)).unwrap();
+        let listed = serde_json::to_value(&quarterly).unwrap();
 
         assert_eq!(listed["interval"], "month");
         assert_eq!(listed["interval_count"], 3);

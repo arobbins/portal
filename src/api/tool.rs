@@ -32,8 +32,12 @@ pub struct Tool {
 
 impl Tool {
     pub fn name(&self) -> String {
-        self.endpoint.id.replace('-', "_")
+        tool_name(self.endpoint.id)
     }
+}
+
+pub fn tool_name(id: &str) -> String {
+    id.replace('-', "_")
 }
 
 pub fn tool<A: ApiAction>() -> Tool {

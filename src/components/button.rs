@@ -41,7 +41,8 @@ impl ButtonSize {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum ButtonType {
     #[default]
     Button,
@@ -51,11 +52,7 @@ pub enum ButtonType {
 
 impl ButtonType {
     fn as_str(self) -> &'static str {
-        match self {
-            Self::Button => "button",
-            Self::Submit => "submit",
-            Self::Reset => "reset",
-        }
+        self.into()
     }
 }
 

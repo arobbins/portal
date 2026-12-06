@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum FailureState {
     Empty,
     Problem,
@@ -8,7 +11,8 @@ pub enum FailureState {
     SignedIn,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum FailureEvent {
     WrongPassword,
     UnknownEmail,
@@ -23,15 +27,9 @@ use FailureState as S;
 pub const FORM_FAILURE: Machine<FailureState, FailureEvent> = Machine {
     name: "Form failure",
     summary: "What a form shows after it's sent back with a problem, using the sign-in form: every form re-renders its problem the same way.",
-    states: &[S::Empty, S::Problem, S::TooMany, S::SignedIn],
+    states: S::VARIANTS,
     terminal: &[S::SignedIn],
-    events: &[
-        E::WrongPassword,
-        E::UnknownEmail,
-        E::RightPassword,
-        E::Reload,
-        E::FiveWrong,
-    ],
+    events: E::VARIANTS,
     stored_in: &[],
     rules: &[
         PROBLEMS_ARE_NOT_STICKY,
@@ -67,15 +65,6 @@ pub fn expect(from: FailureState, event: FailureEvent) -> Expect<FailureState> {
 }
 
 impl Labeled for FailureState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Empty => "empty",
-            S::Problem => "problem",
-            S::TooMany => "too_many",
-            S::SignedIn => "signed_in",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Empty => "Clean form",
@@ -87,16 +76,6 @@ impl Labeled for FailureState {
 }
 
 impl Labeled for FailureEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::WrongPassword => "wrong_password",
-            E::UnknownEmail => "unknown_email",
-            E::RightPassword => "right_password",
-            E::Reload => "reload",
-            E::FiveWrong => "five_wrong",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::WrongPassword => "Sends a wrong password",

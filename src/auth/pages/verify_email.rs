@@ -1,6 +1,6 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     metadata::Metadata,
     router::{
         content::Form,
@@ -10,11 +10,12 @@ use topcoat::{
     view::{View, ViewExt, view},
 };
 
+use crate::auth::actions::LinkPasswordProblem;
 use crate::auth::actions::{NewPassword, link_is_valid, link_payload, set_password_from_link};
 use crate::auth::handoff::{Handoff, keep_handoff_alive, remember_handoff};
 use crate::auth::links::TokenPurpose;
 use crate::auth::pages::expired_link::expired_link;
-use crate::auth::pages::link_password_failure::{LinkPasswordFailed, link_password_failed};
+use crate::auth::pages::link_password_failure::link_password_failed;
 use crate::auth::pages::new_password_form::new_password_form;
 use crate::auth::pages::register::register_page;
 use crate::auth::session::sign_in;
@@ -23,7 +24,7 @@ use crate::flash::{Flash, set_flash};
 use crate::layout::page_heading::page_heading;
 use crate::passkeys::pages::passkey_setup::after_password_sign_in;
 use crate::site::page_title;
-use crate::web::{env, session};
+use crate::web::{env, failure, session};
 
 const PURPOSE: TokenPurpose = TokenPurpose::EmailVerification;
 
@@ -53,7 +54,7 @@ pub async fn verify_email_page(cx: &Cx) -> Result<impl View> {
     }
 
     keep_handoff_alive(&env(cx), link_handoff(cx).await?.as_ref()).await?;
-    let problem = try_context::<LinkPasswordFailed>(cx).map(|failed| failed.problem);
+    let problem = failure::<LinkPasswordProblem>(cx);
 
     Ok(view! {
         <section class="l-contain l-skinny">

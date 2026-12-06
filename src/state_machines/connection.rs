@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum ConnectionState {
     None,
     Connected,
@@ -11,7 +14,8 @@ pub enum ConnectionState {
     AccountGone,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum ConnectionEvent {
     Connect,
     Refresh,
@@ -32,29 +36,9 @@ use ConnectionState as S;
 pub const CONNECTION: Machine<ConnectionState, ConnectionEvent> = Machine {
     name: "Connection",
     summary: "An app the owner connected through OAuth: its connection row and the access and refresh tokens it calls the MCP endpoint with.",
-    states: &[
-        S::None,
-        S::Connected,
-        S::Suspended,
-        S::Disconnected,
-        S::NoneSuspended,
-        S::DisconnectedSuspended,
-        S::AccountGone,
-    ],
+    states: S::VARIANTS,
     terminal: &[S::AccountGone],
-    events: &[
-        E::Connect,
-        E::Refresh,
-        E::ReuseRefreshToken,
-        E::AppRevokes,
-        E::OwnerDisconnects,
-        E::PasswordReset,
-        E::SignOutOtherDevices,
-        E::AdminSignsOutEverywhere,
-        E::AdminDisables,
-        E::AdminEnables,
-        E::AccountDeleted,
-    ],
+    events: E::VARIANTS,
     stored_in: &[
         "oauth_connections (row)",
         "oauth_tokens (row)",
@@ -190,18 +174,6 @@ fn expect_unconnected_disabled(
 }
 
 impl Labeled for ConnectionState {
-    fn id(self) -> &'static str {
-        match self {
-            S::None => "none",
-            S::Connected => "connected",
-            S::Suspended => "suspended",
-            S::Disconnected => "disconnected",
-            S::NoneSuspended => "none_suspended",
-            S::DisconnectedSuspended => "disconnected_suspended",
-            S::AccountGone => "account_gone",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::None => "Not connected",
@@ -216,22 +188,6 @@ impl Labeled for ConnectionState {
 }
 
 impl Labeled for ConnectionEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Connect => "connect",
-            E::Refresh => "refresh",
-            E::ReuseRefreshToken => "reuse_refresh_token",
-            E::AppRevokes => "app_revokes",
-            E::OwnerDisconnects => "owner_disconnects",
-            E::PasswordReset => "password_reset",
-            E::SignOutOtherDevices => "sign_out_other_devices",
-            E::AdminSignsOutEverywhere => "admin_signs_out_everywhere",
-            E::AdminDisables => "admin_disables",
-            E::AdminEnables => "admin_enables",
-            E::AccountDeleted => "account_deleted",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Connect => "Owner approves the app, which takes its code",

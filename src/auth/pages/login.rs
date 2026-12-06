@@ -13,7 +13,9 @@ use topcoat::{
 
 use super::switch_link::switch_link;
 use crate::action::{ActionProblem, page_status};
-use crate::auth::actions::{EMAIL_FIELD, SignIn, SignInProblem, sign_in_with_password};
+use crate::auth::actions::{
+    EMAIL_FIELD, PasswordSignIn, SignIn, SignInProblem, sign_in_with_password,
+};
 use crate::auth::handoff::{handoff_param, remember_handoff, with_handoff};
 use crate::auth::pages::register::register_page;
 use crate::auth::pages::reset_request::reset_request_page;
@@ -29,7 +31,6 @@ use crate::flash::{Flash, flash_toast, flash_toasts, take_flash};
 use crate::layout::page_heading::page_heading;
 use crate::passkeys::pages::passkey_setup::after_password_sign_in;
 use crate::site::page_title;
-use crate::two_factor::actions::needs_second_factor;
 use crate::two_factor::challenge::{begin_second_factor, end_second_factor};
 use crate::two_factor::pages::challenge_page::two_factor_page;
 use crate::web::{env, redisplay, session};
@@ -133,13 +134,13 @@ async fn passkey_sign_in(cx: &Cx) -> Result<impl View> {
 pub async fn login_submit(cx: &Cx, Form(input): Form<SignIn>) -> Result<SeeOther> {
     let known_device = known_device_token(request::headers(cx));
     match sign_in_with_password(&env(cx), &input, known_device.as_deref()).await? {
-        Ok(user) => {
+        Ok(PasswordSignIn::NeedsCode(user)) => {
+            let now = env(cx).now();
+            begin_second_factor(&session(cx)?, &user, now).await?;
+            Ok(see_other(href!(two_factor_page).resolve(cx)))
+        }
+        Ok(PasswordSignIn::SignedIn(user)) => {
             let session = session(cx)?;
-            let env = env(cx);
-            if needs_second_factor(&env, &user).await? {
-                begin_second_factor(&session, &user, SignInMethod::Password, env.now()).await?;
-                return Ok(see_other(href!(two_factor_page).resolve(cx)));
-            }
             sign_in(cx, &session, &user, SignInMethod::Password).await?;
             Ok(see_other(
                 after_password_sign_in(cx, &session, &user).await?,

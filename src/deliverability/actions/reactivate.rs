@@ -1,7 +1,5 @@
 use std::convert::Infallible;
 
-use schemars::JsonSchema;
-use serde::Serialize;
 use serde_json::json;
 use sqlx::{PgConnection, PgExecutor};
 
@@ -16,13 +14,6 @@ use crate::env::Env;
 use crate::ids::UserId;
 use crate::permission::Permission;
 use crate::user::events::{AccountEventKind, DeliveryEventKind, EventSource, record_event};
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[schemars(description = "The address we'll send email to again.")]
-pub struct Reactivated {
-    #[schemars(description = "The account's email address.")]
-    pub email: String,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReactivateProblem {
@@ -60,13 +51,10 @@ pub async fn get_email_delivery(
 pub async fn reactivate_email(
     env: &Env<'_>,
     caller: &Caller,
-) -> ActionResult<Reactivated, ReactivateProblem> {
+) -> ActionResult<(), ReactivateProblem> {
     authorize!(caller.require(Permission::EditProfile));
-    let done = Reactivated {
-        email: caller.user.email.clone(),
-    };
     let Some(mark) = query_get_email_mark(caller.user.id, env.db()).await? else {
-        return Ok(Ok(done));
+        return Ok(Ok(()));
     };
     if mark.reason == UndeliverableReason::SpamComplaint {
         return fail(ReactivateProblem::ReportedAsSpam);
@@ -88,7 +76,7 @@ pub async fn reactivate_email(
     }
     tx.commit().await?;
 
-    Ok(Ok(done))
+    Ok(Ok(()))
 }
 
 pub async fn follow_email_change(

@@ -1,13 +1,17 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum SecondFactorState {
     SignedOut,
     Waiting,
     SignedIn,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum SecondFactorEvent {
     EnterPassword,
     RightCode,
@@ -24,17 +28,9 @@ use SecondFactorState as S;
 pub const SECOND_FACTOR: Machine<SecondFactorState, SecondFactorEvent> = Machine {
     name: "Second-factor sign-in",
     summary: "A browser signing in to an account with two-factor on: after the password it waits for a code, and only a right code signs it in.",
-    states: &[S::SignedOut, S::Waiting, S::SignedIn],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::EnterPassword,
-        E::RightCode,
-        E::RecoveryCode,
-        E::WrongCode,
-        E::RightCodeLate,
-        E::OpenAccount,
-        E::OpenSignIn,
-    ],
+    events: E::VARIANTS,
     stored_in: &["session:PENDING_SECOND_FACTOR@definitions"],
     rules: &[ACCOUNT_NEEDS_THE_CODE, CODE_WORKS_ONCE, WRONG_CODES_LOCK],
     writers: &[
@@ -77,14 +73,6 @@ pub fn expect(from: SecondFactorState, event: SecondFactorEvent) -> Expect<Secon
 }
 
 impl Labeled for SecondFactorState {
-    fn id(self) -> &'static str {
-        match self {
-            S::SignedOut => "signed_out",
-            S::Waiting => "waiting",
-            S::SignedIn => "signed_in",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::SignedOut => "Signed out",
@@ -95,18 +83,6 @@ impl Labeled for SecondFactorState {
 }
 
 impl Labeled for SecondFactorEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::EnterPassword => "enter_password",
-            E::RightCode => "right_code",
-            E::RecoveryCode => "recovery_code",
-            E::WrongCode => "wrong_code",
-            E::RightCodeLate => "right_code_late",
-            E::OpenAccount => "open_account",
-            E::OpenSignIn => "open_sign_in",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::EnterPassword => "Enters the right password",

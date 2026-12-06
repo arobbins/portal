@@ -3,7 +3,7 @@ use serde_json::Value;
 use time::OffsetDateTime;
 
 use super::catalog::PaidPrice;
-use super::queries::StoredPlan;
+pub use super::subscription::PlanRef;
 use super::subscription::{SubscriptionState, SubscriptionStatus};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,9 +16,24 @@ pub struct StripeEvent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EventKind {
     Subscription(SubscriptionPayload),
-    InvoicePaid { subscription: String },
-    PaymentFailed { subscription: String },
+    Invoice {
+        subscription: String,
+        outcome: InvoiceOutcome,
+    },
     Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InvoiceOutcome {
+    Paid,
+    Failed,
+}
+
+fn invoice(object: &Value, outcome: InvoiceOutcome) -> EventKind {
+    invoice_subscription(object).map_or(EventKind::Other, |subscription| EventKind::Invoice {
+        subscription,
+        outcome,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,8 +99,10 @@ pub struct SubscriptionChange {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
     Subscription(SubscriptionChange),
-    InvoicePaid { subscription: String },
-    PaymentFailed { subscription: String },
+    Invoice {
+        subscription: String,
+        outcome: InvoiceOutcome,
+    },
     Nothing,
 }
 
@@ -104,13 +121,8 @@ pub fn parse_event(payload: &[u8]) -> Option<StripeEvent> {
         "customer.subscription.deleted" => {
             subscription(object, true).map_or(EventKind::Other, EventKind::Subscription)
         }
-        "invoice.paid" => invoice_subscription(object).map_or(EventKind::Other, |subscription| {
-            EventKind::InvoicePaid { subscription }
-        }),
-        "invoice.payment_failed" => invoice_subscription(object)
-            .map_or(EventKind::Other, |subscription| EventKind::PaymentFailed {
-                subscription,
-            }),
+        "invoice.paid" => invoice(object, InvoiceOutcome::Paid),
+        "invoice.payment_failed" => invoice(object, InvoiceOutcome::Failed),
         _ => EventKind::Other,
     };
     Some(StripeEvent { id, created, kind })
@@ -165,29 +177,12 @@ fn status_of(payload: &SubscriptionPayload) -> Option<SubscriptionStatus> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlanRef {
-    pub plan_key: String,
-    pub plan_name: String,
-    pub price_id: String,
-}
-
 impl From<PaidPrice> for PlanRef {
     fn from(price: PaidPrice) -> Self {
         Self {
             plan_key: price.plan_key,
             plan_name: price.plan_name,
             price_id: price.price_id,
-        }
-    }
-}
-
-impl From<StoredPlan> for PlanRef {
-    fn from(plan: StoredPlan) -> Self {
-        Self {
-            plan_key: plan.plan_key,
-            plan_name: plan.plan_name,
-            price_id: plan.price_id,
         }
     }
 }
@@ -291,14 +286,16 @@ mod tests {
             parse_event(&event("invoice.payment_failed", old))
                 .unwrap()
                 .kind,
-            EventKind::PaymentFailed {
-                subscription: "sub_1".into()
+            EventKind::Invoice {
+                subscription: "sub_1".into(),
+                outcome: InvoiceOutcome::Failed,
             }
         );
         assert_eq!(
             parse_event(&event("invoice.paid", new)).unwrap().kind,
-            EventKind::InvoicePaid {
-                subscription: "sub_2".into()
+            EventKind::Invoice {
+                subscription: "sub_2".into(),
+                outcome: InvoiceOutcome::Paid,
             }
         );
     }

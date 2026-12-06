@@ -1,13 +1,17 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum ProofState {
     None,
     Fresh,
     Stale,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum ProofEvent {
     ConfirmWithPasskey,
     UseIt,
@@ -25,61 +29,27 @@ use ProofState as S;
 pub const PASSKEY_REAUTH: Machine<ProofState, ProofEvent> = Machine {
     name: "Passkey reauth grant",
     summary: "The proof a passkey confirmation leaves in the session, which lets the next sensitive action skip the password.",
-    states: &[S::None, S::Fresh, S::Stale],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::ConfirmWithPasskey,
-        E::UseIt,
-        E::UseItAndFail,
-        E::WaitSixMinutes,
-        E::ChangePassword,
-        E::RemoveAPasskey,
-        E::SignOutAndIn,
-        E::SignInAsSomeoneElse,
-    ],
+    events: E::VARIANTS,
     stored_in: &["session:PASSKEY_REAUTH"],
     rules: &[ONLY_FRESH_SKIPS_THE_PASSWORD, ONE_ACTION_PER_PROOF],
     writers: &[
         writer(
-            "src/passkeys/session.rs:grant_reauth",
+            "src/passkeys/actions/verify.rs:finish_passkey_verification",
             "grant_passkey_reauth",
             &[E::ConfirmWithPasskey],
         ),
-        writer(EMAIL, "take_passkey_proof", &[E::UseIt]),
-        writer(EMAIL, "return_passkey_proof", &[E::UseItAndFail]),
-        writer(TOKEN, "take_passkey_proof", &[E::UseIt]),
-        writer(TOKEN, "return_passkey_proof", &[E::UseItAndFail]),
-        writer(CONNECT, "take_passkey_proof", &[E::UseIt]),
-        writer(CONNECT, "return_passkey_proof", &[E::UseItAndFail]),
-        writer(DELETE, "take_passkey_proof", &[E::UseIt]),
-        writer(DELETE, "return_passkey_proof", &[E::UseItAndFail]),
-        writer(EXPORT, "take_passkey_proof", &[E::UseIt]),
-        writer(EXPORT, "return_passkey_proof", &[E::UseItAndFail]),
-        writer(ADMIN, "take_passkey_proof", &[E::UseIt]),
-        writer(ADMIN, "return_passkey_proof", &[E::UseItAndFail]),
-        writer(ADMIN_DIALOG, "take_passkey_proof", &[E::UseIt]),
-        writer(ADMIN_DIALOG, "return_passkey_proof", &[E::UseItAndFail]),
-        writer(TWO_FACTOR_TAKE, "take_passkey_proof", &[E::UseIt]),
         writer(
-            TWO_FACTOR_RETURN,
-            "return_passkey_proof",
-            &[E::UseItAndFail],
+            WITH_PROOF,
+            "take_passkey_proof",
+            &[E::UseIt, E::RemoveAPasskey],
         ),
-        writer(REMOVE, "take_passkey_proof", &[E::RemoveAPasskey]),
-        writer(REMOVE, "return_passkey_proof", &[E::UseItAndFail]),
+        writer(WITH_PROOF, "return_passkey_proof", &[E::UseItAndFail]),
     ],
 };
 
-const EMAIL: &str = "src/profile/pages/email_routes.rs:change_email";
-const TOKEN: &str = "src/api_tokens/pages/token_routes.rs:create_token";
-const CONNECT: &str = "src/oauth/pages/authorize_page.rs:connect";
-const DELETE: &str = "src/profile/pages/delete_routes.rs:remove_account";
-const EXPORT: &str = "src/data_export/pages/export_routes.rs:run_export";
-const ADMIN: &str = "src/admin/pages/admin_confirm.rs:admin_confirm_submit";
-const ADMIN_DIALOG: &str = "src/admin/pages/admin_unlock_routes.rs:unlock_admin_js";
-const TWO_FACTOR_TAKE: &str = "src/two_factor/pages/two_factor_routes.rs:proof";
-const TWO_FACTOR_RETURN: &str = "src/two_factor/pages/two_factor_routes.rs:failed";
-const REMOVE: &str = "src/passkeys/pages/passkey_routes.rs:remove_passkey_submit";
+const WITH_PROOF: &str = "src/auth/pages/passkey_proof.rs:with_passkey_proof";
 
 pub const ONLY_FRESH_SKIPS_THE_PASSWORD: &str =
     "A sensitive action goes through without a password only with a fresh proof.";
@@ -118,14 +88,6 @@ pub fn expect(from: ProofState, event: ProofEvent) -> Expect<ProofState> {
 }
 
 impl Labeled for ProofState {
-    fn id(self) -> &'static str {
-        match self {
-            S::None => "none",
-            S::Fresh => "fresh",
-            S::Stale => "stale",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::None => "No proof",
@@ -136,19 +98,6 @@ impl Labeled for ProofState {
 }
 
 impl Labeled for ProofEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::ConfirmWithPasskey => "confirm_with_passkey",
-            E::UseIt => "use_it",
-            E::UseItAndFail => "use_it_and_fail",
-            E::WaitSixMinutes => "wait_six_minutes",
-            E::ChangePassword => "change_password",
-            E::RemoveAPasskey => "remove_a_passkey",
-            E::SignOutAndIn => "sign_out_and_in",
-            E::SignInAsSomeoneElse => "sign_in_as_someone_else",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::ConfirmWithPasskey => "Confirms with a passkey",

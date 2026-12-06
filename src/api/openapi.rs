@@ -14,7 +14,7 @@ pub fn openapi(base_url: &str) -> Value {
         let path = paths
             .entry(endpoint.path.to_string())
             .or_insert_with(|| json!({}));
-        path[endpoint.method.openapi_key()] = operation(&endpoint, &common);
+        path[endpoint.method.openapi_key()] = operation(endpoint, &common);
     }
     document(base_url, paths)
 }

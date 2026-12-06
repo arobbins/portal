@@ -1,7 +1,9 @@
-use serde_json::{Value, json};
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::Value;
 
 use super::money::{decimal_amount, money};
-use super::period::Interval;
+use super::period::{BillingPeriod, Interval};
 use crate::stripe::{Request, Stripe, StripeError, is_id};
 
 pub const FREE_PLAN_KEY: &str = "free";
@@ -10,14 +12,29 @@ const PLAN_KEY_METADATA: &str = "plan_key";
 const PRICES_PATH: &str = "/v1/prices?active=true&type=recurring&limit=100&expand[]=data.product";
 const MAX_PRICE_PAGES: usize = 10;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(
+    rename = "PlanPrice",
+    description = "One price of a paid plan. Free isn't listed: it needs no Checkout."
+)]
 pub struct PaidPrice {
+    #[serde(rename = "plan")]
+    #[schemars(description = "The plan's stable key, e.g. pro.")]
     pub plan_key: String,
+    #[schemars(description = "The plan's display name, e.g. Pro.")]
     pub plan_name: String,
+    #[serde(rename = "price")]
+    #[schemars(description = "The Stripe price id to pass to start_checkout (price_…).")]
     pub price_id: String,
+    #[schemars(description = "The price in the currency's smallest unit (cents).")]
     pub amount: i64,
+    #[schemars(description = "Lowercase ISO currency code, e.g. usd.")]
     pub currency: String,
+    #[schemars(description = "How often it's charged: day, week, month or year.")]
     pub interval: Interval,
+    #[schemars(
+        description = "How many intervals each charge covers, e.g. 3 with month for every three months; usually 1."
+    )]
     pub interval_count: i64,
 }
 
@@ -33,6 +50,10 @@ impl PaidPrice {
     pub fn decimal_amount(&self) -> String {
         decimal_amount(self.amount, &self.currency)
     }
+
+    pub fn period(&self) -> Option<BillingPeriod> {
+        BillingPeriod::of_interval(self.interval, self.interval_count)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -41,11 +62,8 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    pub fn from_list(list: &Value) -> Self {
-        let mut prices: Vec<PaidPrice> = list["data"]
-            .as_array()
-            .map(|data| data.iter().filter_map(offered_price).collect())
-            .unwrap_or_default();
+    pub fn from_prices(listed: &[Value]) -> Self {
+        let mut prices: Vec<PaidPrice> = listed.iter().filter_map(offered_price).collect();
         prices.sort_by(|a, b| {
             a.amount
                 .cmp(&b.amount)
@@ -79,7 +97,7 @@ pub async fn load_catalog(stripe: &Stripe) -> Result<Catalog, StripeError> {
             _ => break,
         }
     }
-    Ok(Catalog::from_list(&json!({ "data": prices })))
+    Ok(Catalog::from_prices(&prices))
 }
 
 pub async fn find_price(stripe: &Stripe, price_id: &str) -> Result<Option<PaidPrice>, StripeError> {
@@ -152,7 +170,7 @@ mod tests {
             price("price_old", 900, json!({ "active": false, "name": "Old", "metadata": { "plan_key": "old" } })),
         ] });
 
-        let catalog = Catalog::from_list(&list);
+        let catalog = Catalog::from_prices(list["data"].as_array().unwrap());
 
         let keys: Vec<&str> = catalog.prices.iter().map(|p| p.plan_key.as_str()).collect();
         assert_eq!(keys, vec!["pro", "business"]);
@@ -215,6 +233,10 @@ mod tests {
         odd["recurring"]["interval"] = json!("fortnight");
         let list = json!({ "data": [odd] });
 
-        assert!(Catalog::from_list(&list).prices.is_empty());
+        assert!(
+            Catalog::from_prices(list["data"].as_array().unwrap())
+                .prices
+                .is_empty()
+        );
     }
 }

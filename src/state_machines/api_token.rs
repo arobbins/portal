@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum TokenState {
     New,
     Active,
@@ -10,7 +13,8 @@ pub enum TokenState {
     Deleted,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum TokenEvent {
     Create,
     Use,
@@ -30,27 +34,9 @@ use TokenState as S;
 pub const API_TOKEN: Machine<TokenState, TokenEvent> = Machine {
     name: "API token",
     summary: "Whether one API token gets into the API: from creation, through use, to expiry, revocation or its owner being disabled.",
-    states: &[
-        S::New,
-        S::Active,
-        S::Suspended,
-        S::Expired,
-        S::ExpiredSuspended,
-        S::Deleted,
-    ],
+    states: S::VARIANTS,
     terminal: &[S::Deleted],
-    events: &[
-        E::Create,
-        E::Use,
-        E::Revoke,
-        E::ChangePassword,
-        E::PasswordReset,
-        E::AdminDisables,
-        E::AdminEnables,
-        E::Expires,
-        E::CleanupAWeekLater,
-        E::AccountDeleted,
-    ],
+    events: E::VARIANTS,
     stored_in: &["api_tokens (row)", "users.disabled_at"],
     rules: &[
         ONLY_THE_HASH_IS_STORED,
@@ -167,17 +153,6 @@ fn expect_expired_suspended(event: TokenEvent) -> Expect<TokenState> {
 }
 
 impl Labeled for TokenState {
-    fn id(self) -> &'static str {
-        match self {
-            S::New => "new",
-            S::Active => "active",
-            S::Suspended => "suspended",
-            S::Expired => "expired",
-            S::ExpiredSuspended => "expired_suspended",
-            S::Deleted => "deleted",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::New => "Not created",
@@ -191,21 +166,6 @@ impl Labeled for TokenState {
 }
 
 impl Labeled for TokenEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Create => "create",
-            E::Use => "use",
-            E::Revoke => "revoke",
-            E::ChangePassword => "change_password",
-            E::PasswordReset => "password_reset",
-            E::AdminDisables => "admin_disables",
-            E::AdminEnables => "admin_enables",
-            E::Expires => "expires",
-            E::CleanupAWeekLater => "cleanup_a_week_later",
-            E::AccountDeleted => "account_deleted",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Create => "Owner creates a token",

@@ -96,6 +96,7 @@ fn worker(app: &App) -> Worker {
 }
 
 async fn start() -> (App, PostgresStore) {
+    tools::register();
     let config = load_config();
     let db = PgPoolOptions::new()
         .max_connections(config.database_connections)

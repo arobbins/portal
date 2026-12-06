@@ -13,9 +13,7 @@ use crate::auth::pages::reauth_field::reauth_field;
 use crate::auth::password::CURRENT_PASSWORD_FIELD;
 use crate::components::button::{ButtonType, button};
 use crate::components::copy_field::copy_field;
-use crate::components::form::{
-    DialogForm, ModalSubmit, ModalSuccess, SubmitSettings, dialog_input,
-};
+use crate::components::form::{DialogForm, ModalSubmit, ModalSuccess, SubmitSettings};
 use crate::components::form::{dialog_submit_form, form, form_actions, form_field};
 use crate::components::modal::modal;
 use crate::components::notice::notice;
@@ -88,7 +86,6 @@ async fn create_token_form(
     toast: &Signal<String>,
 ) -> Result<impl View> {
     let TokenDrafts {
-        blank,
         name,
         access,
         lifetime,
@@ -107,7 +104,7 @@ async fn create_token_form(
         modal_id: CREATE_MODAL,
         on_success: ModalSuccess::KeepOpen,
         saved: Some(created),
-        clear: Some((blank, password)),
+        clear: Some((&form.blank, password)),
     };
 
     Ok(view! {
@@ -132,7 +129,7 @@ async fn create_token_form(
 
 #[component]
 async fn text_fields(cx: &Cx, form: &DialogForm, drafts: &TokenDrafts) -> Result<impl View> {
-    let TokenDrafts { blank, name, .. } = drafts;
+    let TokenDrafts { name, .. } = drafts;
 
     Ok(view! {
         form_field(
@@ -142,21 +139,20 @@ async fn text_fields(cx: &Cx, form: &DialogForm, drafts: &TokenDrafts) -> Result
             required: true,
             placeholder: Some("e.g. Deploy script"),
             max_length: Some(MAX_NAME_LENGTH),
-            attrs: dialog_input(cx, form, NAME_FIELD, blank, name)
+            attrs: form.input(cx, NAME_FIELD, name)
         )
     })
 }
 
 #[component]
 async fn password_field(cx: &Cx, form: &DialogForm, drafts: &TokenDrafts) -> Result<impl View> {
-    let TokenDrafts {
-        blank, password, ..
-    } = drafts;
+    let TokenDrafts { password, .. } = drafts;
 
     Ok(view! {
         reauth_field(
             id: "api-token-password",
-            attrs: dialog_input(cx, form, CURRENT_PASSWORD_FIELD, blank, password)
+            suggest_passkey: true,
+            attrs: form.input(cx, CURRENT_PASSWORD_FIELD, password)
         )
     })
 }

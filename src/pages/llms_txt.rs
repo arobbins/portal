@@ -10,12 +10,13 @@ use crate::api::action::ApiAction;
 use crate::api::catalog::TITLE;
 use crate::api::problem::ApiFailure;
 use crate::api::registry::endpoints;
+use crate::api::tool::tool_name;
 use crate::api::v1::docs::openapi_document;
 use crate::billing::api::GetBillingAction;
 use crate::entitlement::Feature;
+use crate::feedback::api::SendFeedbackAction;
 use crate::mcp::{PROTOCOL_VERSION, mcp_endpoint};
 use crate::pages::api_docs::api_docs_page;
-use crate::server::tools::feedback_tool;
 use crate::site::SITE_NAME;
 use crate::web::app;
 
@@ -41,10 +42,9 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
     let tokens = app(cx).url(&AccountSection::ApiTokens.path());
     let mcp = app(cx).url(&href!(mcp_endpoint).resolve(cx));
     let endpoints = endpoint_lines();
-    let feedback = feedback_tool();
-    let feedback_method = feedback.endpoint.method.as_str();
-    let feedback_path = feedback.endpoint.path;
-    let feedback_name = feedback.name();
+    let feedback_method = SendFeedbackAction::METHOD.as_str();
+    let feedback_path = SendFeedbackAction::PATH;
+    let feedback_name = tool_name(SendFeedbackAction::ID);
     let mcp_and_plans = mcp_and_plans(&mcp);
 
     Ok(format!(

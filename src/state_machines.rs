@@ -38,8 +38,11 @@ pub mod testing;
 pub mod two_factor;
 pub mod walk;
 
-pub trait Labeled: Copy + Eq + Debug + 'static {
-    fn id(self) -> &'static str;
+pub trait Labeled: Copy + Eq + Debug + Into<&'static str> + 'static {
+    fn id(self) -> &'static str {
+        self.into()
+    }
+
     fn label(self) -> &'static str;
 }
 

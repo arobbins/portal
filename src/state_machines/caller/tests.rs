@@ -5,13 +5,13 @@ use time::Duration;
 
 use super::*;
 use crate::action::{Caller, ConnectedApp, Denied};
+use crate::api::registry::tools;
 use crate::api::scope::ApiScope;
 use crate::api_tokens::testing::issue_token;
 use crate::billing::account_features;
 use crate::billing::testing::{SubscriptionStatus, subscribe};
 use crate::env::App;
 use crate::ids::ConnectionId;
-use crate::server::tools::tools;
 use crate::state_machines::testing::{Browser, admin_caller, assets};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::model::User;
@@ -140,7 +140,7 @@ async fn broken_rules(
 ) -> Vec<&'static str> {
     let mut broken = Vec::new();
     let tools: Vec<_> = tools()
-        .into_iter()
+        .iter()
         .filter(|tool| tool.permission == permission)
         .collect();
     if decision == S::NeedsBrowser && !tools.is_empty() {

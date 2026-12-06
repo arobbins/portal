@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE subscriptions SET status = $2, last_event_at = $3, updated_at = now() WHERE id = $1",
+  "query": "UPDATE subscriptions SET status = $2, last_event_at = $3 WHERE id = $1",
   "describe": {
     "columns": [],
     "parameters": {
@@ -12,5 +12,5 @@
     },
     "nullable": []
   },
-  "hash": "d0763ff530a94514e069a24045304d1a3488a72cb8905f3d89099c2de59bdc2b"
+  "hash": "4985a1bc13c2137871c019af2051c06f32ed4c7c4081155d8c2d8a1e6fc3ab4c"
 }

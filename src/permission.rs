@@ -1,7 +1,8 @@
 use crate::api::scope::ApiScope;
 use crate::entitlement::Feature;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum Permission {
     ViewProfile,
     EditProfile,

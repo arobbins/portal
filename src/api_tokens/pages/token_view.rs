@@ -39,10 +39,7 @@ fn tags(token: &ApiToken, expired: bool) -> Vec<PropertyTag> {
 
 fn detail(token: &ApiToken, expired: bool, zone: &Zone) -> String {
     let verb = if expired { "expired" } else { "expires" };
-    let last_used = token.last_used_at.map_or_else(
-        || "never used".to_string(),
-        |at| format!("last used {}", zone.date(at)),
-    );
+    let last_used = zone.last_used(token.last_used_at);
     format!(
         "{} · Created {} · {verb} {} · {last_used}",
         display_hint(&token.last_four),

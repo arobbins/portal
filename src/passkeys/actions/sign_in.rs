@@ -9,9 +9,10 @@ use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
 use crate::auth::actions::AccountDisabled;
 use crate::env::Env;
 use crate::passkeys::queries::{query_get_passkey_by_credential, query_record_passkey_use};
-use crate::passkeys::session::PasskeySession;
+use crate::passkeys::webauthn::{AUTHENTICATION_STATE, store_ceremony, take_ceremony};
 use crate::user::model::{AccountStatus, User};
 use crate::user::queries::query_get_user_by_webauthn_id;
+use tower_sessions::Session;
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -47,7 +48,7 @@ impl ActionProblem for PasskeySignInProblem {
 
 pub async fn start_passkey_sign_in(
     env: &Env<'_>,
-    session: &impl PasskeySession,
+    session: &Session,
     input: &StartSignIn,
 ) -> Outcome<Value, TooManyAttempts> {
     if !env.limits().allow_passkey_challenge(env.ip).await? {
@@ -61,7 +62,7 @@ pub async fn start_passkey_sign_in(
     if !input.conditional {
         options.mediation = None;
     }
-    session.store_sign_in(state, env.now()).await?;
+    store_ceremony(session, AUTHENTICATION_STATE, state, env.now()).await?;
 
     Ok(Ok(
         json!({ "options": options, "origin": env.app.config.origin() }),
@@ -70,13 +71,13 @@ pub async fn start_passkey_sign_in(
 
 pub async fn finish_passkey_sign_in(
     env: &Env<'_>,
-    session: &impl PasskeySession,
+    session: &Session,
     credential: &PublicKeyCredential,
 ) -> Outcome<User, PasskeySignInProblem> {
     if !env.limits().allow_password_submission(env.ip).await? {
         return fail(PasskeySignInProblem::TooManyAttempts);
     }
-    let Some(state) = session.take_sign_in(env.now()).await? else {
+    let Some(state) = take_ceremony(session, AUTHENTICATION_STATE, env.now()).await? else {
         return fail(PasskeySignInProblem::Ceremony(CeremonyProblem::Expired));
     };
     let webauthn = &env.app.webauthn;

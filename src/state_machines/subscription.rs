@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum PlanState {
     Free,
     Active,
@@ -10,7 +13,8 @@ pub enum PlanState {
     Ended,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum StripeChange {
     Subscribes,
     SchedulesCancel,
@@ -30,27 +34,9 @@ use StripeChange as E;
 pub const SUBSCRIPTION: Machine<PlanState, StripeChange> = Machine {
     name: "Subscription",
     summary: "An account's paid plan as signed Stripe webhooks report it: subscribed, cancelling, past due or ended; no live subscription is Free.",
-    states: &[
-        S::Free,
-        S::Active,
-        S::Cancelling,
-        S::PastDue,
-        S::PastDueCancelling,
-        S::Ended,
-    ],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::Subscribes,
-        E::SchedulesCancel,
-        E::Resumes,
-        E::ChangesPlan,
-        E::PaymentFails,
-        E::Pays,
-        E::Ends,
-        E::Replayed,
-        E::Late,
-        E::Forged,
-    ],
+    events: E::VARIANTS,
     stored_in: &[
         "subscriptions (row)",
         "subscriptions.status",
@@ -125,17 +111,6 @@ pub fn expect(from: PlanState, event: StripeChange) -> Expect<PlanState> {
 }
 
 impl Labeled for PlanState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Free => "free",
-            S::Active => "active",
-            S::Cancelling => "cancelling",
-            S::PastDue => "past_due",
-            S::PastDueCancelling => "past_due_cancelling",
-            S::Ended => "ended",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Free => "Free, never subscribed",
@@ -149,21 +124,6 @@ impl Labeled for PlanState {
 }
 
 impl Labeled for StripeChange {
-    fn id(self) -> &'static str {
-        match self {
-            E::Subscribes => "subscribes",
-            E::SchedulesCancel => "schedules_cancel",
-            E::Resumes => "resumes",
-            E::ChangesPlan => "changes_plan",
-            E::PaymentFails => "payment_fails",
-            E::Pays => "pays",
-            E::Ends => "ends",
-            E::Replayed => "replayed",
-            E::Late => "late",
-            E::Forged => "forged",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Subscribes => "A new subscription is created",

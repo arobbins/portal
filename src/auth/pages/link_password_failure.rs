@@ -8,10 +8,6 @@ use crate::web::redisplay;
 
 const RETRY_AFTER_SECS: u64 = 10;
 
-pub(super) struct LinkPasswordFailed {
-    pub(super) problem: LinkPasswordProblem,
-}
-
 pub(super) struct CodeUsedUpLink;
 
 pub(super) fn link_password_failed(cx: &Cx, problem: LinkPasswordProblem) -> topcoat::Error {
@@ -21,7 +17,7 @@ pub(super) fn link_password_failed(cx: &Cx, problem: LinkPasswordProblem) -> top
         LinkPasswordProblem::ExpiredLink => redisplay(form_path, ()),
         LinkPasswordProblem::WrongCode => redisplay(form_path, CodeUsedUpLink),
         LinkPasswordProblem::Password(_) | LinkPasswordProblem::TooManyCodeAttempts => {
-            redisplay(form_path, LinkPasswordFailed { problem })
+            redisplay(form_path, problem)
         }
     }
 }

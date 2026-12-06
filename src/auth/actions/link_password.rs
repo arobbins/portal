@@ -4,19 +4,16 @@ use serde_json::json;
 use sqlx::PgConnection;
 use topcoat::router::StatusCode;
 
-use super::change_password::announce_password_change;
+use super::change_password::after_password_change;
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
-use crate::api_tokens::lifecycle::revoke_all_for_user;
 use crate::auth::links::{TokenPurpose, expired_link};
 use crate::auth::password::{
     MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PasswordProblem, check_new_password, hash_password,
 };
 use crate::auth::queries::{query_consume_user_token, query_delete_user_tokens};
-use crate::devices::known::forget_devices_of;
 use crate::devices::lifecycle::end_every_device;
 use crate::env::Env;
 use crate::ids::UserId;
-use crate::oauth::lifecycle::disconnect_all_for_user;
 use crate::secret::hash_secret;
 use crate::two_factor::actions::{second_factor_matches, wrong_code};
 use crate::user::events::{AccountEventKind, EventSource, record_event};
@@ -141,13 +138,12 @@ async fn consume_link(
     now: time::OffsetDateTime,
     tx: &mut PgConnection,
 ) -> Result<Option<UserId>, sqlx::Error> {
-    let Some(user_id) =
-        query_consume_user_token(purpose, &hash_secret(token), now, &mut *tx).await?
+    let Some(link) = query_consume_user_token(purpose, &hash_secret(token), now, &mut *tx).await?
     else {
         return Ok(None);
     };
-    query_delete_user_tokens(user_id, purpose, &mut *tx).await?;
-    Ok(Some(user_id))
+    query_delete_user_tokens(link.user_id, purpose, &mut *tx).await?;
+    Ok(Some(link.user_id))
 }
 
 async fn apply_password(
@@ -157,7 +153,7 @@ async fn apply_password(
     password_hash: &str,
     tx: &mut PgConnection,
 ) -> topcoat::Result<Option<User>> {
-    let source = EventSource::browser(user_id);
+    let source = EventSource::email_link(user_id);
     match purpose {
         TokenPurpose::EmailVerification => {
             let Some(user) =
@@ -190,29 +186,10 @@ async fn reset_password(
         return Ok(None);
     };
     end_every_device(user_id, &mut *tx).await?;
-    forget_devices_of(user_id, &mut *tx).await?;
-    let revoked = revoke_access(user_id, &mut *tx).await?;
-    let apps = disconnect_all_for_user(user_id, &mut *tx).await?;
-    let detail = json!({ "api_tokens_revoked": revoked, "apps_disconnected": apps });
-    let source = EventSource::browser(user_id);
-    record_event(
-        env,
-        &source,
-        AccountEventKind::PasswordReset,
-        detail,
-        &mut *tx,
-    )
-    .await?;
-    announce_password_change(env, &user.email, &mut *tx).await?;
+    let source = EventSource::email_link(user_id);
+    let kind = AccountEventKind::PasswordReset;
+    after_password_change(env, &source, kind, &user, tx).await?;
     Ok(Some(user))
-}
-
-pub(super) async fn revoke_access(
-    user_id: UserId,
-    tx: &mut PgConnection,
-) -> Result<u64, sqlx::Error> {
-    query_delete_user_tokens(user_id, TokenPurpose::EmailChange, &mut *tx).await?;
-    revoke_all_for_user(user_id, &mut *tx).await
 }
 
 #[cfg(test)]

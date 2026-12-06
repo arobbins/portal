@@ -6,7 +6,7 @@ use serde_json::json;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
-use super::codes::{is_secret, matching_step, new_recovery_codes, normalize_recovery_code};
+use super::codes::{matching_step, new_recovery_codes, normalize_recovery_code};
 use super::emails::{two_factor_disabled_email, two_factor_enabled_email};
 use super::queries::{
     query_count_recovery_codes_left, query_delete_recovery_codes, query_delete_two_factor,
@@ -118,10 +118,8 @@ pub async fn enable_two_factor(
     if let Err(problem) = check_reauth(env, &caller.user, &input.current_password, passkey).await? {
         return fail(TwoFactorProblem::Reauth(problem));
     }
-    let step = is_secret(&input.secret)
-        .then(|| matching_step(&input.secret, &input.code, env.now().unix_timestamp()))
-        .flatten();
-    let Some(step) = step else {
+    let now = env.now().unix_timestamp();
+    let Some(step) = matching_step(&input.secret, &input.code, now) else {
         return fail(TwoFactorProblem::WrongCode);
     };
 

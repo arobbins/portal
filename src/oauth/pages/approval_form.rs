@@ -115,7 +115,7 @@ async fn scope_fields(cx: &Cx, scopes: &[ApiScope]) -> Result<impl View> {
                 :hidden=$(ticked_writes.get() == 0)
                 :disabled=$(ticked_writes.get() == 0)
             >
-                reauth_field(id: "current-password", suggest_passkey: false)
+                reauth_field(id: "current-password")
             </fieldset>
         }
     })

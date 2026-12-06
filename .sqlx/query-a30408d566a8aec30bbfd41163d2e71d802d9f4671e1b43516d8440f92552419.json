@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oauth_connections (public_id, user_id, client_id, return_host, scopes, created_at) SELECT $1, $2, $3, $4, $5, $7 WHERE (SELECT count(*) FROM oauth_connections WHERE user_id = $2) < $6 OR EXISTS (SELECT 1 FROM oauth_connections WHERE user_id = $2 AND client_id = $3) ON CONFLICT (user_id, client_id) DO UPDATE SET scopes = EXCLUDED.scopes, return_host = EXCLUDED.return_host RETURNING id AS \"id: ConnectionId\", public_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ConnectionId",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "public_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Int4",
+        "Text",
+        "TextArray",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a30408d566a8aec30bbfd41163d2e71d802d9f4671e1b43516d8440f92552419"
+}

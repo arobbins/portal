@@ -1,7 +1,8 @@
 use crate::action::{Caller, Channel};
 use crate::ids::{ApiTokenId, UserId};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum EventChannel {
     Browser,
     ApiToken(ApiTokenId),
@@ -15,16 +16,7 @@ pub enum EventChannel {
 
 impl EventChannel {
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Browser => "browser",
-            Self::ApiToken(_) => "api_token",
-            Self::App => "app",
-            Self::Admin => "admin",
-            Self::Console => "console",
-            Self::Stripe => "stripe",
-            Self::Postmark => "postmark",
-            Self::EmailLink => "email_link",
-        }
+        self.into()
     }
 
     pub fn api_token_id(self) -> Option<ApiTokenId> {
@@ -69,59 +61,42 @@ impl EventSource {
         }
     }
 
-    pub fn browser(user_id: UserId) -> Self {
+    fn via(user_id: UserId, channel: EventChannel) -> Self {
         Self {
             user_id,
-            channel: EventChannel::Browser,
+            channel,
             app: None,
         }
+    }
+
+    pub fn browser(user_id: UserId) -> Self {
+        Self::via(user_id, EventChannel::Browser)
     }
 
     pub fn app(user_id: UserId, label: String) -> Self {
         Self {
-            user_id,
-            channel: EventChannel::App,
             app: Some(label),
+            ..Self::via(user_id, EventChannel::App)
         }
     }
 
     pub fn admin(user_id: UserId) -> Self {
-        Self {
-            user_id,
-            channel: EventChannel::Admin,
-            app: None,
-        }
+        Self::via(user_id, EventChannel::Admin)
     }
 
     pub fn stripe(user_id: UserId) -> Self {
-        Self {
-            user_id,
-            channel: EventChannel::Stripe,
-            app: None,
-        }
+        Self::via(user_id, EventChannel::Stripe)
     }
 
     pub fn postmark(user_id: UserId) -> Self {
-        Self {
-            user_id,
-            channel: EventChannel::Postmark,
-            app: None,
-        }
+        Self::via(user_id, EventChannel::Postmark)
     }
 
     pub fn email_link(user_id: UserId) -> Self {
-        Self {
-            user_id,
-            channel: EventChannel::EmailLink,
-            app: None,
-        }
+        Self::via(user_id, EventChannel::EmailLink)
     }
 
     pub fn console(user_id: UserId) -> Self {
-        Self {
-            user_id,
-            channel: EventChannel::Console,
-            app: None,
-        }
+        Self::via(user_id, EventChannel::Console)
     }
 }

@@ -9,7 +9,8 @@ pub use super::event_retention::{EVENT_RETENTION, delete_old_events};
 pub use super::event_source::{EventChannel, EventSource};
 use crate::env::Env;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum AccountEventKind {
     AccountCreated,
     ApiTokenCreated,
@@ -111,48 +112,7 @@ impl AccountEventKind {
             Self::Billing(kind) => kind.as_str(),
             Self::Delivery(kind) => kind.as_str(),
             Self::Terms(kind) => kind.as_str(),
-            plain => plain.plain_name(),
-        }
-    }
-
-    fn plain_name(self) -> &'static str {
-        match self {
-            Self::AccountCreated => "account_created",
-            Self::ApiTokenCreated => "api_token_created",
-            Self::ApiTokenRevoked => "api_token_revoked",
-            Self::ApiFeedbackSent => "api_feedback_sent",
-            Self::AppConnected => "app_connected",
-            Self::AppDisconnected => "app_disconnected",
-            Self::DataExported => "data_exported",
-            Self::DeviceSignedOut => "device_signed_out",
-            Self::EmailChangeRequested => "email_change_requested",
-            Self::EmailChanged => "email_changed",
-            Self::EmailVerified => "email_verified",
-            Self::NewsletterSubscribed => "newsletter_subscribed",
-            Self::NewsletterUnsubscribed => "newsletter_unsubscribed",
-            Self::NotificationsUpdated => "notifications_updated",
-            Self::OtherDevicesSignedOut => "other_devices_signed_out",
-            Self::PasskeyAdded => "passkey_added",
-            Self::PasskeyPromptDeclined => "passkey_prompt_declined",
-            Self::PasskeyPromptSnoozed => "passkey_prompt_snoozed",
-            Self::PasskeyRemoved => "passkey_removed",
-            Self::PasskeyRenamed => "passkey_renamed",
-            Self::PasswordChanged => "password_changed",
-            Self::PasswordReset => "password_reset",
-            Self::ProfileUpdated => "profile_updated",
-            Self::RecoveryCodeUsed => "recovery_code_used",
-            Self::RecoveryCodesRegenerated => "recovery_codes_regenerated",
-            Self::TwoFactorDisabled => "two_factor_disabled",
-            Self::TwoFactorEnabled => "two_factor_enabled",
-            Self::SignedIn => "signed_in",
-            Self::AccountDisabled => "account_disabled",
-            Self::AccountEnabled => "account_enabled",
-            Self::AdminGranted => "admin_granted",
-            Self::AdminRevoked => "admin_revoked",
-            Self::SignedOutEverywhere => "signed_out_everywhere",
-            Self::TimeZoneChanged => "time_zone_changed",
-            Self::VerificationResent => "verification_resent",
-            Self::Billing(_) | Self::Delivery(_) | Self::Terms(_) => "",
+            plain => plain.into(),
         }
     }
 }
@@ -216,6 +176,18 @@ mod tests {
     use crate::user::queries::{NewUser, query_insert_user};
     use serde_json::json;
     use sqlx::PgPool;
+
+    #[sqlx::test]
+    async fn the_database_lists_exactly_the_kinds_the_app_records(db: PgPool) {
+        let stored = sqlx::query_scalar!("SELECT kind FROM account_event_kinds ORDER BY kind")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+        let mut known = AccountEventKind::ALL.map(AccountEventKind::as_str).to_vec();
+        known.sort_unstable();
+
+        assert_eq!(stored, known);
+    }
 
     #[sqlx::test]
     async fn events_record_which_token_made_the_change(db: PgPool) {

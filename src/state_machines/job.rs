@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum JobState {
     New,
     Queued,
@@ -13,7 +16,8 @@ pub enum JobState {
     Done,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum JobEvent {
     Enqueue,
     RunSucceeds,
@@ -30,27 +34,9 @@ use JobState as S;
 pub const JOB: Machine<JobState, JobEvent> = Machine {
     name: "Job",
     summary: "One background job with two attempts (standing for any number), from being queued to finishing or failing for good, with workers that can die halfway.",
-    states: &[
-        S::New,
-        S::Queued,
-        S::LastAttempt,
-        S::Waiting,
-        S::Running,
-        S::RunningLastAttempt,
-        S::OutOfAttempts,
-        S::Failed,
-        S::Done,
-    ],
+    states: S::VARIANTS,
     terminal: &[S::Done],
-    events: &[
-        E::Enqueue,
-        E::RunSucceeds,
-        E::RunFails,
-        E::BackoffPasses,
-        E::WorkerDies,
-        E::LockExpires,
-        E::FailedCleanup,
-    ],
+    events: E::VARIANTS,
     stored_in: &[
         "jobs (row)",
         "jobs.status",
@@ -150,20 +136,6 @@ pub fn expect(from: JobState, event: JobEvent) -> Expect<JobState> {
 }
 
 impl Labeled for JobState {
-    fn id(self) -> &'static str {
-        match self {
-            S::New => "new",
-            S::Queued => "queued",
-            S::LastAttempt => "last_attempt",
-            S::Waiting => "waiting",
-            S::Running => "running",
-            S::RunningLastAttempt => "running_last_attempt",
-            S::OutOfAttempts => "out_of_attempts",
-            S::Failed => "failed",
-            S::Done => "done",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::New => "Not queued",
@@ -180,18 +152,6 @@ impl Labeled for JobState {
 }
 
 impl Labeled for JobEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Enqueue => "enqueue",
-            E::RunSucceeds => "run_succeeds",
-            E::RunFails => "run_fails",
-            E::BackoffPasses => "backoff_passes",
-            E::WorkerDies => "worker_dies",
-            E::LockExpires => "lock_expires",
-            E::FailedCleanup => "failed_cleanup",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Enqueue => "Enqueued",

@@ -135,7 +135,7 @@ pub struct NavLink {
     pub summary: &'static str,
 }
 
-pub fn groups(endpoints: &[Endpoint]) -> Vec<(&'static str, Vec<NavLink>)> {
+pub fn groups(endpoints: &[&Endpoint]) -> Vec<(&'static str, Vec<NavLink>)> {
     let mut groups: Vec<(&'static str, Vec<NavLink>)> = Vec::new();
     for endpoint in endpoints {
         let link = NavLink {

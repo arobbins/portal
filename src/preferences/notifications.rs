@@ -2,7 +2,8 @@ use sqlx::PgExecutor;
 
 use crate::ids::UserId;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum NotificationTopic {
     SignInAlerts,
@@ -10,6 +11,10 @@ pub enum NotificationTopic {
 
 impl NotificationTopic {
     pub const ALL: [Self; 1] = [Self::SignInAlerts];
+
+    pub fn as_str(self) -> &'static str {
+        self.into()
+    }
 
     pub fn label(self) -> &'static str {
         match self {

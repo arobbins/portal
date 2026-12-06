@@ -1,6 +1,7 @@
 use crate::action::{ActionResult, Caller};
 use crate::api::action::ApiAction;
 use crate::api::catalog::HttpMethod;
+use crate::api::registry::FEEDBACK_TOOL_ID;
 use crate::env::Env;
 use crate::feedback::actions::{
     FeedbackCategory, FeedbackProblem, FeedbackReceipt, SendApiFeedback, send_api_feedback,
@@ -10,7 +11,7 @@ use crate::permission::Permission;
 pub struct SendFeedbackAction;
 
 impl ApiAction for SendFeedbackAction {
-    const ID: &'static str = "send-feedback";
+    const ID: &'static str = FEEDBACK_TOOL_ID;
     const GROUP: &'static str = "Feedback";
     const METHOD: HttpMethod = HttpMethod::Post;
     const PATH: &'static str = "/api/v1/feedback";

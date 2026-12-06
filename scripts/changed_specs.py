@@ -38,6 +38,22 @@ AREAS = {
     "assets/css/": ["styleguide", "components", "mobile", "theme", "state-machines", "accessibility", "performance"],
     "assets/js/passkeys": ["passkeys", "passkey-setup", "change-email", "delete-account", "connected-apps"],
 }
+AREA_SCENARIOS = {
+    "src/auth/": ["change-email", "reset-password"],
+    "src/profile/": ["change-email"],
+    "src/two_factor/": ["reset-password"],
+    "src/billing/": ["choose-a-plan", "plan-entitlements"],
+    "src/stripe": ["choose-a-plan"],
+    "src/entitlement": ["plan-entitlements"],
+    "src/oauth/": ["connect-an-ai-assistant", "plan-entitlements"],
+    "src/mcp": ["connect-an-ai-assistant"],
+    "src/deliverability/": ["email-deliverability"],
+    "src/postmark": ["email-deliverability"],
+    "src/data_export": ["export-my-data"],
+    "src/preferences/": ["newsletters"],
+    "src/activity/": ["recent-activity"],
+    "src/terms/": ["terms-and-privacy"],
+}
 EVERYTHING = ("src/web", "src/server", "src/app", "src/env", "src/action", "src/main",
               "migrations/", "Cargo", "build.rs", "e2e/support/", "e2e/playwright", "assets/js/")
 IGNORED = (".claude/", "scripts/", "README", ".sqlx/", "e2e/screenshots/", "src/sql_console", "src/seed")
@@ -88,12 +104,24 @@ def changed_files():
     return tracked + untracked
 
 
+def is_ignored(path):
+    return (path.startswith(IGNORED) or path.endswith(".rs") and "/tests" in path
+            or path.endswith(("tests.rs", "testing.rs")))
+
+
+def scenarios_for(path):
+    if is_ignored(path):
+        return set()
+    return {name for prefix, names in AREA_SCENARIOS.items() if path.startswith(prefix)
+            for name in names}
+
+
 def specs_for(path):
     if scenario_for(path):
         return set()
     if path.startswith("e2e/tests/") and path.endswith(".spec.ts"):
         return {Path(path).name.removesuffix(".spec.ts")}
-    if path.startswith(IGNORED) or path.endswith(".rs") and "/tests" in path or path.endswith(("tests.rs", "testing.rs")):
+    if is_ignored(path):
         return set()
     if path.startswith(EVERYTHING):
         return None
@@ -108,6 +136,7 @@ def main():
     scenarios = set()
     for path in changed_files():
         scenarios.add(scenario_for(path))
+        scenarios |= scenarios_for(path)
         specs = specs_for(path)
         if specs is None:
             print("ALL")

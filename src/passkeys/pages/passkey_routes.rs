@@ -1,6 +1,6 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     router::{
         content::Form,
         error::{SeeOther, not_found, see_other},
@@ -10,21 +10,13 @@ use topcoat::{
 
 use crate::account::tabs::AccountSection;
 use crate::action::require_browser_caller;
-use crate::auth::reauth::{return_passkey_proof, take_passkey_proof};
+use crate::auth::pages::passkey_proof::with_passkey_proof;
 use crate::flash::{Flash, set_flash};
 use crate::passkeys::actions::{
     RemovePasskey, RemovePasskeyProblem, RenamePasskey, RenamePasskeyProblem, remove_passkey,
     rename_passkey,
 };
-use crate::web::{env, redisplay, session};
-
-struct PasskeyRenameFailed {
-    problem: RenamePasskeyProblem,
-}
-
-struct PasskeyRemoveFailed {
-    problem: RemovePasskeyProblem,
-}
+use crate::web::{env, failure, redisplay, session};
 
 #[route(POST "/account/passkeys/rename")]
 pub async fn rename_passkey_submit(cx: &Cx, Form(input): Form<RenamePasskey>) -> Result<SeeOther> {
@@ -37,10 +29,7 @@ pub async fn rename_passkey_submit(cx: &Cx, Form(input): Form<RenamePasskey>) ->
         }
         Err(error) => match error.for_browser()? {
             RenamePasskeyProblem::NotFound => Err(not_found().into()),
-            problem => Err(redisplay(
-                AccountSection::Passkeys.page().path(),
-                PasskeyRenameFailed { problem },
-            )),
+            problem => Err(redisplay(AccountSection::Passkeys.page().path(), problem)),
         },
     }
 }
@@ -48,29 +37,26 @@ pub async fn rename_passkey_submit(cx: &Cx, Form(input): Form<RenamePasskey>) ->
 #[route(POST "/account/passkeys/remove")]
 pub async fn remove_passkey_submit(cx: &Cx, Form(input): Form<RemovePasskey>) -> Result<SeeOther> {
     let caller = require_browser_caller(cx)?;
-    let env = env(cx);
-    let session = session(cx)?;
-    let passkey = take_passkey_proof(&session, &caller.user, env.now()).await?;
+    let outcome = with_passkey_proof(cx, &caller.user, async |env, proof| {
+        remove_passkey(env, &caller, &input, proof).await
+    })
+    .await?;
 
-    if let Err(error) = remove_passkey(&env, &caller, &input, passkey).await? {
-        return_passkey_proof(&session, passkey).await?;
+    if let Err(error) = outcome {
         return match error.for_browser()? {
             RemovePasskeyProblem::NotFound => Err(not_found().into()),
-            problem => Err(redisplay(
-                AccountSection::Passkeys.page().path(),
-                PasskeyRemoveFailed { problem },
-            )),
+            problem => Err(redisplay(AccountSection::Passkeys.page().path(), problem)),
         };
     }
-    set_flash(&session, Flash::PasskeyRemoved).await?;
+    set_flash(&session(cx)?, Flash::PasskeyRemoved).await?;
 
     Ok(see_other(AccountSection::Passkeys.path()))
 }
 
 pub fn rename_problem(cx: &Cx) -> Option<RenamePasskeyProblem> {
-    try_context::<PasskeyRenameFailed>(cx).map(|failed| failed.problem)
+    failure::<RenamePasskeyProblem>(cx)
 }
 
 pub fn remove_problem(cx: &Cx) -> Option<RemovePasskeyProblem> {
-    try_context::<PasskeyRemoveFailed>(cx).map(|failed| failed.problem)
+    failure::<RemovePasskeyProblem>(cx)
 }

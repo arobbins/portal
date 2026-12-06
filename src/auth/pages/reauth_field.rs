@@ -21,7 +21,7 @@ const PASSWORD_LABEL: &str = "Current password";
 pub async fn reauth_field(
     cx: &Cx,
     id: &str,
-    #[default(true)] suggest_passkey: bool,
+    #[default] suggest_passkey: bool,
     #[default] attrs: Attributes,
 ) -> Result<impl View> {
     let has_passkey = match current_user(cx) {

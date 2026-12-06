@@ -15,7 +15,7 @@ use crate::jobs::enqueue;
 use crate::user::events::{AccountEventKind, BillingEventKind};
 use crate::user::queries::query_get_user_by_public_id;
 use detail::{EventDetail, log};
-use invoice::{InvoiceOutcome, apply_invoice};
+use invoice::apply_invoice;
 
 mod detail;
 mod invoice;
@@ -48,12 +48,10 @@ pub async fn apply_change(env: &Env<'_>, delivery: &Delivery<'_>) -> topcoat::Re
     let at = delivery.created;
     let applied = match delivery.change {
         Change::Subscription(change) => apply_subscription(env, change, at, &mut tx).await?,
-        Change::PaymentFailed { subscription } => {
-            apply_invoice(env, subscription, InvoiceOutcome::Failed, at, &mut tx).await?
-        }
-        Change::InvoicePaid { subscription } => {
-            apply_invoice(env, subscription, InvoiceOutcome::Paid, at, &mut tx).await?
-        }
+        Change::Invoice {
+            subscription,
+            outcome,
+        } => apply_invoice(env, subscription, *outcome, at, &mut tx).await?,
         Change::Nothing => Applied::Nothing,
     };
     tx.commit().await?;
@@ -219,6 +217,9 @@ fn transitions(before: Option<&Subscription>, after: &SubscriptionState) -> Vec<
         )];
     }
     let mut kinds = Vec::new();
+    if became_past_due(before.status, after.status) {
+        kinds.push(AccountEventKind::Billing(BillingEventKind::PaymentFailed));
+    }
     if before.plan_key != after.plan_key {
         kinds.push(AccountEventKind::Billing(BillingEventKind::PlanChanged));
     }
@@ -228,6 +229,10 @@ fn transitions(before: Option<&Subscription>, after: &SubscriptionState) -> Vec<
         ));
     }
     kinds
+}
+
+fn became_past_due(before: SubscriptionStatus, after: SubscriptionStatus) -> bool {
+    before != SubscriptionStatus::PastDue && after == SubscriptionStatus::PastDue
 }
 
 #[cfg(test)]

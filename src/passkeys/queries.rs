@@ -22,7 +22,6 @@ pub struct NewPasskey<'a> {
     pub public_id: &'a str,
     pub passkey: &'a WebauthnPasskey,
     pub name: &'a str,
-    pub aaguid: Option<uuid::Uuid>,
     pub backup_eligible: bool,
     pub backed_up: bool,
 }
@@ -72,13 +71,12 @@ pub async fn query_insert_passkey(
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO user_passkeys (user_id, public_id, credential_id, passkey, name, aaguid, backup_eligible, backed_up) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        "INSERT INTO user_passkeys (user_id, public_id, credential_id, passkey, name, backup_eligible, backed_up) VALUES ($1, $2, $3, $4, $5, $6, $7)",
         new_passkey.user_id.get(),
         new_passkey.public_id,
         new_passkey.passkey.cred_id().as_slice(),
         Json(new_passkey.passkey) as _,
         new_passkey.name,
-        new_passkey.aaguid,
         new_passkey.backup_eligible,
         new_passkey.backed_up,
     )

@@ -6,9 +6,10 @@ use crate::action::{ActionError, ActionResult, Caller, Outcome};
 use crate::api::action::{ApiAction, NoInput, PublicApiAction};
 use crate::api::catalog::HttpMethod;
 use crate::billing::actions::{
-    Billing, BillingStatus, CheckoutLink, CheckoutProblem, PlanList, PlanPrice, PlansProblem,
-    StartCheckout, get_billing, list_plans, start_checkout,
+    Billing, BillingStatus, CheckoutLink, CheckoutProblem, PlanList, PlansProblem, StartCheckout,
+    get_billing, list_plans, start_checkout,
 };
+use crate::billing::catalog::PaidPrice;
 use crate::billing::period::Interval;
 use crate::entitlement::Feature;
 use crate::env::Env;
@@ -45,17 +46,14 @@ impl ApiAction for ListPlansAction {
 
     fn example_output() -> PlanList {
         PlanList {
-            data: vec![PlanPrice {
-                plan: "pro".to_string(),
+            data: vec![PaidPrice {
+                plan_key: "pro".to_string(),
                 plan_name: "Pro".to_string(),
-                price: "price_1QPro".to_string(),
+                price_id: "price_1QPro".to_string(),
                 amount: 1200,
                 currency: "usd".to_string(),
                 interval: Interval::Month,
                 interval_count: 1,
-                label: String::new(),
-                decimal_amount: String::new(),
-                period: None,
             }],
             next_cursor: None,
         }

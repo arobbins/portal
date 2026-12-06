@@ -5,7 +5,8 @@ use crate::web::{CookieAttributes, cookie_header, read_cookie};
 pub const THEME_COOKIE: &str = "theme";
 const ONE_YEAR_SECONDS: i64 = 60 * 60 * 24 * 365;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum Theme {
     Light,
     #[default]
@@ -17,11 +18,7 @@ impl Theme {
     pub const ALL: [Theme; 3] = [Theme::Light, Theme::Dark, Theme::System];
 
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Light => "light",
-            Self::Dark => "dark",
-            Self::System => "system",
-        }
+        self.into()
     }
 
     pub fn label(self) -> &'static str {

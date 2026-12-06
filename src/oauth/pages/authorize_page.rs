@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use axum::http::{HeaderValue, header::CACHE_CONTROL};
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     metadata::Metadata,
     router::{
         Body,
@@ -25,8 +25,8 @@ use crate::action::{
 };
 use crate::api::scope::ApiScope;
 use crate::auth::handoff::{Handoff, with_handoff};
+use crate::auth::pages::passkey_proof::with_passkey_proof;
 use crate::auth::password::CURRENT_PASSWORD_FIELD;
-use crate::auth::reauth::{return_passkey_proof, take_passkey_proof};
 use crate::oauth::actions::{ConnectApp, ConnectProblem, connect_app, deny_app};
 use crate::oauth::authorize::{
     AuthorizeParams, CantConnect, REQUEST_PARAM, Started, keep_request_alive, live_request,
@@ -37,7 +37,7 @@ use crate::oauth::redirect::return_host;
 use crate::permission::Permission;
 use crate::routes::LOGIN_PATH;
 use crate::site::page_title;
-use crate::web::{env, redisplay, session};
+use crate::web::{env, failure, redisplay};
 
 pub const SCOPE_FIELD: &str = "scope";
 pub const DECISION_FIELD: &str = "decision";
@@ -57,10 +57,6 @@ impl Decision {
             Self::Approve
         }
     }
-}
-
-struct ConnectFailed {
-    problem: ConnectProblem,
 }
 
 fn query_params(cx: &Cx) -> HashMap<String, String> {
@@ -101,7 +97,7 @@ pub async fn authorize_page(cx: &Cx) -> Result<impl View> {
         }
         .boxed());
     }
-    let problem = try_context::<ConnectFailed>(cx).map(|failed| failed.problem);
+    let problem = failure::<ConnectProblem>(cx);
     let approval = approval_of(&request);
 
     Ok(view! {
@@ -165,7 +161,7 @@ fn after_decision(
         }
         Err(error) => {
             let problem = error.for_browser()?;
-            Err(redisplay(request_path(request), ConnectFailed { problem }))
+            Err(redisplay(request_path(request), problem))
         }
     }
 }
@@ -175,14 +171,10 @@ async fn connect(
     caller: &Caller,
     input: &ConnectApp,
 ) -> ActionResult<String, ConnectProblem> {
-    let env = env(cx);
-    let session = session(cx)?;
-    let passkey = take_passkey_proof(&session, &caller.user, env.now()).await?;
-    let outcome = connect_app(&env, caller, input, passkey).await?;
-    if outcome.is_err() {
-        return_passkey_proof(&session, passkey).await?;
-    }
-    Ok(outcome)
+    with_passkey_proof(cx, &caller.user, async |env, proof| {
+        connect_app(env, caller, input, proof).await
+    })
+    .await
 }
 
 #[cfg(test)]

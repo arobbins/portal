@@ -98,7 +98,7 @@ pub async fn register(env: &Env<'_>, input: &Register) -> Outcome<(), RegisterPr
         time_zone: known_zone(input).map(|zone| zone.name().to_string()),
         handoff: Handoff::chosen(input.price.as_deref(), input.authorize.as_deref()),
         ip: env.ip,
-        terms: Some(TermsAgreement::current(env)),
+        terms: TermsAgreement::current(env),
     };
     enqueue(&job, env.db()).await?;
     Ok(Ok(()))
@@ -112,8 +112,7 @@ pub struct RegistrationJob {
     #[serde(with = "crate::auth::handoff::as_payload")]
     pub handoff: Option<Handoff>,
     pub ip: Option<IpAddr>,
-    #[serde(default)]
-    pub terms: Option<TermsAgreement>,
+    pub terms: TermsAgreement,
 }
 
 impl Job for RegistrationJob {
@@ -129,7 +128,7 @@ impl Job for RegistrationJob {
                     name: &self.name,
                     email: &self.email,
                     time_zone: self.time_zone.as_deref().and_then(Zone::parse),
-                    terms: self.terms.as_ref(),
+                    terms: &self.terms,
                 };
                 start_new_account(&env, &account, handoff).await?
             }
@@ -172,7 +171,7 @@ struct NewAccount<'a> {
     name: &'a str,
     email: &'a str,
     time_zone: Option<Zone>,
-    terms: Option<&'a TermsAgreement>,
+    terms: &'a TermsAgreement,
 }
 
 async fn start_new_account(
@@ -191,9 +190,7 @@ async fn start_new_account(
     if let Some(zone) = &account.time_zone {
         query_update_user_time_zone(user_id, zone.name(), &mut *tx).await?;
     }
-    if let Some(terms) = account.terms {
-        record_agreement(env, user_id, terms, &mut tx).await?;
-    }
+    record_agreement(env, user_id, account.terms, &mut tx).await?;
     let source = EventSource::browser(user_id);
     record_event(
         env,

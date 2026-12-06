@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE users SET password = $1, session_version = session_version + 1, updated_at = now() WHERE id = $2 AND verified_at IS NOT NULL RETURNING id AS \"id: UserId\", name, email, password, role AS \"role: Role\", verified_at, session_version, webauthn_id, public_id, disabled_at, admin_granted_at, time_zone",
+  "query": "UPDATE users SET password = $1, verified_at = now(), session_version = session_version + 1 WHERE id = $2 AND password IS NULL RETURNING id AS \"id: UserId\", name, email, password, role AS \"role: Role\", verified_at, session_version, webauthn_id, public_id, disabled_at, admin_granted_at, time_zone",
   "describe": {
     "columns": [
       {
@@ -85,5 +85,5 @@
       true
     ]
   },
-  "hash": "62ef04e82268ed159e553abf4d0dd12341245432f72dbc329dd361c8b93d3390"
+  "hash": "0a94b0b218e639fc02addcacce8bc78dda5bd5bf4afb76c258b7c20e48f23cc1"
 }

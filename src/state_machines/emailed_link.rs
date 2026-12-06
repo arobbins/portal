@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum LinkState {
     New,
     Live,
@@ -8,7 +11,8 @@ pub enum LinkState {
     Dead,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum LinkEvent {
     Issue,
     Open,
@@ -27,15 +31,7 @@ pub const EMAILED_LINK: Machine<LinkState, LinkEvent> = Machine {
     summary: "One emailed link (a password reset link here; every purpose shares the same table and code): sent, opened, used once, replaced or expired.",
     states: &[S::New, S::Live, S::Expired, S::Dead],
     terminal: &[S::Dead],
-    events: &[
-        E::Issue,
-        E::Open,
-        E::Use,
-        E::Expires,
-        E::Cleanup,
-        E::EmailChanged,
-        E::AdminDisables,
-    ],
+    events: E::VARIANTS,
     stored_in: &["user_tokens (row)"],
     rules: &[
         ONLY_THE_HASH_IS_STORED,
@@ -51,7 +47,7 @@ pub const EMAILED_LINK: Machine<LinkState, LinkEvent> = Machine {
         writer(SWITCH, "query_delete_user_tokens", &[E::EmailChanged]),
         writer(DISABLE, "query_delete_all_user_tokens", &[E::AdminDisables]),
         writer(CLEANUP, "query_delete_expired_user_tokens", &[E::Cleanup]),
-        writer(CONFIRM, "query_consume_user_token_payload", &[]),
+        writer(CONFIRM, "query_consume_user_token", &[]),
         writer(RESET, "query_delete_user_tokens", &[]),
         writer(CHANGE, "query_delete_user_tokens", &[]),
     ],
@@ -61,7 +57,7 @@ const REPLACE: &str = "src/auth/links.rs:replace_user_token";
 const CONSUME: &str = "src/auth/actions/link_password.rs:consume_link";
 const SWITCH: &str = "src/auth/actions/confirm_email.rs:switch_email";
 const CONFIRM: &str = "src/auth/actions/confirm_email.rs:confirm_email_change";
-const RESET: &str = "src/auth/actions/link_password.rs:revoke_access";
+const RESET: &str = "src/auth/actions/change_password.rs:after_password_change";
 const CHANGE: &str = "src/auth/actions/change_password.rs:change_password";
 const DISABLE: &str = "src/auth/links.rs:delete_every_link";
 const CLEANUP: &str = "src/auth/links.rs:delete_stale_sign_ups";
@@ -101,15 +97,6 @@ pub fn expect(from: LinkState, event: LinkEvent) -> Expect<LinkState> {
 }
 
 impl Labeled for LinkState {
-    fn id(self) -> &'static str {
-        match self {
-            S::New => "new",
-            S::Live => "live",
-            S::Expired => "expired",
-            S::Dead => "dead",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::New => "Not sent",
@@ -121,18 +108,6 @@ impl Labeled for LinkState {
 }
 
 impl Labeled for LinkEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Issue => "issue",
-            E::Open => "open",
-            E::Use => "use",
-            E::Expires => "expires",
-            E::Cleanup => "cleanup",
-            E::EmailChanged => "email_changed",
-            E::AdminDisables => "admin_disables",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Issue => "A new link is emailed",

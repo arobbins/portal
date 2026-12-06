@@ -14,9 +14,8 @@ use super::plan_offers::plan_offers;
 use super::pricing_periods::{offer_prices, picked_period};
 use super::routes::take_billing_problem;
 use crate::action::browser_caller;
-use crate::billing::actions::{
-    Billing, BillingPage, PlanPrice, UNAVAILABLE, get_billing, list_plans,
-};
+use crate::billing::actions::{Billing, BillingPage, UNAVAILABLE, get_billing, list_plans};
+use crate::billing::catalog::PaidPrice;
 use crate::billing::catalog::{FREE_PLAN_KEY, FREE_PLAN_NAME};
 use crate::billing::money::money;
 use crate::billing::period::BillingPeriod;
@@ -83,11 +82,11 @@ pub async fn pricing_page(cx: &Cx) -> Result<impl View> {
                         choose_free_link()
                     }
                 )
-                #[key(offer.plan().plan.as_str())]
+                #[key(offer.plan().plan_key.as_str())]
                 for offer in &offers {
                     plan_row(
                         name: &offer.plan().plan_name,
-                        key: &offer.plan().plan,
+                        key: &offer.plan().plan_key,
                         billing: billing.as_ref(),
                         offer_prices(
                             offer: offer,
@@ -136,22 +135,22 @@ async fn plan_row(
     })
 }
 
-fn json_ld(plans: &[PlanPrice]) -> Vec<String> {
+fn json_ld(plans: &[PaidPrice]) -> Vec<String> {
     let mut products: Vec<(String, Value)> = Vec::new();
     for price in plans {
         let offer = json!({
             "@type": "Offer",
-            "price": price.decimal_amount,
+            "price": price.decimal_amount(),
             "priceCurrency": price.currency.to_uppercase(),
             "category": "subscription",
         });
-        match products.iter_mut().find(|(key, _)| *key == price.plan) {
+        match products.iter_mut().find(|(key, _)| *key == price.plan_key) {
             Some((_, product)) => product["offers"]
                 .as_array_mut()
                 .into_iter()
                 .for_each(|offers| offers.push(offer.clone())),
             None => products.push((
-                price.plan.clone(),
+                price.plan_key.clone(),
                 json!({
                     "@context": "https://schema.org",
                     "@type": "Product",

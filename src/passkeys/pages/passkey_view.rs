@@ -10,10 +10,7 @@ pub(super) struct PasskeyRow {
 
 impl PasskeyRow {
     pub fn from_passkey(passkey: &Passkey, zone: &Zone) -> Self {
-        let last_used = passkey.last_used_at.map_or_else(
-            || "never used".to_string(),
-            |at| format!("last used {}", zone.date(at)),
-        );
+        let last_used = zone.last_used(passkey.last_used_at);
 
         Self {
             id: passkey.public_id.clone(),

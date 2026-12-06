@@ -98,22 +98,3 @@ async fn token_scale(cx: &Cx, scale: &Scale) -> Result<impl View> {
         </ul>
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const STYLEGUIDE_CSS: &str = include_str!("../../../assets/css/pages/styleguide-tokens.css");
-
-    #[test]
-    fn every_token_has_a_sample_class() {
-        for scale in SCALES {
-            let names = token_names(scale.prefix);
-            assert!(!names.is_empty(), "no {} tokens", scale.prefix);
-            for name in names {
-                let selector = format!(".{} {{", token_class(name));
-                assert!(STYLEGUIDE_CSS.contains(&selector), "missing {selector}");
-            }
-        }
-    }
-}

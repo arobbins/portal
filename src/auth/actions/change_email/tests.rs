@@ -55,6 +55,14 @@ async fn events(user_id: UserId, db: &PgPool) -> Vec<String> {
     .unwrap()
 }
 
+async fn channels(user_id: UserId, db: &PgPool) -> Vec<String> {
+    sqlx::query_scalar("SELECT channel FROM account_events WHERE user_id = $1 ORDER BY id")
+        .bind(user_id.get())
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
 async fn email_of(user_id: UserId, db: &PgPool) -> String {
     sqlx::query_scalar!("SELECT email FROM users WHERE id = $1", user_id.get())
         .fetch_one(db)
@@ -147,7 +155,7 @@ async fn the_job_sends_a_link_to_a_free_address(db: PgPool) {
     let job = EmailChangeJob {
         user_id: user.id,
         new_email: NEW_EMAIL.to_string(),
-        session_version: Some(user.session_version),
+        session_version: user.session_version,
     };
 
     job.run(&app).await.unwrap();
@@ -175,7 +183,7 @@ async fn the_job_only_warns_an_address_that_already_has_an_account(db: PgPool) {
     let job = EmailChangeJob {
         user_id: user.id,
         new_email: NEW_EMAIL.to_string(),
-        session_version: Some(user.session_version),
+        session_version: user.session_version,
     };
 
     job.run(&app).await.unwrap();
@@ -214,6 +222,7 @@ async fn confirming_switches_the_email_once_and_tells_the_old_address(db: PgPool
     assert_eq!(changed.session_version, user.session_version + 1);
     assert_eq!(email_of(user.id, &db).await, NEW_EMAIL);
     assert_eq!(events(user.id, &db).await, vec!["email_changed"]);
+    assert_eq!(channels(user.id, &db).await, vec!["email_link"]);
     let sent = jobs(&db).await;
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].1["to"], "old@example.test");
@@ -303,7 +312,7 @@ async fn a_queued_link_is_dropped_once_the_session_version_moves_on(db: PgPool) 
     let queued = EmailChangeJob {
         user_id: user.id,
         new_email: NEW_EMAIL.to_string(),
-        session_version: Some(user.session_version),
+        session_version: user.session_version,
     };
     let hash = crate::auth::password::hash_password("a-reset-password")
         .await
@@ -316,11 +325,6 @@ async fn a_queued_link_is_dropped_once_the_session_version_moves_on(db: PgPool) 
     queued.run(&app).await.unwrap();
 
     assert!(jobs(&db).await.is_empty());
-    let legacy: EmailChangeJob =
-        serde_json::from_value(json!({ "user_id": user.id, "new_email": NEW_EMAIL })).unwrap();
-    assert_eq!(legacy.session_version, None);
-    legacy.run(&app).await.unwrap();
-    assert_eq!(jobs(&db).await.len(), 1);
 }
 
 #[sqlx::test]
@@ -454,7 +458,7 @@ async fn a_disabled_accounts_links_and_queued_jobs_do_nothing(db: PgPool) {
     let job = EmailChangeJob {
         user_id: user.id,
         new_email: "another@example.test".to_string(),
-        session_version: Some(user.session_version),
+        session_version: user.session_version,
     };
     job.run(&app).await.unwrap();
     assert!(jobs(&db).await.is_empty());
@@ -506,5 +510,22 @@ async fn email_changes_share_the_per_ip_limit_on_email_requests(db: PgPool) {
     let outcome = request_email_change(&elsewhere, &caller, &input, None)
         .await
         .unwrap();
+    assert_eq!(outcome, Ok(()));
+}
+
+#[sqlx::test]
+async fn a_request_never_needs_two_database_connections_at_once(db: PgPool) {
+    let user = active_user("one-connection@example.test", &db).await;
+    let app = App::for_tests(crate::env::one_connection_pool(&db).await);
+
+    let outcome = request_email_change(
+        &app.env(None),
+        &Caller::browser(user.clone()),
+        &change_to(NEW_EMAIL, TEST_PASSWORD),
+        None,
+    )
+    .await
+    .unwrap();
+
     assert_eq!(outcome, Ok(()));
 }

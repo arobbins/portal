@@ -251,17 +251,3 @@ async fn registering_again_for_an_existing_address_changes_no_terms_record(db: P
     .unwrap();
     assert_eq!(agreed, 0);
 }
-
-#[test]
-fn a_job_queued_before_terms_existed_records_no_agreement() {
-    let job: RegistrationJob = serde_json::from_value(serde_json::json!({
-        "name": "Old",
-        "email": "old@example.test",
-        "time_zone": null,
-        "handoff": null,
-        "ip": null
-    }))
-    .unwrap();
-
-    assert_eq!(job.terms, None);
-}

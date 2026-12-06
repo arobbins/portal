@@ -1,5 +1,5 @@
 use crate::auth::links::TokenPurpose;
-use crate::auth::queries::{query_get_valid_user_token, query_get_valid_user_token_payload};
+use crate::auth::queries::query_get_valid_user_token;
 use crate::env::Env;
 use crate::secret::hash_secret;
 use crate::two_factor::actions::needs_second_factor;
@@ -11,9 +11,9 @@ pub async fn link_is_valid(
     purpose: TokenPurpose,
     token: &str,
 ) -> topcoat::Result<bool> {
-    let user_id =
+    let link =
         query_get_valid_user_token(purpose, &hash_secret(token), env.now(), env.db()).await?;
-    Ok(user_id.is_some())
+    Ok(link.is_some())
 }
 
 pub async fn link_payload(
@@ -21,10 +21,9 @@ pub async fn link_payload(
     purpose: TokenPurpose,
     token: &str,
 ) -> topcoat::Result<Option<String>> {
-    let found =
-        query_get_valid_user_token_payload(purpose, &hash_secret(token), env.now(), env.db())
-            .await?;
-    Ok(found.map(|token| token.payload))
+    let link =
+        query_get_valid_user_token(purpose, &hash_secret(token), env.now(), env.db()).await?;
+    Ok(link.and_then(|link| link.payload))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,10 +50,10 @@ pub(super) async fn link_holder(
     purpose: TokenPurpose,
     token: &str,
 ) -> Result<Option<User>, sqlx::Error> {
-    let user_id =
+    let link =
         query_get_valid_user_token(purpose, &hash_secret(token), env.now(), env.db()).await?;
-    match user_id {
-        Some(user_id) => query_get_user_by_id(user_id, env.db()).await,
+    match link {
+        Some(link) => query_get_user_by_id(link.user_id, env.db()).await,
         None => Ok(None),
     }
 }

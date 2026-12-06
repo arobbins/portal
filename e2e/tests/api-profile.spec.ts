@@ -1,4 +1,4 @@
-import { bearer, createToken, createTokenDialog, getMe } from "../support/api";
+import { bearer, closeTokenDialog, createToken, getMe } from "../support/api";
 import { createAccount } from "../support/flows";
 import { expect, test } from "../support/test";
 
@@ -8,7 +8,7 @@ test("a token with update access renames the user, and the app shows it", async 
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Api Renamer");
   const token = await createToken(page, "Renamer", "Read and update your profile (profile:write)");
-  await createTokenDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
 
   const response = await request.patch("/api/v1/me", {
     headers: bearer(token),

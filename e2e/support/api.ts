@@ -44,6 +44,12 @@ export async function createToken(
   return field.inputValue();
 }
 
+export async function closeTokenDialog(page: Page) {
+  await createTokenDialog(page).getByRole("button", { name: "Done" }).click();
+  await page.waitForURL(/\/account\/developer\?$/);
+  await expect(createTokenDialog(page)).toBeHidden();
+}
+
 export function bearer(token: string) {
   return { Authorization: `Bearer ${token}` };
 }

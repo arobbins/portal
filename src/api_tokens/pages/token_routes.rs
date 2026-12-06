@@ -17,13 +17,9 @@ use crate::api_tokens::actions::{
 };
 use crate::api_tokens::lifetime::TokenLifetime;
 use crate::api_tokens::token::RevealedToken;
-use crate::auth::reauth::{return_passkey_proof, take_passkey_proof};
+use crate::auth::pages::passkey_proof::with_passkey_proof;
 use crate::flash::{Flash, set_flash};
 use crate::web::{env, redisplay, session};
-
-pub(super) struct CreateTokenFailed {
-    pub problem: CreateTokenProblem,
-}
 
 pub(super) struct TokenCreated {
     pub token: RevealedToken,
@@ -38,7 +34,7 @@ pub async fn create_api_token_submit(cx: &Cx, Form(input): Form<CreateToken>) ->
         Ok(token) => Err(redisplay(page, TokenCreated { token })),
         Err(error) => {
             let problem = error.for_browser()?;
-            Err(redisplay(page, CreateTokenFailed { problem }))
+            Err(redisplay(page, problem))
         }
     }
 }
@@ -94,12 +90,8 @@ async fn create_token(
     caller: &Caller,
     input: &CreateToken,
 ) -> ActionResult<RevealedToken, CreateTokenProblem> {
-    let env = env(cx);
-    let session = session(cx)?;
-    let passkey = take_passkey_proof(&session, &caller.user, env.now()).await?;
-    let outcome = create_api_token(&env, caller, input, passkey).await?;
-    if outcome.is_err() {
-        return_passkey_proof(&session, passkey).await?;
-    }
-    Ok(outcome)
+    with_passkey_proof(cx, &caller.user, async |env, proof| {
+        create_api_token(env, caller, input, proof).await
+    })
+    .await
 }

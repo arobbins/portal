@@ -5,14 +5,13 @@ use topcoat::asset::AssetBundle;
 use super::*;
 use crate::admin::console::{Change, change_role};
 use crate::env::App;
+use crate::routes::{ADMIN_CONFIRM_PATH as CONFIRM_PAGE, ADMIN_USERS_PATH as USERS_PAGE};
 use crate::state_machines::testing::{Browser, assets, location};
 use crate::state_machines::{CellResult, failures, write_results};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
 mod walk;
 
-const USERS_PAGE: &str = "/admin/users";
-const CONFIRM_PAGE: &str = "/admin/confirm";
 const NEW_PASSWORD: &str = "another-strong-password";
 
 struct Admin {

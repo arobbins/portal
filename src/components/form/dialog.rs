@@ -18,6 +18,7 @@ pub struct DialogForm {
     pub error_field: Signal<String>,
     pub error_message: Signal<String>,
     pub is_submitting: Signal<bool>,
+    pub blank: Signal<String>,
     pub error_id: String,
 }
 
@@ -30,8 +31,15 @@ impl DialogForm {
             error_field: signal(cx, move || field),
             error_message: signal(cx, move || message),
             is_submitting: signal(cx, || false),
+            blank: signal(cx, String::new),
             error_id: format!("{modal_id}-error"),
         }
+    }
+}
+
+impl DialogForm {
+    pub fn input(&self, cx: &Cx, field: &str, draft: &Signal<String>) -> Attributes {
+        dialog_input(cx, self, field, &self.blank, draft)
     }
 }
 

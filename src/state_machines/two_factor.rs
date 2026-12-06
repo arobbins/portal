@@ -1,12 +1,16 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum TwoFactorState {
     Off,
     On,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum TwoFactorEvent {
     TurnOn,
     TurnOnWrongCode,
@@ -28,16 +32,9 @@ const RECOVERY_CODE: &str = "src/two_factor/actions/sign_in.rs:accepts_recovery_
 pub const TWO_FACTOR: Machine<TwoFactorState, TwoFactorEvent> = Machine {
     name: "Two-factor",
     summary: "Whether signing in with a password also needs a code from an authenticator app, and the recovery codes that stand in for it.",
-    states: &[S::Off, S::On],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::TurnOn,
-        E::TurnOnWrongCode,
-        E::TurnOnWrongPassword,
-        E::NewRecoveryCodes,
-        E::TurnOff,
-        E::TurnOffWrongPassword,
-    ],
+    events: E::VARIANTS,
     stored_in: &[
         "user_two_factor",
         "user_two_factor.*",
@@ -101,13 +98,6 @@ pub fn expect(from: TwoFactorState, event: TwoFactorEvent) -> Expect<TwoFactorSt
 }
 
 impl Labeled for TwoFactorState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Off => "off",
-            S::On => "on",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Off => "Off",
@@ -117,17 +107,6 @@ impl Labeled for TwoFactorState {
 }
 
 impl Labeled for TwoFactorEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::TurnOn => "turn_on",
-            E::TurnOnWrongCode => "turn_on_wrong_code",
-            E::TurnOnWrongPassword => "turn_on_wrong_password",
-            E::NewRecoveryCodes => "new_recovery_codes",
-            E::TurnOff => "turn_off",
-            E::TurnOffWrongPassword => "turn_off_wrong_password",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::TurnOn => "Turns on with the password and a code from the app",

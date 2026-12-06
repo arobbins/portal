@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum LogState {
     Nothing,
     Logged,
@@ -8,7 +11,8 @@ pub enum LogState {
     AccountGone,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum LogEvent {
     AdminActs,
     AdminChangesNothing,
@@ -24,16 +28,9 @@ use LogState as S;
 pub const ADMIN_LOG: Machine<LogState, LogEvent> = Machine {
     name: "Admin log",
     summary: "What the admin log holds about one account: an entry for every admin action and role change, kept forever, even after the account or the admin is deleted.",
-    states: &[S::Nothing, S::Logged, S::LoggedAdmin, S::AccountGone],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::AdminActs,
-        E::AdminChangesNothing,
-        E::ConsoleGrantsAdmin,
-        E::AdminDeletesAccount,
-        E::ActingAdminLeaves,
-        E::CleanupYearsLater,
-    ],
+    events: E::VARIANTS,
     stored_in: &["admin_log (row)", "admin_log.*"],
     rules: &[
         NEVER_EDITED,
@@ -72,15 +69,6 @@ pub fn expect(from: LogState, event: LogEvent) -> Expect<LogState> {
 }
 
 impl Labeled for LogState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Nothing => "nothing",
-            S::Logged => "logged",
-            S::LoggedAdmin => "logged_admin",
-            S::AccountGone => "account_gone",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Nothing => "Nothing logged",
@@ -92,17 +80,6 @@ impl Labeled for LogState {
 }
 
 impl Labeled for LogEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::AdminActs => "admin_acts",
-            E::AdminChangesNothing => "admin_changes_nothing",
-            E::ConsoleGrantsAdmin => "console_grants_admin",
-            E::AdminDeletesAccount => "admin_deletes_account",
-            E::ActingAdminLeaves => "acting_admin_leaves",
-            E::CleanupYearsLater => "cleanup_years_later",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::AdminActs => "An admin signs them out everywhere",

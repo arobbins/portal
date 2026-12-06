@@ -25,7 +25,7 @@ pub async fn home_page(cx: &Cx) -> Result<impl View> {
                 "A starting point for your next product: accounts, passkeys, API tokens and a documented JSON API, ready to build on."
             </p>
             <div class="p-home__actions">
-                button(href: Some(&register_href), "Create an account")
+                button(href: Some(&register_href), "Register")
                 button(
                     variant: ButtonVariant::Secondary,
                     href: Some(&login_href),

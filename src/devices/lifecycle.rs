@@ -17,7 +17,10 @@ use crate::user::model::User;
 pub const DEVICE_IDLE_LIMIT: Duration = Duration::days(1);
 const LAST_SEEN_PRECISION: Duration = Duration::minutes(5);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "snake_case")]
 pub enum SignInMethod {
     Password,
     Passkey,
@@ -27,12 +30,7 @@ pub enum SignInMethod {
 
 impl SignInMethod {
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Password => "password",
-            Self::Passkey => "passkey",
-            Self::PasswordReset => "password_reset",
-            Self::NewAccount => "new_account",
-        }
+        self.into()
     }
 }
 

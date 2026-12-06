@@ -67,12 +67,13 @@ pub async fn request_email_change(
         Err(problem) => return fail(problem),
     };
 
+    let may_email = env.limits().allow_email_to(&new_email).await?;
     let mut tx = env.db().begin().await?;
-    if env.limits().allow_email_to(&new_email).await? {
+    if may_email {
         let job = EmailChangeJob {
             user_id: caller.user.id,
             new_email,
-            session_version: Some(caller.user.session_version),
+            session_version: caller.user.session_version,
         };
         enqueue(&job, &mut *tx).await?;
     } else {
@@ -113,8 +114,7 @@ async fn check_request(
 pub struct EmailChangeJob {
     pub user_id: UserId,
     pub new_email: String,
-    #[serde(default)]
-    pub session_version: Option<i32>,
+    pub session_version: i32,
 }
 
 impl Job for EmailChangeJob {
@@ -122,11 +122,8 @@ impl Job for EmailChangeJob {
 
     async fn run(self, app: &App) -> Result<(), JobError> {
         let user = query_get_user_by_id(self.user_id, &app.db).await?;
-        let current = |user: &crate::user::model::User| {
-            self.session_version
-                .is_none_or(|version| version == user.session_version)
-        };
-        if !user.is_some_and(|user| user.is_active() && current(&user)) {
+        let version = self.session_version;
+        if !user.is_some_and(|user| user.is_active() && user.session_version == version) {
             return Ok(());
         }
         if query_get_user_by_email(&self.new_email, &app.db)

@@ -5,7 +5,7 @@ mod middleware;
 mod return_path;
 
 pub use context::{
-    app, config, env, globals, mark_toast_open, redisplay, session, set_response_cookie,
+    app, config, env, failure, globals, mark_toast_open, redisplay, session, set_response_cookie,
     toast_is_open,
 };
 pub use cookies::{CookieAttributes, cookie_header, read_cookie};

@@ -83,11 +83,12 @@ async fn resolve(env: &Env<'_>, stripe: &Stripe, event: &StripeEvent) -> StripeC
                     })
                 })
         }
-        EventKind::InvoicePaid { subscription } => Change::InvoicePaid {
+        EventKind::Invoice {
+            subscription,
+            outcome,
+        } => Change::Invoice {
             subscription: subscription.clone(),
-        },
-        EventKind::PaymentFailed { subscription } => Change::PaymentFailed {
-            subscription: subscription.clone(),
+            outcome: *outcome,
         },
         EventKind::Other => Change::Nothing,
     })
@@ -126,11 +127,11 @@ async fn plan_for(
     current: &SubscriptionPayload,
 ) -> StripeCall<Option<PlanRef>> {
     let stored = match query_get_subscription_plan(&current.id, env.db()).await? {
-        Some(plan) if plan.price_id == current.price_id => return Ok(Some(plan.into())),
+        Some(plan) if plan.price_id == current.price_id => return Ok(Some(plan)),
         stored => stored,
     };
     Ok(match find_price(stripe, &current.price_id).await? {
         Some(price) => Some(price.into()),
-        None => stored.map(PlanRef::from),
+        None => stored,
     })
 }

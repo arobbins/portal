@@ -96,13 +96,6 @@
   }
 }
 
-.a-form-input--code {
-  max-width: 12em;
-  font-size: var(--text-xl);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.35em;
-}
-
 .a-form-input:-webkit-autofill,
 .a-form-input:-webkit-autofill:hover,
 .a-form-input:-webkit-autofill:focus,

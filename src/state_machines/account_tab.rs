@@ -82,15 +82,17 @@ pub fn expect(from: TabState, event: TabEvent) -> Expect<TabState> {
     }
 }
 
-impl Labeled for TabState {
-    fn id(self) -> &'static str {
-        match self {
+impl From<TabState> for &'static str {
+    fn from(value: TabState) -> Self {
+        match value {
             S::Shows(page) => page_id(page),
             S::NotFound => "not_found",
             S::SignedOut => "signed_out",
         }
     }
+}
 
+impl Labeled for TabState {
     fn label(self) -> &'static str {
         match self {
             S::Shows(page) => page.heading(),
@@ -100,9 +102,9 @@ impl Labeled for TabState {
     }
 }
 
-impl Labeled for TabEvent {
-    fn id(self) -> &'static str {
-        match self {
+impl From<TabEvent> for &'static str {
+    fn from(value: TabEvent) -> Self {
+        match value {
             E::Open(P::Profile) => "open_profile",
             E::Open(P::SignIn) => "open_sign_in",
             E::Open(P::Devices) => "open_devices",
@@ -117,7 +119,9 @@ impl Labeled for TabEvent {
             E::SignOut => "sign_out",
         }
     }
+}
 
+impl Labeled for TabEvent {
     fn label(self) -> &'static str {
         match self {
             E::Open(P::Profile) => "Opens the Profile page's URL",

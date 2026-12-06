@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum RequestState {
     New,
     Pending,
@@ -11,7 +14,8 @@ pub enum RequestState {
     Gone,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum RequestEvent {
     Start,
     StartTooOften,
@@ -30,27 +34,9 @@ use RequestState as S;
 pub const AUTHORIZATION_REQUEST: Machine<RequestState, RequestEvent> = Machine {
     name: "Authorization request",
     summary: "One app's request to connect to an account: started by the app, approved or denied by the signed-in owner, and used once for its code.",
-    states: &[
-        S::New,
-        S::Pending,
-        S::Approved,
-        S::ApprovedIdle,
-        S::Dead,
-        S::DeadApproved,
-        S::Gone,
-    ],
+    states: S::VARIANTS,
     terminal: &[S::Gone],
-    events: &[
-        E::Start,
-        E::StartTooOften,
-        E::ReturnsAfterEightMinutes,
-        E::Approve,
-        E::ApproveAnotherRequest,
-        E::Deny,
-        E::ExchangeCode,
-        E::WaitElevenMinutes,
-        E::Cleanup,
-    ],
+    events: E::VARIANTS,
     stored_in: &[
         "oauth_requests (row)",
         "oauth_requests.status",
@@ -142,18 +128,6 @@ pub fn expect(from: RequestState, event: RequestEvent) -> Expect<RequestState> {
 }
 
 impl Labeled for RequestState {
-    fn id(self) -> &'static str {
-        match self {
-            S::New => "new",
-            S::Pending => "pending",
-            S::Approved => "approved",
-            S::ApprovedIdle => "approved_idle",
-            S::Dead => "dead",
-            S::DeadApproved => "dead_approved",
-            S::Gone => "gone",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::New => "Not started",
@@ -168,20 +142,6 @@ impl Labeled for RequestState {
 }
 
 impl Labeled for RequestEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Start => "start",
-            E::StartTooOften => "start_too_often",
-            E::ReturnsAfterEightMinutes => "returns_after_eight_minutes",
-            E::Approve => "approve",
-            E::ApproveAnotherRequest => "approve_another_request",
-            E::Deny => "deny",
-            E::ExchangeCode => "exchange_code",
-            E::WaitElevenMinutes => "wait_eleven_minutes",
-            E::Cleanup => "cleanup",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Start => "The app opens /oauth/authorize",

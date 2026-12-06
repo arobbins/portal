@@ -1,13 +1,17 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum DeliveryState {
     Ok,
     Bouncing,
     ReportedAsSpam,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum DeliveryEvent {
     HardBounce,
     SpamComplaint,
@@ -27,18 +31,9 @@ const MARK: &str = "src/deliverability/actions/webhook.rs:mark";
 pub const EMAIL_DELIVERY: Machine<DeliveryState, DeliveryEvent> = Machine {
     name: "Email delivery",
     summary: "Whether email still reaches an account's address: Postmark reports a hard bounce or a spam complaint; Try again or a new address clears it.",
-    states: &[S::Ok, S::Bouncing, S::ReportedAsSpam],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::HardBounce,
-        E::SpamComplaint,
-        E::SoftBounce,
-        E::Replayed,
-        E::Forged,
-        E::OtherAddressBounces,
-        E::TriesAgain,
-        E::ConfirmsNewAddress,
-    ],
+    events: E::VARIANTS,
     stored_in: &["email_deliverability", "email_deliverability.*"],
     rules: &[
         ONE_EVENT_PER_CHANGE,
@@ -90,14 +85,6 @@ pub fn expect(from: DeliveryState, event: DeliveryEvent) -> Expect<DeliveryState
 }
 
 impl Labeled for DeliveryState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Ok => "ok",
-            S::Bouncing => "bouncing",
-            S::ReportedAsSpam => "reported_as_spam",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Ok => "Ok",
@@ -108,19 +95,6 @@ impl Labeled for DeliveryState {
 }
 
 impl Labeled for DeliveryEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::HardBounce => "hard_bounce",
-            E::SpamComplaint => "spam_complaint",
-            E::SoftBounce => "soft_bounce",
-            E::Replayed => "replayed",
-            E::Forged => "forged",
-            E::OtherAddressBounces => "other_address_bounces",
-            E::TriesAgain => "tries_again",
-            E::ConfirmsNewAddress => "confirms_new_address",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::HardBounce => "Postmark reports a hard bounce",

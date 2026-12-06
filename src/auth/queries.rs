@@ -29,53 +29,20 @@ pub async fn query_insert_user_token(
     Ok(())
 }
 
+pub struct StoredLink {
+    pub user_id: UserId,
+    pub payload: Option<String>,
+}
+
 pub async fn query_get_valid_user_token(
     purpose: TokenPurpose,
     token_hash: &str,
     now: time::OffsetDateTime,
     db: impl PgExecutor<'_>,
-) -> Result<Option<UserId>, sqlx::Error> {
-    sqlx::query_scalar!(
-        r#"SELECT user_id AS "user_id: UserId" FROM user_tokens WHERE purpose = $1 AND token_hash = $2 AND expires_at > $3 AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL)"#,
-        purpose.as_str(),
-        token_hash,
-        now,
-    )
-    .fetch_optional(db)
-    .await
-}
-
-pub struct LinkPayload {
-    pub user_id: UserId,
-    pub payload: String,
-}
-
-pub async fn query_get_valid_user_token_payload(
-    purpose: TokenPurpose,
-    token_hash: &str,
-    now: time::OffsetDateTime,
-    db: impl PgExecutor<'_>,
-) -> Result<Option<LinkPayload>, sqlx::Error> {
+) -> Result<Option<StoredLink>, sqlx::Error> {
     sqlx::query_as!(
-        LinkPayload,
-        r#"SELECT user_id AS "user_id: UserId", payload AS "payload!" FROM user_tokens WHERE purpose = $1 AND token_hash = $2 AND expires_at > $3 AND payload IS NOT NULL AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL)"#,
-        purpose.as_str(),
-        token_hash,
-        now,
-    )
-    .fetch_optional(db)
-    .await
-}
-
-pub async fn query_consume_user_token_payload(
-    purpose: TokenPurpose,
-    token_hash: &str,
-    now: time::OffsetDateTime,
-    db: impl PgExecutor<'_>,
-) -> Result<Option<LinkPayload>, sqlx::Error> {
-    sqlx::query_as!(
-        LinkPayload,
-        r#"DELETE FROM user_tokens WHERE purpose = $1 AND token_hash = $2 AND expires_at > $3 AND payload IS NOT NULL AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL) RETURNING user_id AS "user_id: UserId", payload AS "payload!""#,
+        StoredLink,
+        r#"SELECT user_id AS "user_id: UserId", payload FROM user_tokens WHERE purpose = $1 AND token_hash = $2 AND expires_at > $3 AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL)"#,
         purpose.as_str(),
         token_hash,
         now,
@@ -89,9 +56,10 @@ pub async fn query_consume_user_token(
     token_hash: &str,
     now: time::OffsetDateTime,
     db: impl PgExecutor<'_>,
-) -> Result<Option<UserId>, sqlx::Error> {
-    sqlx::query_scalar!(
-        r#"DELETE FROM user_tokens WHERE purpose = $1 AND token_hash = $2 AND expires_at > $3 AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL) RETURNING user_id AS "user_id: UserId""#,
+) -> Result<Option<StoredLink>, sqlx::Error> {
+    sqlx::query_as!(
+        StoredLink,
+        r#"DELETE FROM user_tokens WHERE purpose = $1 AND token_hash = $2 AND expires_at > $3 AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL) RETURNING user_id AS "user_id: UserId", payload"#,
         purpose.as_str(),
         token_hash,
         now,

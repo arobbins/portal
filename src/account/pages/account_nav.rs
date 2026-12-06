@@ -6,18 +6,12 @@ use topcoat::{
 };
 
 use crate::account::area::AccountArea;
+use crate::account::pages::section_header::{SubPage, admin_pages, tab_pages};
 use crate::account::tabs::AccountTab;
 use crate::admin::pages::admin_unlock_dialog::{ADMIN_UNLOCK_MODAL, AdminUnlockDrafts};
-use crate::admin::sections::AdminSection;
 use crate::components::form::{DialogForm, LinkOpener, dialog_link_opener};
 use crate::components::icon::{IconName, icon};
 use crate::web::config;
-
-struct NavPage {
-    label: &'static str,
-    href: String,
-    current: bool,
-}
 
 struct NavSection {
     label: &'static str,
@@ -25,11 +19,11 @@ struct NavSection {
     icon: IconName,
     href: String,
     current: bool,
-    pages: Vec<NavPage>,
+    pages: Vec<SubPage>,
 }
 
 impl NavSection {
-    fn of(label: &'static str, icon: IconName, pages: Vec<NavPage>) -> Self {
+    fn of(label: &'static str, icon: IconName, pages: Vec<SubPage>) -> Self {
         let href = pages[0].href.clone();
         let active = pages.iter().any(|page| page.current);
         let single = pages.len() == 1;
@@ -44,32 +38,13 @@ impl NavSection {
     }
 }
 
-fn sections(cx: &Cx, active: AccountArea, is_admin: bool) -> Vec<NavSection> {
-    let mut sections: Vec<NavSection> = AccountTab::ALL
-        .into_iter()
-        .map(|tab| {
-            let pages = tab
-                .pages()
-                .iter()
-                .map(|page| NavPage {
-                    label: page.heading(),
-                    href: page.path(),
-                    current: active == AccountArea::Page(*page),
-                })
-                .collect();
-            NavSection::of(tab.heading(), tab_icon(tab), pages)
-        })
+fn sections(active: AccountArea, is_admin: bool) -> Vec<NavSection> {
+    let tabs = AccountTab::ALL.into_iter();
+    let mut sections: Vec<NavSection> = tabs
+        .map(|tab| NavSection::of(tab.heading(), tab_icon(tab), tab_pages(tab, active)))
         .collect();
     if is_admin {
-        let pages = AdminSection::ALL
-            .into_iter()
-            .map(|section| NavPage {
-                label: section.label(),
-                href: section.path(cx),
-                current: active == AccountArea::Admin(section),
-            })
-            .collect();
-        let mut admin = NavSection::of("Admin", IconName::UserSquare, pages);
+        let mut admin = NavSection::of("Admin", IconName::UserSquare, admin_pages(active));
         admin.admin = true;
         sections.push(admin);
     }
@@ -91,7 +66,7 @@ pub async fn account_nav(
     is_admin: bool,
     #[default] admin_unlock: Option<(&DialogForm, &AdminUnlockDrafts)>,
 ) -> Result<impl View> {
-    let sections = sections(cx, active, is_admin);
+    let sections = sections(active, is_admin);
     let external_links = external_links(cx);
 
     Ok(view! {
@@ -166,7 +141,7 @@ async fn nav_link(
             LinkOpener {
                 modal_id: ADMIN_UNLOCK_MODAL,
                 closes: None,
-                clear: [&drafts.blank, &drafts.password],
+                clear: [&form.blank, &drafts.password],
                 remember: Some((&drafts.next, href)),
             },
         )

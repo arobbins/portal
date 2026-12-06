@@ -16,6 +16,7 @@ use crate::action::{ActionProblem, Caller, ProblemSpec};
 use crate::api::problem::{ApiProblem, ApiResponse, REALM};
 use crate::api::scope::{ApiScope, TokenAudience};
 use crate::api_tokens::lifecycle::{find_grant, record_use};
+use crate::api_tokens::token::is_well_formed;
 use crate::env::Env;
 use crate::oauth::access::{app_caller, is_app_token, record_app_use};
 use crate::rate_limit::BAD_API_TOKEN_WINDOW_MINUTES;
@@ -111,7 +112,7 @@ async fn authenticate_header(
     let caller = match check_bearer(header, audience, env.db(), env.now()).await? {
         Ok(caller) => caller,
         Err(problem) => {
-            if problem == ApiAuthProblem::InvalidToken {
+            if is_guess(header) {
                 limits.record_failed_api_auth(env.ip).await?;
             }
             return Ok(Err(problem));
@@ -175,6 +176,14 @@ async fn check_bearer(
         .collect();
 
     Ok(Ok(Caller::api_token(Arc::new(user), grant.id, scopes)))
+}
+
+fn is_guess(header: Option<&HeaderValue>) -> bool {
+    match bearer_token(header) {
+        Bearer::Missing => false,
+        Bearer::Malformed => true,
+        Bearer::Token(raw) => !is_well_formed(raw) && !is_app_token(raw),
+    }
 }
 
 enum Bearer<'a> {
@@ -420,6 +429,32 @@ mod tests {
             Some(ApiAuthProblem::TooManyInvalidTokens)
         );
         assert!(call(&neighbour, &raw).await.is_ok());
+    }
+
+    #[sqlx::test]
+    async fn a_revoked_token_is_refused_but_never_counts_as_a_guess(db: PgPool) {
+        let user = active_user("revoked@example.test", &db).await;
+        let (expired, _, revoked_id) =
+            issue(&user, &["profile:read"], time::Duration::days(1), &db).await;
+        delete_token(&revoked_id, user.id, &db).await;
+        let (raw, _, _) = issue(&user, &["profile:read"], time::Duration::days(1), &db).await;
+        let app = crate::env::App::for_tests(db);
+        let env = app.env(Some("203.0.113.9".parse().unwrap()));
+        let call = async |raw: &str| {
+            let header = HeaderValue::from_str(&format!("Bearer {raw}")).unwrap();
+            authenticate_header(&env, Some(&header), TokenAudience::Api)
+                .await
+                .unwrap()
+        };
+
+        for _ in 0..=crate::rate_limit::BAD_API_TOKENS_PER_WINDOW {
+            assert_eq!(
+                call(&expired).await.err(),
+                Some(ApiAuthProblem::InvalidToken)
+            );
+        }
+
+        assert!(call(&raw).await.is_ok());
     }
 
     #[sqlx::test]

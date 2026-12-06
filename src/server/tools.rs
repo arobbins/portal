@@ -1,10 +1,15 @@
+use crate::api::registry::register_tools;
 use crate::api::tool::{Tool, public_tool, tool};
 use crate::billing::api::{GetBillingAction, ListPlansAction, StartCheckoutAction};
 use crate::feedback::api::SendFeedbackAction;
 use crate::preferences::api::{GetNewslettersAction, UpdateNewslettersAction};
 use crate::profile::api::{GetProfileAction, UpdateProfileAction};
 
-pub fn tools() -> Vec<Tool> {
+pub fn register() {
+    register_tools(tools);
+}
+
+fn tools() -> Vec<Tool> {
     vec![
         tool::<GetProfileAction>(),
         tool::<UpdateProfileAction>(),
@@ -15,8 +20,4 @@ pub fn tools() -> Vec<Tool> {
         tool::<GetBillingAction>(),
         tool::<StartCheckoutAction>(),
     ]
-}
-
-pub fn feedback_tool() -> Tool {
-    tool::<SendFeedbackAction>()
 }

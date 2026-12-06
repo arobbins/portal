@@ -7,15 +7,9 @@ use crate::billing::queries::{
     query_lock_customer_of_subscription, query_lock_subscription, query_update_subscription_status,
 };
 use crate::billing::subscription::SubscriptionStatus;
-use crate::billing::webhook::Snapshot;
+use crate::billing::webhook::{InvoiceOutcome, Snapshot};
 use crate::env::Env;
 use crate::user::events::{AccountEventKind, BillingEventKind};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum InvoiceOutcome {
-    Paid,
-    Failed,
-}
 
 fn status_after(
     outcome: InvoiceOutcome,

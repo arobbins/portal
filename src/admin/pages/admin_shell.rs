@@ -7,7 +7,7 @@ use topcoat::{
 
 use crate::account::area::AccountArea;
 use crate::account::pages::account_shell::account_shell;
-use crate::account::pages::section_header::{SubPage, section_header};
+use crate::account::pages::section_header::{admin_pages, section_header};
 use crate::admin::sections::AdminSection;
 use crate::user::model::User;
 
@@ -19,14 +19,7 @@ pub async fn admin_shell(
     #[default] child: Child<'_>,
 ) -> Result<impl View> {
     let display_name = signal(cx, || user.name.clone());
-    let pages: Vec<SubPage> = AdminSection::ALL
-        .into_iter()
-        .map(|item| SubPage {
-            label: item.label(),
-            href: item.path(cx),
-            current: item == section,
-        })
-        .collect();
+    let pages = admin_pages(AccountArea::Admin(section));
 
     Ok(view! {
         account_shell(

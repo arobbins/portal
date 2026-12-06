@@ -118,7 +118,20 @@ pub fn grants(scopes: &[ApiScope], needed: ApiScope) -> bool {
     scopes.iter().any(|scope| scope.implies(needed))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, sqlx::Type)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+    sqlx::Type,
+    strum::IntoStaticStr,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum TokenAudience {
     #[serde(rename = "api")]
@@ -132,16 +145,11 @@ impl TokenAudience {
     pub const DEFAULT: Self = Self::Api;
 
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Api => "api",
-            Self::Mcp => "mcp",
-        }
+        self.into()
     }
 
     pub fn from_str(value: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|audience| audience.as_str() == value)
+        value.parse().ok()
     }
 
     pub fn label(self) -> &'static str {

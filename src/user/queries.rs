@@ -79,7 +79,7 @@ pub async fn query_update_user_time_zone(
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE users SET time_zone = $1, updated_at = now() WHERE id = $2",
+        "UPDATE users SET time_zone = $1 WHERE id = $2",
         time_zone,
         user_id.get()
     )
@@ -95,7 +95,7 @@ pub async fn query_update_user_name(
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE users SET name = $1, updated_at = now() WHERE id = $2",
+        "UPDATE users SET name = $1 WHERE id = $2",
         name,
         user_id.get()
     )
@@ -191,7 +191,7 @@ pub async fn query_disable_user(
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE users SET disabled_at = $1, session_version = session_version + 1, updated_at = now() WHERE id = $2",
+        "UPDATE users SET disabled_at = $1, session_version = session_version + 1 WHERE id = $2",
         disabled_at,
         user_id.get(),
     )
@@ -206,7 +206,7 @@ pub async fn query_enable_user(
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE users SET disabled_at = NULL, updated_at = now() WHERE id = $1",
+        "UPDATE users SET disabled_at = NULL WHERE id = $1",
         user_id.get(),
     )
     .execute(db)
@@ -221,7 +221,7 @@ pub async fn query_set_role_by_email(
     db: impl PgExecutor<'_>,
 ) -> Result<Option<UserId>, sqlx::Error> {
     sqlx::query_scalar!(
-        r#"UPDATE users SET role = $1, admin_granted_at = CASE WHEN $1 = 'admin' THEN now() END, updated_at = now() WHERE email = $2 AND role <> $1 RETURNING id AS "id: UserId""#,
+        r#"UPDATE users SET role = $1, admin_granted_at = CASE WHEN $1 = 'admin' THEN now() END WHERE email = $2 AND role <> $1 RETURNING id AS "id: UserId""#,
         role as Role,
         email,
     )

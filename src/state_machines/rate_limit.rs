@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum LockState {
     Clear,
     OneFailure,
@@ -10,7 +13,8 @@ pub enum LockState {
     Locked,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum LockEvent {
     WrongPassword,
     RightPassword,
@@ -25,22 +29,9 @@ use LockState as S;
 pub const RATE_LIMIT: Machine<LockState, LockEvent> = Machine {
     name: "Rate limit",
     summary: "The sign-in lockout for one account from one IP address: wrong passwords build up over a sliding 15-minute window, and five lock it.",
-    states: &[
-        S::Clear,
-        S::OneFailure,
-        S::TwoFailures,
-        S::ThreeFailures,
-        S::Failing,
-        S::Locked,
-    ],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::WrongPassword,
-        E::RightPassword,
-        E::WindowPasses,
-        E::WrongFromAnotherIp,
-        E::WrongForAnotherAccount,
-    ],
+    events: E::VARIANTS,
     stored_in: &["rate_limit_hits (row)"],
     rules: &[
         LOCKED_EVEN_WITH_THE_RIGHT_PASSWORD,
@@ -122,17 +113,6 @@ pub fn expect(from: LockState, event: LockEvent) -> Expect<LockState> {
 }
 
 impl Labeled for LockState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Clear => "clear",
-            S::OneFailure => "one_failure",
-            S::TwoFailures => "two_failures",
-            S::ThreeFailures => "three_failures",
-            S::Failing => "failing",
-            S::Locked => "locked",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Clear => "No failures",
@@ -146,16 +126,6 @@ impl Labeled for LockState {
 }
 
 impl Labeled for LockEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::WrongPassword => "wrong_password",
-            E::RightPassword => "right_password",
-            E::WindowPasses => "window_passes",
-            E::WrongFromAnotherIp => "wrong_from_another_ip",
-            E::WrongForAnotherAccount => "wrong_for_another_account",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::WrongPassword => "A wrong password",

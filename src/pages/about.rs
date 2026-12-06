@@ -35,7 +35,7 @@ pub async fn about_page(cx: &Cx) -> Result<impl View> {
             <ul>
                 <li>"List one"</li>
                 <li>"List two"</li>
-                <li>"List threee"</li>
+                <li>"List three"</li>
             </ul>
         </section>
     })

@@ -12,13 +12,15 @@ use crate::env::Env;
 use crate::jobs::enqueue;
 use crate::mail::SendEmail;
 use crate::passkeys::emails::passkey_added_email;
+use crate::passkeys::prompt_grant::{passkey_prompt_granted, revoke_passkey_prompt};
 use crate::passkeys::queries::{NewPasskey, query_insert_passkey, query_list_passkeys};
-use crate::passkeys::session::PasskeySession;
+use crate::passkeys::webauthn::{REGISTRATION_STATE, store_ceremony, take_ceremony};
 use crate::passkeys::webauthn::{aaguid_from_attestation, provider_name};
 use crate::permission::Permission;
 use crate::secret::PublicIdKind;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::model::User;
+use tower_sessions::Session;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CeremonyProblem {
@@ -74,7 +76,7 @@ impl ActionProblem for StartRegistrationProblem {
 
 pub async fn start_passkey_registration(
     env: &Env<'_>,
-    session: &impl PasskeySession,
+    session: &Session,
     caller: &Caller,
     input: &StartRegistration,
 ) -> ActionResult<Value, StartRegistrationProblem> {
@@ -91,7 +93,7 @@ pub async fn start_passkey_registration(
 
 async fn confirm_identity(
     env: &Env<'_>,
-    session: &impl PasskeySession,
+    session: &Session,
     user: &User,
     input: &StartRegistration,
 ) -> Outcome<(), StartRegistrationProblem> {
@@ -108,17 +110,13 @@ async fn confirm_identity(
             CurrentPasswordProblem::TooManyAttempts,
         ));
     }
-    if !session.prompt_granted(user, env.now()).await? {
+    if !passkey_prompt_granted(session, user, env.now()).await? {
         return fail(StartRegistrationProblem::SetupExpired);
     }
     Ok(Ok(()))
 }
 
-async fn begin_ceremony(
-    env: &Env<'_>,
-    session: &impl PasskeySession,
-    user: &User,
-) -> topcoat::Result<Value> {
+async fn begin_ceremony(env: &Env<'_>, session: &Session, user: &User) -> topcoat::Result<Value> {
     let existing: Vec<CredentialID> = query_list_passkeys(user.id, env.db())
         .await?
         .iter()
@@ -133,19 +131,19 @@ async fn begin_ceremony(
         selection.resident_key = Some(ResidentKeyRequirement::Required);
         selection.require_resident_key = true;
     }
-    session.store_registration(state, env.now()).await?;
+    store_ceremony(session, REGISTRATION_STATE, state, env.now()).await?;
 
     serde_json::to_value(options).map_err(|error| Error::msg(error.to_string()))
 }
 
 pub async fn finish_passkey_registration(
     env: &Env<'_>,
-    session: &impl PasskeySession,
+    session: &Session,
     caller: &Caller,
     credential: &RegisterPublicKeyCredential,
 ) -> ActionResult<(), CeremonyProblem> {
     authorize!(caller.require(Permission::ManagePasskeys));
-    let Some(state) = session.take_registration(env.now()).await? else {
+    let Some(state) = take_ceremony(session, REGISTRATION_STATE, env.now()).await? else {
         return fail(CeremonyProblem::Expired);
     };
     let Ok(passkey) = env
@@ -157,8 +155,8 @@ pub async fn finish_passkey_registration(
     };
 
     let aaguid = aaguid_from_attestation(credential.response.attestation_object.as_ref());
-    save_passkey(env, caller, &passkey, provider_name(aaguid), aaguid).await?;
-    session.revoke_prompt().await?;
+    save_passkey(env, caller, &passkey, provider_name(aaguid)).await?;
+    revoke_passkey_prompt(session).await?;
 
     Ok(Ok(()))
 }
@@ -168,7 +166,6 @@ async fn save_passkey(
     caller: &Caller,
     passkey: &Passkey,
     name: &str,
-    aaguid: Option<uuid::Uuid>,
 ) -> topcoat::Result<()> {
     let details = Credential::from(passkey.clone());
     let public_id = PublicIdKind::Passkey.generate();
@@ -177,7 +174,6 @@ async fn save_passkey(
         public_id: &public_id,
         passkey,
         name,
-        aaguid,
         backup_eligible: details.backup_eligible,
         backed_up: details.backup_state,
     };

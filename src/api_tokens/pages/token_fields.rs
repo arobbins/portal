@@ -12,7 +12,6 @@ use crate::components::form::{Choice, select_field};
 const DEFAULT_ACCESS: ApiScope = ApiScope::ProfileRead;
 
 pub(super) struct TokenDrafts {
-    pub blank: Signal<String>,
     pub name: Signal<String>,
     pub access: Signal<String>,
     pub lifetime: Signal<String>,
@@ -24,7 +23,6 @@ pub(super) struct TokenDrafts {
 impl TokenDrafts {
     pub fn new(cx: &Cx) -> Self {
         Self {
-            blank: signal(cx, String::new),
             name: signal(cx, String::new),
             access: signal(cx, || DEFAULT_ACCESS.as_str().to_string()),
             lifetime: signal(cx, || TokenLifetime::DEFAULT.value().to_string()),

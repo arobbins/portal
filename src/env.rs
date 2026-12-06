@@ -95,6 +95,16 @@ pub fn is_within(stamped_at: i64, now: OffsetDateTime, window: time::Duration) -
 }
 
 #[cfg(test)]
+pub async fn one_connection_pool(db: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*db.connect_options()).clone())
+        .await
+        .unwrap()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

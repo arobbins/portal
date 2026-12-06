@@ -3,6 +3,7 @@ use std::convert::Infallible;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use sqlx::PgConnection;
 
 use crate::action::{ActionResult, Caller, authorize};
 use crate::env::Env;
@@ -54,24 +55,32 @@ pub async fn update_notifications(
     let topic = NotificationTopic::SignInAlerts;
 
     let mut tx = env.db().begin().await?;
-    if input.sign_in_alerts {
-        query_delete_opt_out(caller.user.id, topic, &mut *tx).await?;
-    } else {
-        query_insert_opt_out(caller.user.id, topic, &mut *tx).await?;
-    }
-    record_event(
-        env,
-        &EventSource::of(caller),
-        AccountEventKind::NotificationsUpdated,
-        json!({ "sign_in_alerts": input.sign_in_alerts }),
-        &mut *tx,
-    )
-    .await?;
+    let source = EventSource::of(caller);
+    set_topic(env, &source, topic, input.sign_in_alerts, &mut tx).await?;
     tx.commit().await?;
 
     Ok(Ok(NotificationSettings {
         sign_in_alerts: input.sign_in_alerts,
     }))
+}
+
+pub(super) async fn set_topic(
+    env: &Env<'_>,
+    source: &EventSource,
+    topic: NotificationTopic,
+    on: bool,
+    tx: &mut PgConnection,
+) -> topcoat::Result<bool> {
+    let changed = if on {
+        query_delete_opt_out(source.user_id, topic, &mut *tx).await?
+    } else {
+        query_insert_opt_out(source.user_id, topic, &mut *tx).await?
+    };
+    if changed {
+        let kind = AccountEventKind::NotificationsUpdated;
+        record_event(env, source, kind, json!({ topic.as_str(): on }), &mut *tx).await?;
+    }
+    Ok(changed)
 }
 
 #[cfg(test)]
@@ -82,7 +91,7 @@ mod tests {
     use sqlx::PgPool;
 
     #[sqlx::test]
-    async fn sign_in_alerts_are_on_until_turned_off_and_each_change_is_logged(db: PgPool) {
+    async fn sign_in_alerts_are_on_until_turned_off_and_only_a_change_is_logged(db: PgPool) {
         let app = App::for_tests(db.clone());
         let env = app.env(None);
         let user = active_user("alerts@example.test", &db).await;
@@ -117,7 +126,7 @@ mod tests {
         .fetch_one(&db)
         .await
         .unwrap();
-        assert_eq!(logged, 3);
+        assert_eq!(logged, 2);
     }
 
     #[test]

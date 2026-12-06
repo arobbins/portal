@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE users SET session_version = session_version + 1, updated_at = now() WHERE id = $1 AND session_version = $2 RETURNING id AS \"id: UserId\", name, email, password, role AS \"role: Role\", verified_at, session_version, webauthn_id, public_id, disabled_at, admin_granted_at, time_zone",
+  "query": "UPDATE users SET session_version = session_version + 1 WHERE id = $1 AND session_version = $2 RETURNING id AS \"id: UserId\", name, email, password, role AS \"role: Role\", verified_at, session_version, webauthn_id, public_id, disabled_at, admin_granted_at, time_zone",
   "describe": {
     "columns": [
       {
@@ -85,5 +85,5 @@
       true
     ]
   },
-  "hash": "5a78a2fac924d8feeac7a2936c0c6fdbcb13070d06f27446f53d0de137e4c29f"
+  "hash": "334ea32e55b6bc594267a26c2dece44c914a4f20bfa812d455444eab1e6a20dc"
 }

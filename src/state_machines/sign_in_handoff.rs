@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum HandoffState {
     SignedOut,
     ChoseCheckout,
@@ -9,7 +12,8 @@ pub enum HandoffState {
     AwaitingPayment,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum HandoffEvent {
     OpensSignInWithPrice,
     OpensAppRequest,
@@ -27,24 +31,9 @@ use HandoffState as S;
 pub const SIGN_IN_HANDOFF: Machine<HandoffState, HandoffEvent> = Machine {
     name: "Sign-in hand-off",
     summary: "Where a browser goes after signing in when it came to pay for a plan or to connect an app, and the Plan card's wait for the payment to arrive.",
-    states: &[
-        S::SignedOut,
-        S::ChoseCheckout,
-        S::ChoseAuthorize,
-        S::SignedIn,
-        S::AwaitingPayment,
-    ],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::OpensSignInWithPrice,
-        E::OpensAppRequest,
-        E::SignsIn,
-        E::RegistersAndConfirms,
-        E::WaitsAnHour,
-        E::ReturnsFromCheckout,
-        E::SubscriptionArrives,
-        E::SignsOut,
-    ],
+    events: E::VARIANTS,
     stored_in: &["session:AFTER_SIGN_IN", "session:CHECKOUT_PENDING"],
     rules: &[GOES_WHERE_CHOSEN, NOTICE_ONLY_WHILE_AWAITING],
     writers: &[
@@ -100,16 +89,6 @@ pub fn expect(from: HandoffState, event: HandoffEvent) -> Expect<HandoffState> {
 }
 
 impl Labeled for HandoffState {
-    fn id(self) -> &'static str {
-        match self {
-            S::SignedOut => "signed_out",
-            S::ChoseCheckout => "chose_checkout",
-            S::ChoseAuthorize => "chose_authorize",
-            S::SignedIn => "signed_in",
-            S::AwaitingPayment => "awaiting_payment",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::SignedOut => "Signed out, nothing chosen",
@@ -122,19 +101,6 @@ impl Labeled for HandoffState {
 }
 
 impl Labeled for HandoffEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::OpensSignInWithPrice => "opens_sign_in_with_price",
-            E::OpensAppRequest => "opens_app_request",
-            E::SignsIn => "signs_in",
-            E::RegistersAndConfirms => "registers_and_confirms",
-            E::WaitsAnHour => "waits_an_hour",
-            E::ReturnsFromCheckout => "returns_from_checkout",
-            E::SubscriptionArrives => "subscription_arrives",
-            E::SignsOut => "signs_out",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::OpensSignInWithPrice => "Opens /login?price=",

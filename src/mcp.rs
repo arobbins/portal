@@ -11,11 +11,12 @@ use crate::api::auth::{ApiAuthProblem, authenticate};
 use crate::api::body::{MAX_JSON_BODY, read_json};
 use crate::api::openapi::without_meta;
 use crate::api::problem::{no_store, or_internal_error};
+use crate::api::registry::{FEEDBACK_TOOL_ID, tools};
 use crate::api::scope::TokenAudience;
+use crate::api::tool::tool_name;
 use crate::api::tool::{Tool, ToolOutcome};
 use crate::env::Env;
 use crate::routes::PROTECTED_RESOURCE_METADATA_PATH;
-use crate::server::tools::{feedback_tool, tools};
 use crate::site::SITE_NAME;
 use crate::web::env;
 use rpc::{McpResponse, RpcError, from_api, internal_error, rpc_error, rpc_result};
@@ -113,7 +114,7 @@ fn initialize(params: &Value) -> Value {
         "serverInfo": { "name": SITE_NAME, "version": env!("CARGO_PKG_VERSION") },
         "instructions": format!(
             "Tools act on the account that owns the token, within the token's scopes. Errors come back as problem JSON with a stable `code` and a `detail` that says how to fix the call. If a tool, its schema or an error got in your way, call `{}` to tell the people who run this API; they use it to fix the API and its docs.",
-            feedback_tool().name()
+            tool_name(FEEDBACK_TOOL_ID)
         ),
     })
 }
@@ -298,7 +299,7 @@ mod tests {
     fn every_tool_has_an_object_input_schema() {
         for tool in tools() {
             assert_eq!(
-                describe(&tool)["inputSchema"]["type"],
+                describe(tool)["inputSchema"]["type"],
                 "object",
                 "{}",
                 tool.name()

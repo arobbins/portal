@@ -56,7 +56,7 @@ async fn refund_latest_invoice(stripe: &Stripe, subscription: &str) -> Result<()
     let Some(paid_with) = paid_with(invoice) else {
         return Err(JobError::new("the invoice has no payment to refund"));
     };
-    let form = [(paid_with.field(), paid_with.id())];
+    let form = [(paid_with.0, paid_with.1.as_str())];
     let key = format!("refund-{subscription}");
     let request = Request::post("/v1/refunds", &form).idempotent(Some(&key));
     match stripe.send(request).await {
@@ -66,35 +66,15 @@ async fn refund_latest_invoice(stripe: &Stripe, subscription: &str) -> Result<()
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum RefundFrom {
-    PaymentIntent(String),
-    Charge(String),
+const REFUNDABLE: [&str; 2] = ["payment_intent", "charge"];
+
+fn refund_source(source: &Value) -> Option<(&'static str, String)> {
+    REFUNDABLE
+        .into_iter()
+        .find_map(|field| Some((field, expandable_id(&source[field])?.to_string())))
 }
 
-impl RefundFrom {
-    fn field(&self) -> &'static str {
-        match self {
-            Self::PaymentIntent(_) => "payment_intent",
-            Self::Charge(_) => "charge",
-        }
-    }
-
-    fn id(&self) -> &str {
-        match self {
-            Self::PaymentIntent(id) | Self::Charge(id) => id,
-        }
-    }
-
-    fn in_source(source: &Value) -> Option<Self> {
-        let id = |field: &str| expandable_id(&source[field]).map(str::to_string);
-        id("payment_intent")
-            .map(Self::PaymentIntent)
-            .or_else(|| id("charge").map(Self::Charge))
-    }
-}
-
-fn paid_with(invoice: &Value) -> Option<RefundFrom> {
+fn paid_with(invoice: &Value) -> Option<(&'static str, String)> {
     let payments = invoice["payments"]["data"].as_array().into_iter().flatten();
     let paid = payments
         .filter(|payment| {
@@ -103,8 +83,7 @@ fn paid_with(invoice: &Value) -> Option<RefundFrom> {
                 .is_none_or(|status| status == "paid")
         })
         .map(|payment| &payment["payment"]);
-    paid.chain(std::iter::once(invoice))
-        .find_map(RefundFrom::in_source)
+    paid.chain(std::iter::once(invoice)).find_map(refund_source)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,7 +143,7 @@ mod tests {
         ] } });
         assert_eq!(
             paid_with(&invoice),
-            Some(RefundFrom::PaymentIntent("pi_1".to_string()))
+            Some(("payment_intent", "pi_1".to_string()))
         );
     }
 
@@ -174,10 +153,7 @@ mod tests {
             { "status": "open", "payment": { "payment_intent": "pi_open" } },
             { "status": "paid", "payment": { "charge": { "id": "ch_2" } } }
         ] } });
-        assert_eq!(
-            paid_with(&invoice),
-            Some(RefundFrom::Charge("ch_2".to_string()))
-        );
+        assert_eq!(paid_with(&invoice), Some(("charge", "ch_2".to_string())));
     }
 
     #[test]
@@ -187,7 +163,7 @@ mod tests {
         ] } });
         assert_eq!(
             paid_with(&invoice),
-            Some(RefundFrom::PaymentIntent("pi_3".to_string()))
+            Some(("payment_intent", "pi_3".to_string()))
         );
     }
 
@@ -196,11 +172,11 @@ mod tests {
         let invoice = json!({ "payment_intent": { "id": "pi_4" } });
         assert_eq!(
             paid_with(&invoice),
-            Some(RefundFrom::PaymentIntent("pi_4".to_string()))
+            Some(("payment_intent", "pi_4".to_string()))
         );
         assert_eq!(
             paid_with(&json!({ "charge": "ch_5" })),
-            Some(RefundFrom::Charge("ch_5".to_string()))
+            Some(("charge", "ch_5".to_string()))
         );
     }
 
@@ -210,7 +186,5 @@ mod tests {
             { "status": "open", "payment": { "payment_intent": "pi_open" } }
         ] } });
         assert_eq!(paid_with(&invoice), None);
-        let refund = RefundFrom::Charge("ch_6".to_string());
-        assert_eq!((refund.field(), refund.id()), ("charge", "ch_6"));
     }
 }

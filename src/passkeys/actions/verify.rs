@@ -6,14 +6,16 @@ use super::registration::CeremonyProblem;
 use crate::action::{
     ActionProblem, ActionResult, Caller, ProblemSpec, TooManyAttempts, authorize, fail,
 };
+use crate::auth::reauth::grant_passkey_reauth;
 use crate::env::Env;
 use crate::ids::UserId;
 use crate::passkeys::queries::{
     query_get_passkey_by_credential, query_list_passkeys, query_record_passkey_use,
     query_user_has_passkey,
 };
-use crate::passkeys::session::VerificationSession;
+use crate::passkeys::webauthn::{VERIFICATION_STATE, store_ceremony, take_ceremony};
 use crate::permission::Permission;
+use tower_sessions::Session;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerifyPasskeyProblem {
@@ -42,7 +44,7 @@ pub async fn has_passkey(env: &Env<'_>, user_id: UserId) -> Result<bool, sqlx::E
 
 pub async fn start_passkey_verification(
     env: &Env<'_>,
-    session: &impl VerificationSession,
+    session: &Session,
     caller: &Caller,
 ) -> ActionResult<Value, VerifyPasskeyProblem> {
     authorize!(caller.require(Permission::ConfirmIdentity));
@@ -62,7 +64,7 @@ pub async fn start_passkey_verification(
         .webauthn
         .start_passkey_authentication(&passkeys)
         .map_err(|e| Error::msg(e.to_string()))?;
-    session.store_verification(state, env.now()).await?;
+    store_ceremony(session, VERIFICATION_STATE, state, env.now()).await?;
 
     Ok(Ok(
         json!({ "options": options, "origin": env.app.config.origin() }),
@@ -71,7 +73,7 @@ pub async fn start_passkey_verification(
 
 pub async fn finish_passkey_verification(
     env: &Env<'_>,
-    session: &impl VerificationSession,
+    session: &Session,
     caller: &Caller,
     credential: &PublicKeyCredential,
 ) -> ActionResult<(), VerifyPasskeyProblem> {
@@ -83,7 +85,7 @@ pub async fn finish_passkey_verification(
     {
         return fail(VerifyPasskeyProblem::TooManyAttempts);
     }
-    let Some(state) = session.take_verification(env.now()).await? else {
+    let Some(state) = take_ceremony(session, VERIFICATION_STATE, env.now()).await? else {
         return fail(VerifyPasskeyProblem::Ceremony(CeremonyProblem::Expired));
     };
     let not_verified = VerifyPasskeyProblem::Ceremony(CeremonyProblem::NotVerified);
@@ -100,7 +102,7 @@ pub async fn finish_passkey_verification(
     let mut passkey: Passkey = stored.passkey.0;
     passkey.update_credential(&result);
     query_record_passkey_use(stored.id, &passkey, result.backup_state(), env.db()).await?;
-    session.grant_reauth(user, env.now()).await?;
+    grant_passkey_reauth(session, user, env.now()).await?;
     Ok(Ok(()))
 }
 

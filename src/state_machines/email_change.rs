@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum ChangeState {
     Unchanged,
     Pending,
@@ -9,7 +12,8 @@ pub enum ChangeState {
     Disabled,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum ChangeEvent {
     Request,
     RequestTakenAddress,
@@ -28,25 +32,9 @@ use ChangeState as S;
 pub const EMAIL_CHANGE: Machine<ChangeState, ChangeEvent> = Machine {
     name: "Email change",
     summary: "Moving an account to a new email address: asked for with the password, confirmed from a link sent to the new address.",
-    states: &[
-        S::Unchanged,
-        S::Pending,
-        S::PendingTaken,
-        S::Changed,
-        S::Disabled,
-    ],
+    states: S::VARIANTS,
     terminal: &[S::Disabled],
-    events: &[
-        E::Request,
-        E::RequestTakenAddress,
-        E::OpenLink,
-        E::Confirm,
-        E::AddressTakenFirst,
-        E::LinkExpires,
-        E::ChangePassword,
-        E::PasswordReset,
-        E::AdminDisables,
-    ],
+    events: E::VARIANTS,
     stored_in: &["users.email", "user_tokens (row)"],
     rules: &[
         OPENING_KEEPS_THE_LINK,
@@ -58,11 +46,15 @@ pub const EMAIL_CHANGE: Machine<ChangeState, ChangeEvent> = Machine {
     writers: &[
         writer(SWITCH, "query_update_user_email", &[E::Confirm]),
         writer(SWITCH, "query_delete_user_tokens", &[E::Confirm]),
-        writer(CONFIRM, "query_consume_user_token_payload", &[E::Confirm]),
+        writer(CONFIRM, "query_consume_user_token", &[E::Confirm]),
         writer(REPLACE, "query_insert_user_token", &[E::Request]),
         writer(REPLACE, "query_delete_user_tokens", &[E::Request]),
         writer(CHANGE, "query_delete_user_tokens", &[E::ChangePassword]),
-        writer(RESET, "query_delete_user_tokens", &[E::PasswordReset]),
+        writer(
+            RESET,
+            "query_delete_user_tokens",
+            &[E::ChangePassword, E::PasswordReset],
+        ),
         writer(RESET_LINK, "query_consume_user_token", &[E::PasswordReset]),
         writer(RESET_LINK, "query_delete_user_tokens", &[E::PasswordReset]),
         writer(DISABLE, "query_delete_all_user_tokens", &[E::AdminDisables]),
@@ -74,7 +66,7 @@ const SWITCH: &str = "src/auth/actions/confirm_email.rs:switch_email";
 const CONFIRM: &str = "src/auth/actions/confirm_email.rs:confirm_email_change";
 const REPLACE: &str = "src/auth/links.rs:replace_user_token";
 const CHANGE: &str = "src/auth/actions/change_password.rs:change_password";
-const RESET: &str = "src/auth/actions/link_password.rs:revoke_access";
+const RESET: &str = "src/auth/actions/change_password.rs:after_password_change";
 const RESET_LINK: &str = "src/auth/actions/link_password.rs:consume_link";
 const DISABLE: &str = "src/auth/links.rs:delete_every_link";
 const CLEANUP: &str = "src/auth/links.rs:delete_stale_sign_ups";
@@ -115,16 +107,6 @@ pub fn expect(from: ChangeState, event: ChangeEvent) -> Expect<ChangeState> {
 }
 
 impl Labeled for ChangeState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Unchanged => "unchanged",
-            S::Pending => "pending",
-            S::PendingTaken => "pending_taken",
-            S::Changed => "changed",
-            S::Disabled => "disabled",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Unchanged => "No change asked for",
@@ -137,20 +119,6 @@ impl Labeled for ChangeState {
 }
 
 impl Labeled for ChangeEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Request => "request",
-            E::RequestTakenAddress => "request_taken_address",
-            E::OpenLink => "open_link",
-            E::Confirm => "confirm",
-            E::AddressTakenFirst => "address_taken_first",
-            E::LinkExpires => "link_expires",
-            E::ChangePassword => "change_password",
-            E::PasswordReset => "password_reset",
-            E::AdminDisables => "admin_disables",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Request => "Asks to move to a free address",

@@ -13,7 +13,7 @@ use topcoat::{
 use crate::account::area::AccountArea;
 use crate::account::pages::account_shell::account_shell;
 use crate::account::pages::devices_page::devices_page;
-use crate::account::pages::section_header::{SubPage, section_header};
+use crate::account::pages::section_header::{section_header, tab_pages};
 use crate::account::pages::sign_in_page::sign_in_page;
 use crate::account::tabs::{AccountPage, AccountTab};
 use crate::api_tokens::pages::developer_tab::developer_tab;
@@ -38,15 +38,7 @@ pub async fn account_page(cx: &Cx) -> Result<impl View> {
 
 #[page(
     "/account/{tab}",
-    with(Metadata::from_fn(
-        async |cx| {
-            let title = AccountPage::from_slugs(tab(cx), None).map_or(
-                "Account",
-                AccountPage::heading,
-            );
-            Ok(Metadata::new().title(page_title(title)))
-        },
-    ))
+    with(Metadata::from_fn(async |cx| Ok(account_title(tab(cx), None))))
 )]
 pub async fn account_tab_page(cx: &Cx) -> Result<impl View> {
     let user = require_user(cx)?;
@@ -63,15 +55,7 @@ pub async fn account_tab_page(cx: &Cx) -> Result<impl View> {
 
 #[page(
     "/account/{tab}/{sub}",
-    with(Metadata::from_fn(
-        async |cx| {
-            let title = AccountPage::from_slugs(tab(cx), Some(sub(cx))).map_or(
-                "Account",
-                AccountPage::heading,
-            );
-            Ok(Metadata::new().title(page_title(title)))
-        },
-    ))
+    with(Metadata::from_fn(async |cx| Ok(account_title(tab(cx), Some(sub(cx))))))
 )]
 pub async fn account_sub_page(cx: &Cx) -> Result<impl View> {
     let user = require_user(cx)?;
@@ -82,19 +66,16 @@ pub async fn account_sub_page(cx: &Cx) -> Result<impl View> {
     Ok(view! { account_layout(user: user.as_ref(), page: page) })
 }
 
+fn account_title(tab: &str, sub: Option<&str>) -> Metadata {
+    let page = AccountPage::from_slugs(tab, sub);
+    Metadata::new().title(page_title(page.map_or("Account", AccountPage::heading)))
+}
+
 #[component]
 async fn account_layout(cx: &Cx, user: &User, page: AccountPage) -> Result<impl View> {
     let display_name = signal(cx, || user.name.clone());
     let section = page.tab();
-    let pages: Vec<SubPage> = section
-        .pages()
-        .iter()
-        .map(|candidate| SubPage {
-            label: candidate.heading(),
-            href: candidate.path(),
-            current: *candidate == page,
-        })
-        .collect();
+    let pages = tab_pages(section, AccountArea::Page(page));
 
     Ok(view! {
         account_shell(

@@ -1,13 +1,17 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum SignedInState {
     SignedOut,
     SignedIn,
     AccountDisabled,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum SignedInEvent {
     SignIn,
     SignInWrongPassword,
@@ -29,22 +33,9 @@ use SignedInState as S;
 pub const SIGNED_IN: Machine<SignedInState, SignedInEvent> = Machine {
     name: "Signed in",
     summary: "Whether this browser is signed in, while the same person is also signed in on another device.",
-    states: &[S::SignedOut, S::SignedIn, S::AccountDisabled],
+    states: S::VARIANTS,
     terminal: &[S::AccountDisabled],
-    events: &[
-        E::SignIn,
-        E::SignInWrongPassword,
-        E::SignOut,
-        E::ChangePassword,
-        E::OtherChangesPassword,
-        E::OtherSignsThisOut,
-        E::OtherSignsOutOthers,
-        E::PasswordReset,
-        E::EmailChangeConfirmed,
-        E::AdminSignsOutEverywhere,
-        E::AdminDisables,
-        E::IdleADay,
-    ],
+    events: E::VARIANTS,
     stored_in: &[
         "user_devices (row)",
         "session:SESSION_AUTH",
@@ -173,14 +164,6 @@ pub fn other_device_stays(event: SignedInEvent) -> bool {
 }
 
 impl Labeled for SignedInState {
-    fn id(self) -> &'static str {
-        match self {
-            S::SignedOut => "signed_out",
-            S::SignedIn => "signed_in",
-            S::AccountDisabled => "account_disabled",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::SignedOut => "Signed out",
@@ -191,23 +174,6 @@ impl Labeled for SignedInState {
 }
 
 impl Labeled for SignedInEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::SignIn => "sign_in",
-            E::SignInWrongPassword => "sign_in_wrong_password",
-            E::SignOut => "sign_out",
-            E::ChangePassword => "change_password",
-            E::OtherChangesPassword => "other_changes_password",
-            E::OtherSignsThisOut => "other_signs_this_out",
-            E::OtherSignsOutOthers => "other_signs_out_others",
-            E::PasswordReset => "password_reset",
-            E::EmailChangeConfirmed => "email_change_confirmed",
-            E::AdminSignsOutEverywhere => "admin_signs_out_everywhere",
-            E::AdminDisables => "admin_disables",
-            E::IdleADay => "idle_a_day",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::SignIn => "Signs in with the password",

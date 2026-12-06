@@ -1,3 +1,5 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine};
 use crate::account::tabs::{AccountPage, AccountSection};
 
@@ -7,7 +9,8 @@ pub enum SectionState {
     OnPage(AccountPage),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum SectionEvent {
     OpenItsPath,
 }
@@ -55,7 +58,7 @@ pub const ACCOUNT_TAB_SECTIONS: Machine<SectionState, SectionEvent> = Machine {
         OnPage(P::TimeZone),
         OnPage(P::Developer),
     ],
-    events: &[E::OpenItsPath],
+    events: E::VARIANTS,
     stored_in: &[],
     rules: &[LANDS_AT_ITS_ANCHOR, ONE_HOME_EACH],
     writers: &[],
@@ -100,14 +103,16 @@ pub fn page_id(page: AccountPage) -> &'static str {
     }
 }
 
-impl Labeled for SectionState {
-    fn id(self) -> &'static str {
-        match self {
+impl From<SectionState> for &'static str {
+    fn from(value: SectionState) -> Self {
+        match value {
             Section(section) => section.anchor(),
             OnPage(page) => page_id(page),
         }
     }
+}
 
+impl Labeled for SectionState {
     fn label(self) -> &'static str {
         match self {
             Section(section) => section.label(),
@@ -117,12 +122,6 @@ impl Labeled for SectionState {
 }
 
 impl Labeled for SectionEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::OpenItsPath => "open_its_path",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::OpenItsPath => "Opens its path directly",

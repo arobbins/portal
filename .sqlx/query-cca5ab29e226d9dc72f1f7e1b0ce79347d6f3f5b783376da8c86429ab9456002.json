@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE users SET name = $1, updated_at = now() WHERE id = $2",
+  "query": "UPDATE users SET time_zone = $1 WHERE id = $2",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "341b4a63e3214d88ae265a93758782ab69dba5a53606411b998ab47160dc3b20"
+  "hash": "cca5ab29e226d9dc72f1f7e1b0ce79347d6f3f5b783376da8c86429ab9456002"
 }

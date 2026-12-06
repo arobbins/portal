@@ -1,13 +1,17 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum RoleState {
     New,
     Subscriber,
     Admin,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum RoleEvent {
     Register,
     Grant,
@@ -20,9 +24,9 @@ use RoleState as S;
 pub const ROLE: Machine<RoleState, RoleEvent> = Machine {
     name: "Role",
     summary: "What someone may do: every account starts as a subscriber; only the server console makes or unmakes admins.",
-    states: &[S::New, S::Subscriber, S::Admin],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[E::Register, E::Grant, E::Revoke],
+    events: E::VARIANTS,
     stored_in: &["users.role"],
     rules: &[
         ONLY_ADMINS_ADMINISTER,
@@ -65,14 +69,6 @@ pub fn expect(from: RoleState, event: RoleEvent) -> Expect<RoleState> {
 }
 
 impl Labeled for RoleState {
-    fn id(self) -> &'static str {
-        match self {
-            S::New => "new",
-            S::Subscriber => "subscriber",
-            S::Admin => "admin",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::New => "No account",
@@ -83,14 +79,6 @@ impl Labeled for RoleState {
 }
 
 impl Labeled for RoleEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Register => "register",
-            E::Grant => "grant",
-            E::Revoke => "revoke",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Register => "Register with this email",

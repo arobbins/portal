@@ -2,7 +2,7 @@ use topcoat::{
     Result,
     context::Cx,
     router::href,
-    view::{View, attributes, component, view},
+    view::{View, component, view},
 };
 
 use super::create_token_dialog::CREATE_MODAL;
@@ -18,6 +18,7 @@ use crate::components::copy_field::copy_field;
 use crate::components::empty_state::empty_state;
 use crate::components::form::{DialogForm, dialog_opener};
 use crate::components::icon::{IconName, icon};
+use crate::components::modal::open_modal_button;
 use crate::components::notice::notice;
 use crate::components::property_list::{property, property_list};
 use crate::components::tone::Tone;
@@ -91,7 +92,6 @@ async fn create_token_button(
     drafts: &TokenDrafts,
 ) -> Result<impl View> {
     let TokenDrafts {
-        blank,
         name,
         password,
         created,
@@ -106,7 +106,7 @@ async fn create_token_button(
                 cx,
                 form,
                 CREATE_MODAL,
-                &[blank, name, password, created],
+                &[&form.blank, name, password, created],
             ),
             icon(name: IconName::Plus)
             "Create API token"
@@ -124,14 +124,9 @@ async fn token_item(cx: &Cx, row: &TokenRow) -> Result<impl View> {
             name: row.name.as_str(),
             tags: &row.tags,
             detail: Some(row.detail.as_str()),
-            button(
-                variant: ButtonVariant::Secondary,
-                size: ButtonSize::Sm,
-                attrs: attributes! {
-                    command="show-modal"
-                    commandfor=(revoke_modal.as_str())
-                    aria-label=(revoke_label)
-                },
+            open_modal_button(
+                modal_id: revoke_modal.as_str(),
+                about: Some(&revoke_label),
                 "Revoke"
             )
         )

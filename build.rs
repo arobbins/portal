@@ -13,6 +13,12 @@ use lightningcss::stylesheet::{MinifyOptions, ParserFlags, ParserOptions, Printe
 use lightningcss::targets::{Browsers, Targets};
 
 const FONTS_DIR: &str = "assets/fonts";
+const TOKEN_SAMPLES: [(&str, &str); 4] = [
+    ("color-", "background-color"),
+    ("space-", "width"),
+    ("text-", "font-size"),
+    ("radius-", "border-radius"),
+];
 
 fn main() {
     println!("cargo:rerun-if-changed=assets/css");
@@ -50,8 +56,31 @@ fn main() {
         .expect("failed to serialize css");
 
     std::fs::create_dir_all("assets/dist").expect("failed to create assets/dist");
-    std::fs::write("assets/dist/app.css", with_font_versions(output.code))
-        .expect("failed to write bundle");
+    let css = with_font_versions(output.code) + &token_samples();
+    std::fs::write("assets/dist/app.css", css).expect("failed to write bundle");
+}
+
+fn token_samples() -> String {
+    let variables =
+        std::fs::read_to_string("assets/css/variables.css").expect("failed to read variables");
+    let mut names: Vec<&str> = variables.lines().filter_map(token_name).collect();
+    names.sort_unstable();
+    names.dedup();
+    names.into_iter().filter_map(token_sample).collect()
+}
+
+fn token_name(line: &str) -> Option<&str> {
+    let (name, _) = line.trim_start().strip_prefix("--")?.split_once(':')?;
+    Some(name)
+}
+
+fn token_sample(name: &str) -> Option<String> {
+    let (_, property) = TOKEN_SAMPLES
+        .iter()
+        .find(|(prefix, _)| name.starts_with(prefix))?;
+    Some(format!(
+        ".p-styleguide__token--{name}{{{property}:var(--{name})}}"
+    ))
 }
 
 fn with_font_versions(mut css: String) -> String {

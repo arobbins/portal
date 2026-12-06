@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE subscriptions SET plan_key = $2, plan_name = $3, price_id = $4, status = $5,\n            current_period_end = $6, ends_at = $7, last_event_at = GREATEST(last_event_at, $8),\n            synced_at = GREATEST(synced_at, $9)\n        WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4d7e58732c1a57bcf30d659a7cd3f294d1aee84635ff5349bb301f614bc2108b"
+}

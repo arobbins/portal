@@ -333,3 +333,30 @@ async fn codes_from_one_address_are_limited_across_accounts(db: PgPool) {
         Err(SecondFactorProblem::TooManyAttempts)
     );
 }
+
+#[sqlx::test]
+async fn a_correct_password_alone_never_signs_in_an_account_with_two_factor(db: PgPool) {
+    use crate::auth::actions::{PasswordSignIn, SignIn, sign_in_with_password};
+    let (protected, _) = with_two_factor("protected@example.test", &db).await;
+    let plain = active_user("plain@example.test", &db).await;
+    let app = App::for_tests(db);
+    let answer = async |email: &str| {
+        let input = SignIn {
+            email: email.to_string(),
+            password: TEST_PASSWORD.to_string(),
+        };
+        sign_in_with_password(&app.env(from(9)), &input, None)
+            .await
+            .unwrap()
+            .unwrap()
+    };
+
+    assert!(matches!(
+        answer(&protected.email).await,
+        PasswordSignIn::NeedsCode(_)
+    ));
+    assert!(matches!(
+        answer(&plain.email).await,
+        PasswordSignIn::SignedIn(_)
+    ));
+}

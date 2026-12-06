@@ -8,6 +8,7 @@ use crate::passkeys::actions::registration::{
 };
 use crate::passkeys::testing::{Authenticator, a_credential, credential_naming, session};
 use crate::user::testing::{TEST_PASSWORD, active_user};
+use webauthn_rs::prelude::DiscoverableAuthentication;
 
 const STARTS_PER_IP_PER_MINUTE: usize = 30;
 
@@ -36,8 +37,18 @@ async fn starting_a_sign_in_hands_out_a_challenge_and_remembers_it(db: PgPool) {
     assert!(modal["options"]["publicKey"]["challenge"].is_string());
     assert!(modal["options"]["mediation"].is_null());
     assert_eq!(conditional["options"]["mediation"], "conditional");
-    assert!(session.take_sign_in(env.now()).await.unwrap().is_some());
-    assert!(session.take_sign_in(env.now()).await.unwrap().is_none());
+    assert!(
+        take_ceremony::<DiscoverableAuthentication>(&session, AUTHENTICATION_STATE, env.now())
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        take_ceremony::<DiscoverableAuthentication>(&session, AUTHENTICATION_STATE, env.now())
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[sqlx::test]
@@ -167,7 +178,12 @@ async fn finishing_shares_the_per_ip_password_limit_and_keeps_the_request(db: Pg
         .unwrap();
 
     assert_eq!(outcome.unwrap_err(), PasskeySignInProblem::TooManyAttempts);
-    assert!(session.take_sign_in(env.now()).await.unwrap().is_some());
+    assert!(
+        take_ceremony::<DiscoverableAuthentication>(&session, AUTHENTICATION_STATE, env.now())
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[sqlx::test]

@@ -10,7 +10,7 @@ use topcoat::{
     view::{View, ViewExt, component, view},
 };
 
-use super::link_password_failure::{CodeUsedUpLink, LinkPasswordFailed, link_password_failed};
+use super::link_password_failure::{CodeUsedUpLink, link_password_failed};
 use super::reset_request::reset_request_page;
 use crate::action::{ActionProblem, page_status};
 use crate::auth::actions::{
@@ -25,7 +25,7 @@ use crate::flash::{Flash, set_flash};
 use crate::layout::page_heading::page_heading;
 use crate::routes::ACCOUNT_PATH;
 use crate::site::page_title;
-use crate::web::{env, session};
+use crate::web::{env, failure, session};
 
 const PURPOSE: TokenPurpose = TokenPurpose::PasswordReset;
 
@@ -48,7 +48,7 @@ pub async fn choose_password_page(cx: &Cx) -> Result<impl View> {
         return Ok(view! { used_up_link(message: &expired) }.boxed());
     };
 
-    let problem = try_context::<LinkPasswordFailed>(cx).map(|failed| failed.problem);
+    let problem = failure::<LinkPasswordProblem>(cx);
 
     Ok(view! {
         <section class="l-contain l-skinny">

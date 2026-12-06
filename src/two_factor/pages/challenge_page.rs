@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     metadata::Metadata,
     router::{
         content::Form,
@@ -19,23 +19,20 @@ use crate::components::button::{ButtonType, button};
 use crate::components::form::{
     Autocomplete, FormVariant, form, form_actions, form_error, form_field,
 };
+use crate::devices::lifecycle::SignInMethod;
 use crate::layout::page_heading::page_heading;
 use crate::passkeys::pages::passkey_setup::after_password_sign_in;
 use crate::routes::LOGIN_PATH;
 use crate::site::page_title;
 use crate::two_factor::actions::{CODE_FIELD, SecondFactorProblem, verify_second_factor};
-use crate::two_factor::challenge::{end_second_factor, pending_user};
-use crate::web::{env, redisplay, session};
+use crate::two_factor::challenge::pending_user;
+use crate::web::{env, failure, redisplay, session};
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SecondFactor {
     #[serde(default)]
     pub code: String,
-}
-
-struct SecondFactorFailed {
-    problem: SecondFactorProblem,
 }
 
 #[page(
@@ -46,7 +43,7 @@ pub async fn two_factor_page(cx: &Cx) -> Result<impl View> {
     if pending_user(&env(cx), &session(cx)?).await?.is_none() {
         return Err(see_other(LOGIN_PATH).into());
     }
-    let problem = try_context::<SecondFactorFailed>(cx).map(|failed| failed.problem);
+    let problem = failure::<SecondFactorProblem>(cx);
     Ok(view! {
         <section class="l-contain l-skinny">
             if let Some(problem) = problem {
@@ -98,21 +95,17 @@ async fn code_form(cx: &Cx, problem: Option<SecondFactorProblem>) -> Result<impl
 pub async fn two_factor_submit(cx: &Cx, Form(input): Form<SecondFactor>) -> Result<SeeOther> {
     let env = env(cx);
     let session = session(cx)?;
-    let Some((user, method)) = pending_user(&env, &session).await? else {
+    let Some(user) = pending_user(&env, &session).await? else {
         return Ok(see_other(LOGIN_PATH));
     };
 
     match verify_second_factor(&env, &user, &input.code).await? {
         Ok(()) => {
-            end_second_factor(&session).await?;
-            sign_in(cx, &session, &user, method).await?;
+            sign_in(cx, &session, &user, SignInMethod::Password).await?;
             Ok(see_other(
                 after_password_sign_in(cx, &session, &user).await?,
             ))
         }
-        Err(problem) => Err(redisplay(
-            href!(two_factor_page).resolve(cx),
-            SecondFactorFailed { problem },
-        )),
+        Err(problem) => Err(redisplay(href!(two_factor_page).resolve(cx), problem)),
     }
 }

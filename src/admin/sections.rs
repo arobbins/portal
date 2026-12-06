@@ -1,8 +1,4 @@
-use topcoat::{context::Cx, router::href};
-
-use crate::admin::pages::feedback_page::admin_feedback_page;
-use crate::admin::pages::log_page::admin_log_page;
-use crate::admin::pages::users_page::admin_users_page;
+use crate::routes::{ADMIN_FEEDBACK_PATH, ADMIN_LOG_PATH, ADMIN_USERS_PATH};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdminSection {
@@ -22,11 +18,11 @@ impl AdminSection {
         }
     }
 
-    pub fn path(self, cx: &Cx) -> String {
+    pub fn path(self) -> &'static str {
         match self {
-            Self::Users => href!(admin_users_page).resolve(cx),
-            Self::Log => href!(admin_log_page).resolve(cx),
-            Self::Feedback => href!(admin_feedback_page).resolve(cx),
+            Self::Users => ADMIN_USERS_PATH,
+            Self::Log => ADMIN_LOG_PATH,
+            Self::Feedback => ADMIN_FEEDBACK_PATH,
         }
     }
 }

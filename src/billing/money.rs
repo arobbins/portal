@@ -20,12 +20,11 @@ fn split_amount(amount: i64, units: u32) -> (i64, i64) {
 }
 
 pub(super) fn money(amount: i64, currency: &str) -> String {
-    let units = minor_units(currency);
-    let (whole, fraction) = split_amount(amount, units);
+    let (whole, fraction) = split_amount(amount, minor_units(currency));
     let number = if fraction == 0 {
         whole.to_string()
     } else {
-        format!("{whole}.{fraction:0width$}", width = units as usize)
+        decimal_amount(amount, currency)
     };
     match currency {
         "usd" => format!("${number}"),

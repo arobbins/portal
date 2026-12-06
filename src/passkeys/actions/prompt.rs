@@ -5,12 +5,13 @@ use serde_json::json;
 use crate::action::{ActionResult, Caller, authorize};
 use crate::env::Env;
 use crate::ids::UserId;
+use crate::passkeys::prompt_grant::revoke_passkey_prompt;
 use crate::passkeys::queries::{
     query_decline_passkey_prompt, query_get_passkey_prompt_due, query_snooze_passkey_prompt,
 };
-use crate::passkeys::session::PasskeySession;
 use crate::permission::Permission;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
+use tower_sessions::Session;
 
 pub const PROMPT_SNOOZE_DAYS: i32 = 30;
 
@@ -33,7 +34,7 @@ pub async fn never_prompt_for_passkeys(
 
 pub async fn answer_passkey_prompt(
     env: &Env<'_>,
-    session: &impl PasskeySession,
+    session: &Session,
     caller: &Caller,
     answer: PromptAnswer,
 ) -> ActionResult<(), Infallible> {
@@ -52,7 +53,7 @@ pub async fn answer_passkey_prompt(
     };
     record_event(env, &EventSource::of(caller), kind, json!({}), &mut *tx).await?;
     tx.commit().await?;
-    session.revoke_prompt().await?;
+    revoke_passkey_prompt(session).await?;
 
     Ok(Ok(()))
 }

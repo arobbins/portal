@@ -87,17 +87,23 @@ pub async fn recognize_device(
         return Ok(token);
     }
 
+    let alert = alerts_for(method) && may_alert(env, user).await?;
     let mut tx = env.db().begin().await?;
     query_insert_known_device(user.id, &hash, &mut *tx).await?;
-    if alerts_for(method)
-        && sends(user.id, NotificationTopic::SignInAlerts, &mut tx).await?
-        && env.limits().allow_security_email_to(&user.email).await?
-    {
+    if alert {
         queue_alert(env, user, user_agent, &mut tx).await?;
     }
     tx.commit().await?;
 
     Ok(token)
+}
+
+async fn may_alert(env: &Env<'_>, user: &User) -> Result<bool, sqlx::Error> {
+    let wanted = {
+        let mut db = env.db().acquire().await?;
+        sends(user.id, NotificationTopic::SignInAlerts, &mut db).await?
+    };
+    Ok(wanted && env.limits().allow_security_email_to(&user.email).await?)
 }
 
 async fn queue_alert(

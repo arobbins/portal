@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum TermsState {
     New,
     NoRecord,
@@ -8,7 +11,8 @@ pub enum TermsState {
     Agreed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum TermsEvent {
     Registers,
     ReadsTerms,
@@ -25,15 +29,9 @@ const STORE: &str = "src/terms/actions.rs:store_record";
 pub const TERMS_RECORD: Machine<TermsState, TermsEvent> = Machine {
     name: "Terms record",
     summary: "Whether an account agreed to, or was shown, the current Terms and Privacy policy; while it has neither, its pages show the update banner.",
-    states: &[S::New, S::NoRecord, S::Shown, S::Agreed],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::Registers,
-        E::ReadsTerms,
-        E::ReadsPrivacy,
-        E::Dismisses,
-        E::AdminClears,
-    ],
+    events: E::VARIANTS,
     stored_in: &["terms_records", "terms_records.*"],
     rules: &[ONE_EVENT_PER_RECORD, BANNER_UNTIL_RECORDED],
     writers: &[
@@ -74,15 +72,6 @@ pub fn expect(from: TermsState, event: TermsEvent) -> Expect<TermsState> {
 }
 
 impl Labeled for TermsState {
-    fn id(self) -> &'static str {
-        match self {
-            S::New => "new",
-            S::NoRecord => "no_record",
-            S::Shown => "shown",
-            S::Agreed => "agreed",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::New => "No account yet",
@@ -94,16 +83,6 @@ impl Labeled for TermsState {
 }
 
 impl Labeled for TermsEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Registers => "registers",
-            E::ReadsTerms => "reads_terms",
-            E::ReadsPrivacy => "reads_privacy",
-            E::Dismisses => "dismisses",
-            E::AdminClears => "admin_clears",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Registers => "Registers with this address",

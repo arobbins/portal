@@ -3,7 +3,18 @@ use serde::Serialize;
 
 pub const BILLING_PARAM: &str = "billing";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Serialize,
+    JsonSchema,
+    strum::IntoStaticStr,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "snake_case")]
 #[serde(rename_all = "lowercase")]
 pub enum Interval {
     Day,
@@ -14,26 +25,16 @@ pub enum Interval {
 
 impl Interval {
     pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "day" => Some(Self::Day),
-            "week" => Some(Self::Week),
-            "month" => Some(Self::Month),
-            "year" => Some(Self::Year),
-            _ => None,
-        }
+        value.parse().ok()
     }
 
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Day => "day",
-            Self::Week => "week",
-            Self::Month => "month",
-            Self::Year => "year",
-        }
+        self.into()
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum BillingPeriod {
     Monthly,
     #[default]
@@ -42,10 +43,7 @@ pub enum BillingPeriod {
 
 impl BillingPeriod {
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Monthly => "monthly",
-            Self::Yearly => "yearly",
-        }
+        self.into()
     }
 
     pub fn from_param(value: Option<&str>) -> Self {

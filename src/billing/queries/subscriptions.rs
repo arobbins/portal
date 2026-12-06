@@ -1,21 +1,15 @@
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 
-use crate::billing::subscription::{Subscription, SubscriptionState, SubscriptionStatus};
+use crate::billing::subscription::{PlanRef, Subscription, SubscriptionState, SubscriptionStatus};
 use crate::ids::UserId;
-
-pub struct StoredPlan {
-    pub plan_key: String,
-    pub plan_name: String,
-    pub price_id: String,
-}
 
 pub async fn query_get_subscription_plan(
     stripe_subscription_id: &str,
     db: impl PgExecutor<'_>,
-) -> Result<Option<StoredPlan>, sqlx::Error> {
+) -> Result<Option<PlanRef>, sqlx::Error> {
     sqlx::query_as!(
-        StoredPlan,
+        PlanRef,
         "SELECT plan_key, plan_name, price_id FROM subscriptions WHERE stripe_subscription_id = $1",
         stripe_subscription_id,
     )
@@ -132,7 +126,7 @@ pub async fn query_update_subscription(
     sqlx::query!(
         "UPDATE subscriptions SET plan_key = $2, plan_name = $3, price_id = $4, status = $5,
             current_period_end = $6, ends_at = $7, last_event_at = GREATEST(last_event_at, $8),
-            synced_at = GREATEST(synced_at, $9), updated_at = now()
+            synced_at = GREATEST(synced_at, $9)
         WHERE id = $1",
         id,
         state.plan_key,
@@ -157,7 +151,7 @@ pub async fn query_update_subscription_status(
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE subscriptions SET status = $2, last_event_at = $3, updated_at = now() WHERE id = $1",
+        "UPDATE subscriptions SET status = $2, last_event_at = $3 WHERE id = $1",
         id,
         status.as_str(),
         at,

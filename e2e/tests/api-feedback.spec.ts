@@ -1,4 +1,4 @@
-import { bearer, callMcp, createToken, createTokenDialog } from "../support/api";
+import { bearer, callMcp, closeTokenDialog, createToken } from "../support/api";
 import { openAdmin } from "../support/admin";
 import { createAccount } from "../support/flows";
 import { expect, test } from "../support/test";
@@ -12,7 +12,7 @@ test("an agent's feedback reaches the admin feedback page without its token", as
 }, testInfo) => {
   const email = await createAccount(page, testInfo, "Feedback Agent");
   const token = await createToken(page, "Feedback agent");
-  await createTokenDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
 
   const response = await request.post("/api/v1/feedback", {
     headers: bearer(token),

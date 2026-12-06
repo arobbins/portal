@@ -21,7 +21,6 @@ const UNREACHABLE: &str = "We couldn't send the confirmation link. Please try ag
 pub(super) const EMAIL_MODAL: &str = "change-email";
 
 pub struct EmailDrafts {
-    blank: Signal<String>,
     typed: Signal<String>,
     new_email: Signal<String>,
     password: Signal<String>,
@@ -31,7 +30,6 @@ impl EmailDrafts {
     pub fn new(cx: &Cx, typed: &str) -> Self {
         let (shown, kept) = (typed.to_string(), typed.to_string());
         Self {
-            blank: signal(cx, String::new),
             typed: signal(cx, move || shown),
             new_email: signal(cx, move || kept),
             password: signal(cx, String::new),
@@ -47,7 +45,6 @@ pub async fn email_row(
     drafts: &EmailDrafts,
 ) -> Result<impl View> {
     let EmailDrafts {
-        blank,
         typed,
         new_email,
         password,
@@ -68,7 +65,7 @@ pub async fn email_row(
                     cx,
                     form,
                     EMAIL_MODAL,
-                    &[blank, typed, new_email, password],
+                    &[&form.blank, typed, new_email, password],
                 ),
                 icon(name: IconName::Edit)
                 "Change email"
@@ -121,7 +118,6 @@ async fn email_fields(
     drafts: &EmailDrafts,
 ) -> Result<impl View> {
     let EmailDrafts {
-        blank,
         typed,
         new_email,
         password,
@@ -152,7 +148,8 @@ async fn email_fields(
         )
         reauth_field(
             id: "change-email-password",
-            attrs: dialog_input(cx, form, CURRENT_PASSWORD_FIELD, blank, password)
+            suggest_passkey: true,
+            attrs: form.input(cx, CURRENT_PASSWORD_FIELD, password)
         )
     })
 }

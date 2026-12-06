@@ -1,18 +1,23 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum KnownState {
     Unknown,
     Known,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum KnownEvent {
     SignIn,
     SignInWithAlertsOff,
     ResetFromEmail,
     PasswordChanged,
     ClearCookies,
+    #[strum(serialize = "unused_for_400_days")]
     UnusedFor400Days,
 }
 
@@ -24,7 +29,7 @@ const RECOGNIZE: &str = "src/devices/known.rs:recognize_device";
 pub const KNOWN_DEVICE: Machine<KnownState, KnownEvent> = Machine {
     name: "Known device",
     summary: "Whether this browser is one the account has signed in from before, which decides if a sign-in sends a \"New sign-in\" email.",
-    states: &[S::Unknown, S::Known],
+    states: S::VARIANTS,
     terminal: &[],
     events: &[
         E::SignIn,
@@ -76,13 +81,6 @@ pub fn expect(from: KnownState, event: KnownEvent) -> Expect<KnownState> {
 }
 
 impl Labeled for KnownState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Unknown => "unknown",
-            S::Known => "known",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Unknown => "Unknown browser",
@@ -92,17 +90,6 @@ impl Labeled for KnownState {
 }
 
 impl Labeled for KnownEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::SignIn => "sign_in",
-            E::SignInWithAlertsOff => "sign_in_with_alerts_off",
-            E::ResetFromEmail => "reset_from_email",
-            E::PasswordChanged => "password_changed",
-            E::ClearCookies => "clear_cookies",
-            E::UnusedFor400Days => "unused_for_400_days",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::SignIn => "Signs in with the password",

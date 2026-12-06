@@ -2,7 +2,8 @@ use time::OffsetDateTime;
 
 use crate::ids::UserId;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum SubscriptionStatus {
     Active,
@@ -13,12 +14,7 @@ pub enum SubscriptionStatus {
 
 impl SubscriptionStatus {
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Active => "active",
-            Self::Cancelling => "cancelling",
-            Self::PastDue => "past_due",
-            Self::Ended => "ended",
-        }
+        self.into()
     }
 
     pub fn label(self) -> &'static str {
@@ -44,6 +40,13 @@ pub struct Subscription {
     pub ends_at: Option<OffsetDateTime>,
     pub last_event_at: OffsetDateTime,
     pub synced_at: Option<OffsetDateTime>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanRef {
+    pub plan_key: String,
+    pub plan_name: String,
+    pub price_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

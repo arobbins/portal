@@ -15,7 +15,7 @@ use crate::auth::password::{CONFIRMATION_FIELD, CURRENT_PASSWORD_FIELD, PASSWORD
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::form::{Autocomplete, InputType, form_field};
-use crate::components::form::{DialogForm, ModalSubmit, dialog_input, dialog_opener, modal_form};
+use crate::components::form::{DialogForm, ModalSubmit, dialog_opener, modal_form};
 use crate::components::icon::{IconName, icon};
 use crate::flash::Flash;
 use crate::web::env;
@@ -24,7 +24,6 @@ pub const PASSWORD_MODAL: &str = "change-password";
 const UNREACHABLE: &str = "We couldn't change your password. Please try again.";
 
 pub struct PasswordDrafts {
-    blank: Signal<String>,
     current: Signal<String>,
     password: Signal<String>,
     confirmation: Signal<String>,
@@ -33,7 +32,6 @@ pub struct PasswordDrafts {
 impl PasswordDrafts {
     pub fn new(cx: &Cx) -> Self {
         Self {
-            blank: signal(cx, String::new),
             current: signal(cx, String::new),
             password: signal(cx, String::new),
             confirmation: signal(cx, String::new),
@@ -49,7 +47,6 @@ pub async fn password_card(
 ) -> Result<impl View> {
     let note = password_note(cx).await?;
     let PasswordDrafts {
-        blank,
         current,
         password,
         confirmation,
@@ -67,7 +64,7 @@ pub async fn password_card(
                         cx,
                         form,
                         PASSWORD_MODAL,
-                        &[blank, current, password, confirmation],
+                        &[&form.blank, current, password, confirmation],
                     ),
                     icon(name: IconName::Edit)
                     "Change password"
@@ -120,7 +117,6 @@ pub async fn change_password_dialog(
 #[component]
 async fn password_fields(cx: &Cx, form: &DialogForm, drafts: &PasswordDrafts) -> Result<impl View> {
     let PasswordDrafts {
-        blank,
         current,
         password,
         confirmation,
@@ -134,17 +130,11 @@ async fn password_fields(cx: &Cx, form: &DialogForm, drafts: &PasswordDrafts) ->
             name: CURRENT_PASSWORD_FIELD,
             input_type: InputType::Password,
             required: true,
-            attrs: dialog_input(cx, form, CURRENT_PASSWORD_FIELD, blank, current)
+            attrs: form.input(cx, CURRENT_PASSWORD_FIELD, current)
         )
         new_password_fields(
-            password_attrs: dialog_input(cx, form, PASSWORD_FIELD, blank, password),
-            confirmation_attrs: dialog_input(
-                cx,
-                form,
-                CONFIRMATION_FIELD,
-                blank,
-                confirmation,
-            )
+            password_attrs: form.input(cx, PASSWORD_FIELD, password),
+            confirmation_attrs: form.input(cx, CONFIRMATION_FIELD, confirmation)
         )
     })
 }

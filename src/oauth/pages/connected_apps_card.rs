@@ -2,7 +2,7 @@ use topcoat::{
     Result,
     context::Cx,
     router::href,
-    view::{View, attributes, component, view},
+    view::{View, component, view},
 };
 
 use super::disconnect_route::disconnect_app_submit;
@@ -11,6 +11,7 @@ use crate::action::{ForPage, ID_FIELD, require_entitled_browser_caller};
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::confirm_dialog::confirm_dialog;
+use crate::components::modal::open_modal_button;
 use crate::components::notice::notice;
 use crate::components::property_list::{PropertyTag, property, property_list};
 use crate::components::tone::Tone;
@@ -35,10 +36,7 @@ struct AppRow {
 
 impl AppRow {
     fn new(connection: &Connection, zone: &Zone, paused: bool) -> Self {
-        let last_used = connection.last_used_at.map_or_else(
-            || "never used".to_string(),
-            |at| format!("last used {}", zone.date(at)),
-        );
+        let last_used = zone.last_used(connection.last_used_at);
         Self {
             id: connection.id.clone(),
             name: connection.name.clone(),
@@ -129,12 +127,7 @@ async fn app_item(cx: &Cx, row: &AppRow) -> Result<impl View> {
             name: row.name.as_str(),
             tags: &row.tags,
             detail: Some(row.detail.as_str()),
-            button(
-                variant: ButtonVariant::Secondary,
-                size: ButtonSize::Sm,
-                attrs: attributes! { command="show-modal" commandfor=(modal.as_str()) },
-                "Disconnect app"
-            )
+            open_modal_button(modal_id: modal.as_str(), "Disconnect app")
         )
     })
 }

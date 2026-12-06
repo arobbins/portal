@@ -15,7 +15,6 @@ pub mod notice;
 pub mod notice_body;
 pub mod pager;
 pub mod property_list;
-pub mod segmented;
 pub mod setting_toggle;
 pub mod status_mark;
 pub mod table;

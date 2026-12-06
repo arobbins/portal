@@ -9,7 +9,8 @@ use topcoat::{
 use super::plan_actions::choose_button;
 use super::plan_offers::{OfferPrices, PlanOffer};
 use super::pricing_page::pricing_page;
-use crate::billing::actions::{Billing, BillingStatus, PlanPrice};
+use crate::billing::actions::{Billing, BillingStatus};
+use crate::billing::catalog::PaidPrice;
 use crate::billing::period::{BILLING_PARAM, BillingPeriod};
 use crate::components::toggle::toggle;
 
@@ -52,7 +53,7 @@ pub async fn offer_prices(
             monthly,
             yearly: price,
         } => (Some((monthly, price)), None),
-        OfferPrices::YearlyOnly(price) | OfferPrices::Single(price) => (None, Some(price)),
+        OfferPrices::Single(price) => (None, Some(price)),
     };
 
     Ok(view! {
@@ -68,11 +69,11 @@ pub async fn offer_prices(
                 )
             }
             if let Some(price) = single {
-                <p class=(PRICE_CLASS)>(price.label.as_str())</p>
+                <p class=(PRICE_CLASS)>(price.label())</p>
                 if can_choose {
                     choose_button(
                         plan_name: plan_name,
-                        price: price.price.clone(),
+                        price: price.price_id.clone(),
                         signed_in: signed_in
                     )
                 }
@@ -84,17 +85,17 @@ pub async fn offer_prices(
 #[component]
 async fn switched_prices(
     cx: &Cx,
-    monthly: &PlanPrice,
-    yearly: &PlanPrice,
+    monthly: &PaidPrice,
+    yearly: &PaidPrice,
     picked: BillingPeriod,
     is_yearly: &Signal<bool>,
     flipped: &Signal<bool>,
     choose: Option<bool>,
 ) -> Result<impl View> {
-    let yearly_label = yearly.label.clone();
-    let monthly_label = monthly.label.clone();
-    let yearly_price = yearly.price.clone();
-    let monthly_price = monthly.price.clone();
+    let yearly_label = yearly.label();
+    let monthly_label = monthly.label();
+    let yearly_price = yearly.price_id.clone();
+    let monthly_price = monthly.price_id.clone();
     Ok(view! {
         <p
             :class=$(if !flipped.get() {
@@ -108,7 +109,7 @@ async fn switched_prices(
             $(if is_yearly.get() { yearly_label.clone() } else { monthly_label.clone() })
         </p>
         billed_yearly_switch(
-            plan: &yearly.plan,
+            plan: &yearly.plan_key,
             picked: picked,
             is_yearly: is_yearly,
             flipped: flipped

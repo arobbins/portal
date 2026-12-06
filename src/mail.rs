@@ -114,9 +114,8 @@ pub struct Postmark {
 
 impl Postmark {
     async fn send(&self, email: &Email) -> Result<(), MailError> {
-        let postmark = self;
         let body = PostmarkEmail {
-            from: &postmark.from,
+            from: &self.from,
             to: &email.to,
             subject: &email.subject,
             text_body: &email.text,
@@ -128,10 +127,10 @@ impl Postmark {
                 .map(|(name, value)| PostmarkHeader { name, value })
                 .collect(),
         };
-        let response = postmark
+        let response = self
             .client
-            .post(format!("{}/email", postmark.base_url))
-            .header("X-Postmark-Server-Token", &postmark.server_token)
+            .post(format!("{}/email", self.base_url))
+            .header("X-Postmark-Server-Token", &self.server_token)
             .header(ACCEPT, "application/json")
             .json(&body)
             .send()

@@ -5,6 +5,7 @@ use crate::action::ActionError;
 use crate::env::App;
 use crate::passkeys::testing::session;
 use crate::user::testing::{TEST_PASSWORD, active_user};
+use webauthn_rs::prelude::PasskeyRegistration;
 
 fn an_unverifiable_response() -> RegisterPublicKeyCredential {
     serde_json::from_value(json!({
@@ -37,8 +38,7 @@ async fn adding_a_passkey_without_the_password_needs_a_fresh_prompt(db: PgPool) 
         Err(ActionError::Problem(StartRegistrationProblem::SetupExpired))
     );
     assert!(
-        session
-            .take_registration(env.now())
+        take_ceremony::<PasskeyRegistration>(&session, REGISTRATION_STATE, env.now())
             .await
             .unwrap()
             .is_none()

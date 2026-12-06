@@ -5,6 +5,7 @@ mod link_sent;
 pub mod login;
 pub mod logout;
 pub mod new_password_form;
+pub mod passkey_proof;
 pub mod password_card;
 pub mod password_routes;
 pub mod reauth_field;

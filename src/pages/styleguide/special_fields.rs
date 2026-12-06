@@ -5,7 +5,7 @@ use topcoat::{
 };
 
 use crate::components::copy_field::copy_field;
-use crate::components::form::{InputType, LabelLink, code_field, form, form_field};
+use crate::components::form::{InputType, LabelLink, form, form_field};
 
 #[component]
 pub(super) async fn special_fields_demo(cx: &Cx) -> Result<impl View> {
@@ -55,14 +55,6 @@ pub(super) async fn special_fields_demo(cx: &Cx) -> Result<impl View> {
                 placeholder: Some("Search people"),
                 id: "styleguide-search",
                 name: "q"
-            )
-        )
-        <h3 class="p-styleguide__subheading">"One-time code"</h3>
-        form(
-            code_field(
-                label: "Authentication code",
-                id: "styleguide-code",
-                name: "code"
             )
         )
         <h3 class="p-styleguide__subheading">"Copy field"</h3>

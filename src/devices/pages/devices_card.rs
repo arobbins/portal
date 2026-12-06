@@ -3,16 +3,16 @@ use topcoat::{
     Result,
     context::Cx,
     router::href,
-    view::{View, attributes, component, view},
+    view::{View, component, view},
 };
 
 use super::device_routes::{sign_out_device_submit, sign_out_other_devices_submit};
 use crate::account::tabs::AccountSection;
 use crate::action::{ForPage, ID_FIELD, require_browser_caller};
 use crate::auth::session::current_device;
-use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::confirm_dialog::confirm_dialog;
+use crate::components::modal::open_modal_button;
 use crate::components::property_list::{PropertyTag, property, property_list};
 use crate::components::tone::Tone;
 use crate::devices::actions::{DeviceView, list_devices};
@@ -77,12 +77,7 @@ pub async fn devices_card(cx: &Cx) -> Result<impl View> {
             card_header(
                 title: "Devices",
                 if has_others {
-                    button(
-                        variant: ButtonVariant::Secondary,
-                        size: ButtonSize::Sm,
-                        attrs: attributes! { command="show-modal" commandfor=(OTHERS_MODAL) },
-                        "Sign out other devices"
-                    )
+                    open_modal_button(modal_id: OTHERS_MODAL, "Sign out other devices")
                 }
             )
             card_body(
@@ -137,14 +132,9 @@ async fn device_item(cx: &Cx, row: &DeviceRow) -> Result<impl View> {
             tags: &tags,
             detail: Some(row.summary.as_str()),
             if !row.current {
-                button(
-                    variant: ButtonVariant::Secondary,
-                    size: ButtonSize::Sm,
-                    attrs: attributes! {
-                        command="show-modal"
-                        commandfor=(row.modal.as_str())
-                        aria-label=(label)
-                    },
+                open_modal_button(
+                    modal_id: row.modal.as_str(),
+                    about: Some(&label),
                     "Sign out device"
                 )
             }

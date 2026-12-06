@@ -46,7 +46,7 @@ fn code_method_class(method: HttpMethod) -> &'static str {
     }
 }
 
-fn nav_groups(endpoints: &[Endpoint]) -> Vec<DocsNavGroup> {
+fn nav_groups(endpoints: &[&Endpoint]) -> Vec<DocsNavGroup> {
     let guides = DocsNavGroup {
         name: "Getting started".to_string(),
         links: GUIDES

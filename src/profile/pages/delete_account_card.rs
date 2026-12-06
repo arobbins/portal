@@ -16,8 +16,7 @@ use crate::auth::password::CURRENT_PASSWORD_FIELD;
 use crate::billing::subscription_to_cancel;
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::form::{
-    DialogForm, ModalSubmit, ModalSuccess, dialog_input, dialog_opener, form_field, form_group,
-    modal_form,
+    DialogForm, ModalSubmit, ModalSuccess, dialog_opener, form_field, form_group, modal_form,
 };
 use crate::components::notice::notice;
 use crate::components::property_list::property;
@@ -30,7 +29,6 @@ pub(super) const DELETE_MODAL: &str = "delete-account-dialog";
 const UNREACHABLE: &str = "We couldn't delete your account. Please try again.";
 
 pub struct DeleteDrafts {
-    blank: Signal<String>,
     confirmation: Signal<String>,
     password: Signal<String>,
 }
@@ -38,7 +36,6 @@ pub struct DeleteDrafts {
 impl DeleteDrafts {
     pub fn new(cx: &Cx) -> Self {
         Self {
-            blank: signal(cx, String::new),
             confirmation: signal(cx, String::new),
             password: signal(cx, String::new),
         }
@@ -52,7 +49,6 @@ pub async fn delete_account_row(
     drafts: &DeleteDrafts,
 ) -> Result<impl View> {
     let DeleteDrafts {
-        blank,
         confirmation,
         password,
     } = drafts;
@@ -72,7 +68,7 @@ pub async fn delete_account_row(
                     cx,
                     form,
                     DELETE_MODAL,
-                    &[blank, confirmation, password],
+                    &[&form.blank, confirmation, password],
                 ),
                 "Delete account"
             )
@@ -90,7 +86,6 @@ pub async fn delete_account_dialog(
 ) -> Result<impl View> {
     let (export_form, export_drafts) = export;
     let DeleteDrafts {
-        blank,
         confirmation,
         password,
     } = drafts;
@@ -143,13 +138,12 @@ pub async fn delete_account_dialog(
                     autocomplete="off"
                     autocapitalize="characters"
                     spellcheck="false"
-                    (dialog_input(cx, form, CONFIRMATION_FIELD, blank, confirmation))
+                    (form.input(cx, CONFIRMATION_FIELD, confirmation))
                 }
             )
             reauth_field(
                 id: "delete-account-password",
-                suggest_passkey: false,
-                attrs: dialog_input(cx, form, CURRENT_PASSWORD_FIELD, blank, password)
+                attrs: form.input(cx, CURRENT_PASSWORD_FIELD, password)
             )
         )
     })

@@ -1,6 +1,7 @@
 pub const FORM_ERROR_ID: &str = "form-error";
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum InputType {
     #[default]
     Text,
@@ -10,11 +11,7 @@ pub enum InputType {
 
 impl InputType {
     pub(super) fn as_str(self) -> &'static str {
-        match self {
-            Self::Text => "text",
-            Self::Email => "email",
-            Self::Password => "password",
-        }
+        self.into()
     }
 }
 

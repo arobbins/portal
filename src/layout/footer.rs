@@ -17,7 +17,7 @@ pub async fn footer(cx: &Cx) -> Result<impl View> {
             <p>
                 "© "
                 (year)
-                " Andrew Robbins / Github / Email"
+                " Andrew Robbins / GitHub / Email"
             </p>
             <nav class="l-footer__links" aria-label="Legal">
                 <a href=(href!(terms_page))>"Terms"</a>

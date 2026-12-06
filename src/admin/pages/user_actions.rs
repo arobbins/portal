@@ -2,7 +2,7 @@ use topcoat::{
     Result,
     context::Cx,
     router::href,
-    view::{View, attributes, component, view},
+    view::{View, component, view},
 };
 
 use super::user_routes::{
@@ -10,9 +10,10 @@ use super::user_routes::{
     sign_out_user_submit,
 };
 use crate::action::ID_FIELD;
-use crate::components::button::{ButtonSize, ButtonVariant, button};
+use crate::components::button::ButtonVariant;
 use crate::components::card::{CardHeadingLevel, card, card_body, card_header};
 use crate::components::confirm_dialog::confirm_dialog;
+use crate::components::modal::open_modal_button;
 use crate::components::property_list::{property, property_list};
 use crate::user::model::{AccountStatus, Role, User};
 
@@ -106,14 +107,13 @@ pub async fn user_actions_card(cx: &Cx, user: &User, is_self: bool) -> Result<im
                             property(
                                 name: action.label,
                                 description: Some(action.description),
-                                button(
+                                open_modal_button(
+                                    modal_id: action.id,
                                     variant: if action.destructive {
                                         ButtonVariant::Danger
                                     } else {
                                         ButtonVariant::Secondary
                                     },
-                                    size: ButtonSize::Sm,
-                                    attrs: attributes! { command="show-modal" commandfor=(action.id) },
                                     (action.label)
                                 )
                             )

@@ -13,12 +13,13 @@ use super::two_factor_routes::{
 use crate::account::tabs::AccountSection;
 use crate::action::{ForPage, require_browser_caller};
 use crate::auth::pages::reauth_field::reauth_field;
-use crate::components::button::{ButtonSize, ButtonType, ButtonVariant, button};
+use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::code_block::{code_block, code_panel};
 use crate::components::confirm_dialog::confirm_dialog;
 use crate::components::copy_field::copy_field;
 use crate::components::form::{Autocomplete, form, form_actions, form_field};
+use crate::components::modal::open_modal_button;
 use crate::components::modal::{modal, modal_cancel};
 use crate::components::tone::Tone;
 use crate::two_factor::actions::{CODE_FIELD, get_two_factor};
@@ -89,26 +90,15 @@ async fn two_factor_actions(cx: &Cx, on: bool) -> Result<impl View> {
     Ok(view! {
         if on {
             <div class="p-account__card-actions">
-                button(
-                    variant: ButtonVariant::Secondary,
-                    size: ButtonSize::Sm,
-                    attrs: attributes! { command="show-modal" commandfor=(CODES_MODAL) },
-                    "New recovery codes"
-                )
-                button(
+                open_modal_button(modal_id: CODES_MODAL, "New recovery codes")
+                open_modal_button(
+                    modal_id: OFF_MODAL,
                     variant: ButtonVariant::Danger,
-                    size: ButtonSize::Sm,
-                    attrs: attributes! { command="show-modal" commandfor=(OFF_MODAL) },
                     "Turn off"
                 )
             </div>
         } else {
-            button(
-                variant: ButtonVariant::Secondary,
-                size: ButtonSize::Sm,
-                attrs: attributes! { command="show-modal" commandfor=(SETUP_MODAL) },
-                "Set up"
-            )
+            open_modal_button(modal_id: SETUP_MODAL, "Set up")
         }
     })
 }
@@ -156,7 +146,7 @@ async fn setup_dialog(cx: &Cx) -> Result<impl View> {
                     required: true,
                     attrs: attributes! { inputmode="numeric" }
                 )
-                reauth_field(id: "two-factor-setup-password", suggest_passkey: false)
+                reauth_field(id: "two-factor-setup-password")
                 form_actions(
                     modal_cancel(modal_id: SETUP_MODAL)
                     button(
@@ -185,7 +175,7 @@ async fn change_dialogs(cx: &Cx) -> Result<impl View> {
             action: Some(&codes_action),
             submitting: Some(&creating_codes),
             <p>"Your old recovery codes stop working."</p>
-            reauth_field(id: "new-recovery-codes-password", suggest_passkey: false)
+            reauth_field(id: "new-recovery-codes-password")
         )
         confirm_dialog(
             id: OFF_MODAL,
@@ -194,7 +184,7 @@ async fn change_dialogs(cx: &Cx) -> Result<impl View> {
             action: Some(&off_action),
             submitting: Some(&turning_off),
             <p>"Signing in with your password will no longer ask for a code."</p>
-            reauth_field(id: "turn-off-two-factor-password", suggest_passkey: false)
+            reauth_field(id: "turn-off-two-factor-password")
         )
     })
 }

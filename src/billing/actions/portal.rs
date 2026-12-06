@@ -11,7 +11,10 @@ use crate::permission::Permission;
 use crate::routes::PRICING_PATH;
 use crate::stripe::{Request, Stripe, StripeError, url_in};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "snake_case")]
 pub enum BillingPage {
     #[serde(rename = "pricing")]
     Pricing,
@@ -23,11 +26,7 @@ pub enum BillingPage {
 
 impl BillingPage {
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Pricing => "pricing",
-            Self::Plan => "plan",
-            Self::Invoices => "invoices",
-        }
+        self.into()
     }
 
     pub fn path(self) -> String {

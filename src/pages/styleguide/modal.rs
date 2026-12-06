@@ -1,7 +1,7 @@
 use topcoat::{
     Result,
     context::Cx,
-    view::{View, attributes, component, view},
+    view::{View, component, view},
 };
 
 use super::forms::example_form_fields;
@@ -9,7 +9,7 @@ use super::styleguide_section;
 use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::confirm_dialog::confirm_dialog;
 use crate::components::form::{form, form_actions};
-use crate::components::modal::{ClosedBy, modal};
+use crate::components::modal::{modal, open_modal_button};
 
 const CONFIRM_ID: &str = "styleguide-confirm";
 
@@ -19,44 +19,13 @@ pub async fn modal_section(cx: &Cx) -> Result<impl View> {
         styleguide_section(
             title: "Modals",
             <div class="p-styleguide__row">
-                button(
-                    attrs: attributes! { command="show-modal" commandfor="styleguide-modal" },
-                    "Open modal"
-                )
-                button(
+                open_modal_button(modal_id: "styleguide-modal", "Open modal")
+                open_modal_button(
+                    modal_id: CONFIRM_ID,
                     variant: ButtonVariant::Danger,
-                    attrs: attributes! { command="show-modal" commandfor=(CONFIRM_ID) },
                     "Delete account"
                 )
-                button(
-                    variant: ButtonVariant::Secondary,
-                    attrs: attributes! {
-                        command="show-modal"
-                        commandfor="styleguide-modal-escape"
-                    },
-                    "Esc to close"
-                )
-                button(
-                    variant: ButtonVariant::Secondary,
-                    attrs: attributes! {
-                        command="show-modal"
-                        commandfor="styleguide-modal-button"
-                    },
-                    "Button to close"
-                )
             </div>
-            modal(
-                id: "styleguide-modal-escape",
-                heading: "Esc or the close button",
-                closed_by: ClosedBy::CloseRequest,
-                <p>"Clicking outside doesn't close this one."</p>
-            )
-            modal(
-                id: "styleguide-modal-button",
-                heading: "Close button only",
-                closed_by: ClosedBy::None,
-                <p>"Only the close button closes this one."</p>
-            )
             modal(
                 id: "styleguide-modal",
                 heading: "Update profile",

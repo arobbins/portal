@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum PromptState {
     Due,
     Snoozed,
@@ -10,7 +13,8 @@ pub enum PromptState {
     HasPasskeyDeclined,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum PromptEvent {
     SignIn,
     PickNotNow,
@@ -27,24 +31,9 @@ use PromptState as S;
 pub const PASSKEY_PROMPT: Machine<PromptState, PromptEvent> = Machine {
     name: "Passkey prompt",
     summary: "Whether a password sign-in offers to add a passkey: until the person adds one, says \"Not now\" (30 days) or \"Don't ask again\".",
-    states: &[
-        S::Due,
-        S::Snoozed,
-        S::Declined,
-        S::HasPasskey,
-        S::HasPasskeySnoozed,
-        S::HasPasskeyDeclined,
-    ],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::SignIn,
-        E::PickNotNow,
-        E::PickNeverAsk,
-        E::ThirtyDaysPass,
-        E::AddPasskey,
-        E::RemovePasskey,
-        E::ResetPassword,
-    ],
+    events: E::VARIANTS,
     stored_in: &["users.passkey_prompt_after", "user_passkeys (row)"],
     rules: &[
         PROMPT_ONLY_WHEN_DUE,
@@ -115,17 +104,6 @@ pub fn expect(from: PromptState, event: PromptEvent) -> Expect<PromptState> {
 }
 
 impl Labeled for PromptState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Due => "due",
-            S::Snoozed => "snoozed",
-            S::Declined => "declined",
-            S::HasPasskey => "has_passkey",
-            S::HasPasskeySnoozed => "has_passkey_snoozed",
-            S::HasPasskeyDeclined => "has_passkey_declined",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Due => "Due",
@@ -139,18 +117,6 @@ impl Labeled for PromptState {
 }
 
 impl Labeled for PromptEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::SignIn => "sign_in",
-            E::PickNotNow => "pick_not_now",
-            E::PickNeverAsk => "pick_never_ask",
-            E::ThirtyDaysPass => "thirty_days_pass",
-            E::AddPasskey => "add_passkey",
-            E::RemovePasskey => "remove_passkey",
-            E::ResetPassword => "reset_password",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::SignIn => "Signs in with the password",

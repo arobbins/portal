@@ -120,8 +120,12 @@ fn checked_problem_code(value: Option<&str>) -> Result<Option<String>, FeedbackP
         return Ok(None);
     };
     let known = common_errors()
-        .into_iter()
-        .chain(endpoints().into_iter().flat_map(|endpoint| endpoint.errors))
+        .iter()
+        .chain(
+            endpoints()
+                .into_iter()
+                .flat_map(|endpoint| &endpoint.errors),
+        )
         .any(|error| error.code == code);
     match known {
         true => Ok(Some(code.to_string())),

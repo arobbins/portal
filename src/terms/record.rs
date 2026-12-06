@@ -2,7 +2,8 @@ use time::{Date, OffsetDateTime};
 
 use super::version::TermsVersion;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum TermsRecordKind {
     Agreed,
@@ -11,10 +12,7 @@ pub enum TermsRecordKind {
 
 impl TermsRecordKind {
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Agreed => "agreed",
-            Self::Shown => "shown",
-        }
+        self.into()
     }
 
     pub fn verb(self) -> &'static str {

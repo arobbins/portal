@@ -6,7 +6,7 @@ use topcoat::{
 };
 
 use super::button::{ButtonType, ButtonVariant, button};
-use super::form::{form, form_actions, form_error};
+use super::form::{form, form_actions};
 use super::modal::{modal, modal_cancel};
 
 #[component]
@@ -17,11 +17,9 @@ pub async fn confirm_dialog(
     confirm_label: &str,
     #[default] action: Option<&str>,
     #[default] submitting: Option<&Signal<bool>>,
-    #[default] error: Option<&str>,
     #[default] child: Child<'_>,
 ) -> Result<impl View> {
     let method = if action.is_some() { "post" } else { "dialog" };
-    let error_id = format!("{id}-error");
 
     Ok(view! {
         modal(
@@ -31,9 +29,6 @@ pub async fn confirm_dialog(
                 submitting: submitting,
                 attrs: attributes! { method=(method) action=(action) },
                 <div class="a-confirm-dialog__body">(child)</div>
-                if let Some(error) = error {
-                    form_error(id: Some(&error_id), (error))
-                }
                 form_actions(
                     modal_cancel(modal_id: id)
                     if let Some(submitting) = submitting {

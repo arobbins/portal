@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
+use argon2::password_hash::{PasswordHash, SaltString};
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
-use password_hash::{PasswordHash, SaltString};
 use topcoat::{Error, Result};
 
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};

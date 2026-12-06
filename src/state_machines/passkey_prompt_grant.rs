@@ -1,13 +1,17 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum GrantState {
     None,
     Fresh,
     Stale,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum GrantEvent {
     SignInWhenDue,
     SignInWhenNotDue,
@@ -25,18 +29,9 @@ use GrantState as S;
 pub const PASSKEY_PROMPT_GRANT: Machine<GrantState, GrantEvent> = Machine {
     name: "Passkey prompt grant",
     summary: "The short-lived permission, left by a password sign-in that showed the passkey prompt, to add a passkey without typing the password again.",
-    states: &[S::None, S::Fresh, S::Stale],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::SignInWhenDue,
-        E::SignInWhenNotDue,
-        E::PickNotNow,
-        E::StartWithoutPassword,
-        E::WaitSixMinutes,
-        E::ResetPassword,
-        E::SignOut,
-        E::SignInAsSomeoneElse,
-    ],
+    events: E::VARIANTS,
     stored_in: &["session:PASSKEY_PROMPT_GRANT"],
     rules: &[SKIPS_PASSWORD_ONLY_WHEN_FRESH, PAGE_ONLY_WITH_A_FRESH_GRANT],
     writers: &[
@@ -56,9 +51,14 @@ pub const PASSKEY_PROMPT_GRANT: Machine<GrantState, GrantEvent> = Machine {
             ],
         },
         Writer {
-            caller: "src/passkeys/session.rs:revoke_prompt",
+            caller: "src/passkeys/actions/prompt.rs:answer_passkey_prompt",
             query: "revoke_passkey_prompt",
             events: &[E::PickNotNow],
+        },
+        Writer {
+            caller: "src/passkeys/actions/registration.rs:finish_passkey_registration",
+            query: "revoke_passkey_prompt",
+            events: &[],
         },
     ],
 };
@@ -80,14 +80,6 @@ pub fn expect(from: GrantState, event: GrantEvent) -> Expect<GrantState> {
 }
 
 impl Labeled for GrantState {
-    fn id(self) -> &'static str {
-        match self {
-            S::None => "none",
-            S::Fresh => "fresh",
-            S::Stale => "stale",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::None => "No grant",
@@ -98,19 +90,6 @@ impl Labeled for GrantState {
 }
 
 impl Labeled for GrantEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::SignInWhenDue => "sign_in_when_due",
-            E::SignInWhenNotDue => "sign_in_when_not_due",
-            E::PickNotNow => "pick_not_now",
-            E::StartWithoutPassword => "start_without_password",
-            E::WaitSixMinutes => "wait_six_minutes",
-            E::ResetPassword => "reset_password",
-            E::SignOut => "sign_out",
-            E::SignInAsSomeoneElse => "sign_in_as_someone_else",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::SignInWhenDue => "Signs in while the prompt is due",

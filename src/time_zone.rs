@@ -86,6 +86,13 @@ impl Zone {
         self.zoned(at).strftime("%b %-d, %Y").to_string()
     }
 
+    pub fn last_used(&self, at: Option<OffsetDateTime>) -> String {
+        at.map_or_else(
+            || "never used".to_string(),
+            |at| format!("last used {}", self.date(at)),
+        )
+    }
+
     pub fn iso_date(&self, at: OffsetDateTime) -> String {
         self.zoned(at).strftime("%Y-%m-%d").to_string()
     }

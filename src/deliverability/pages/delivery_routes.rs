@@ -14,18 +14,12 @@ use topcoat::{
 
 use crate::account::tabs::AccountPage;
 use crate::action::require_browser_caller;
-use crate::deliverability::actions::{
-    ReactivateProblem, reactivate_email, receive_postmark_report,
-};
+use crate::deliverability::actions::{reactivate_email, receive_postmark_report};
 use crate::flash::{Flash, set_flash};
 use crate::web::{env, redisplay, session};
 
 const MAX_REPORT_BODY: usize = 256 * 1024;
 pub const FROM_FIELD: &str = "from";
-
-pub struct ReactivationFailed {
-    pub problem: ReactivateProblem,
-}
 
 #[derive(Debug, Deserialize)]
 pub struct ReturnTo {
@@ -45,13 +39,13 @@ pub async fn reactivate_email_submit(cx: &Cx, Form(input): Form<ReturnTo>) -> Re
     let caller = require_browser_caller(cx)?;
     let back = account_page_at(&input.from).path();
     match reactivate_email(&env(cx), &caller).await? {
-        Ok(_) => {
+        Ok(()) => {
             set_flash(&session(cx)?, Flash::EmailReactivated).await?;
             Ok(see_other(back))
         }
         Err(error) => {
             let problem = error.for_browser()?;
-            Err(redisplay(back, ReactivationFailed { problem }))
+            Err(redisplay(back, problem))
         }
     }
 }

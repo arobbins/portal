@@ -1,23 +1,22 @@
-use crate::billing::actions::PlanPrice;
+use crate::billing::catalog::PaidPrice;
 use crate::billing::period::BillingPeriod;
 
 pub struct PlanOffer {
-    first: PlanPrice,
-    prices: Vec<PlanPrice>,
+    first: PaidPrice,
+    prices: Vec<PaidPrice>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OfferPrices<'a> {
     Both {
-        monthly: &'a PlanPrice,
-        yearly: &'a PlanPrice,
+        monthly: &'a PaidPrice,
+        yearly: &'a PaidPrice,
     },
-    YearlyOnly(&'a PlanPrice),
-    Single(&'a PlanPrice),
+    Single(&'a PaidPrice),
 }
 
 impl PlanOffer {
-    pub fn plan(&self) -> &PlanPrice {
+    pub fn plan(&self) -> &PaidPrice {
         &self.first
     }
 
@@ -27,25 +26,23 @@ impl PlanOffer {
             self.exact(BillingPeriod::Yearly),
         ) {
             (Some(monthly), Some(yearly)) => OfferPrices::Both { monthly, yearly },
-            (Some(monthly), None) => OfferPrices::Single(monthly),
-            (None, Some(yearly)) => OfferPrices::YearlyOnly(yearly),
-            (None, None) => OfferPrices::Single(&self.first),
+            (one, other) => OfferPrices::Single(one.or(other).unwrap_or(&self.first)),
         }
     }
 
-    fn exact(&self, period: BillingPeriod) -> Option<&PlanPrice> {
+    fn exact(&self, period: BillingPeriod) -> Option<&PaidPrice> {
         self.prices
             .iter()
-            .find(|price| price.period == Some(period))
+            .find(|price| price.period() == Some(period))
     }
 }
 
-pub fn plan_offers(prices: &[PlanPrice]) -> Vec<PlanOffer> {
+pub fn plan_offers(prices: &[PaidPrice]) -> Vec<PlanOffer> {
     let mut offers: Vec<PlanOffer> = Vec::new();
     for price in prices {
         match offers
             .iter_mut()
-            .find(|offer| offer.first.plan == price.plan)
+            .find(|offer| offer.first.plan_key == price.plan_key)
         {
             Some(offer) if offer.first.currency == price.currency => {
                 offer.prices.push(price.clone());
@@ -65,23 +62,20 @@ mod tests {
     use super::*;
     use crate::billing::period::Interval;
 
-    fn price(plan: &str, id: &str, amount: i64, interval: &str, count: i64) -> PlanPrice {
+    fn price(plan: &str, id: &str, amount: i64, interval: &str, count: i64) -> PaidPrice {
         let interval = Interval::parse(interval).unwrap();
-        PlanPrice {
-            plan: plan.to_string(),
+        PaidPrice {
+            plan_key: plan.to_string(),
             plan_name: plan.to_string(),
-            price: id.to_string(),
+            price_id: id.to_string(),
             amount,
             currency: "usd".to_string(),
             interval,
             interval_count: count,
-            label: String::new(),
-            decimal_amount: String::new(),
-            period: BillingPeriod::of_interval(interval, count),
         }
     }
 
-    fn catalog() -> Vec<PlanPrice> {
+    fn catalog() -> Vec<PaidPrice> {
         vec![
             price("pro", "price_pro_monthly", 1200, "month", 1),
             price("business", "price_business_monthly", 4900, "month", 1),
@@ -92,10 +86,9 @@ mod tests {
     fn ids(prices: OfferPrices<'_>) -> Vec<&str> {
         match prices {
             OfferPrices::Both { monthly, yearly } => {
-                vec![monthly.price.as_str(), yearly.price.as_str()]
+                vec![monthly.price_id.as_str(), yearly.price_id.as_str()]
             }
-            OfferPrices::YearlyOnly(yearly) => vec!["yearly only", yearly.price.as_str()],
-            OfferPrices::Single(price) => vec![price.price.as_str()],
+            OfferPrices::Single(price) => vec![price.price_id.as_str()],
         }
     }
 
@@ -106,7 +99,7 @@ mod tests {
 
         let plans: Vec<&str> = offers
             .iter()
-            .map(|offer| offer.plan().plan.as_str())
+            .map(|offer| offer.plan().plan_key.as_str())
             .collect();
         assert_eq!(plans, vec!["pro", "business"]);
     }
@@ -124,14 +117,11 @@ mod tests {
     }
 
     #[test]
-    fn a_plan_with_only_a_yearly_price_is_yearly_only() {
+    fn a_plan_with_only_a_yearly_price_offers_that_price() {
         let prices = vec![price("max", "price_max_yearly", 50000, "year", 1)];
         let offers = plan_offers(&prices);
 
-        assert_eq!(
-            ids(offers[0].prices()),
-            vec!["yearly only", "price_max_yearly"]
-        );
+        assert_eq!(ids(offers[0].prices()), vec!["price_max_yearly"]);
     }
 
     #[test]

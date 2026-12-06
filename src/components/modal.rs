@@ -5,32 +5,13 @@ use topcoat::{
     view::{Attributes, Child, View, ViewExt, attributes, component, view},
 };
 
-use super::button::{ButtonVariant, button};
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum ClosedBy {
-    #[default]
-    Any,
-    CloseRequest,
-    None,
-}
-
-impl ClosedBy {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Any => "any",
-            Self::CloseRequest => "closerequest",
-            Self::None => "none",
-        }
-    }
-}
+use super::button::{ButtonSize, ButtonVariant, button};
 
 #[component]
 pub async fn modal(
     cx: &Cx,
     id: &str,
     heading: &str,
-    #[default] closed_by: ClosedBy,
     #[into]
     #[default(false.into())]
     locked: Expr<bool>,
@@ -47,14 +28,12 @@ pub async fn modal(
     } else {
         labelled_by
     };
-    let closed_by = closed_by.as_str();
-    let none = ClosedBy::None.as_str();
 
     Ok(view! {
         <dialog
             id=(id)
             class="a-modal"
-            :closedby=$(if locked { none } else { closed_by })
+            :closedby=$(if locked { "none" } else { "any" })
             :aria-labelledby=$(labelled_by)
             (attrs)
         >
@@ -83,6 +62,28 @@ pub async fn modal_cancel(cx: &Cx, modal_id: &str) -> Result<impl View> {
             variant: ButtonVariant::Secondary,
             attrs: attributes! { command="close" commandfor=(modal_id) },
             "Cancel"
+        )
+    })
+}
+
+#[component]
+pub async fn open_modal_button(
+    cx: &Cx,
+    modal_id: &str,
+    #[default] about: Option<&str>,
+    #[default(ButtonVariant::Secondary)] variant: ButtonVariant,
+    #[default] child: Child<'_>,
+) -> Result<impl View> {
+    Ok(view! {
+        button(
+            variant: variant,
+            size: ButtonSize::Sm,
+            attrs: attributes! {
+                command="show-modal"
+                commandfor=(modal_id)
+                aria-label=(about)
+            },
+            (child)
         )
     })
 }

@@ -1,9 +1,9 @@
-use serde_json::json;
 use sqlx::PgConnection;
 use topcoat::router::StatusCode;
 
 use crate::ids::UserId;
 
+use super::notifications::set_topic;
 use crate::account::tabs::AccountSection;
 use crate::action::{ActionProblem, Outcome, ProblemSpec, fail};
 use crate::env::Env;
@@ -11,9 +11,8 @@ use crate::jobs::enqueue;
 use crate::mail::SendEmail;
 use crate::preferences::emails::alerts_turned_off_email;
 use crate::preferences::notifications::{NotificationTopic, wants};
-use crate::preferences::queries::{query_delete_opt_out, query_insert_opt_out};
 use crate::preferences::unsubscribe::{LinkTarget, verify_link};
-use crate::user::events::{AccountEventKind, EventSource, record_event};
+use crate::user::events::EventSource;
 use crate::user::queries::{query_get_user_by_id, query_lock_user};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,23 +60,8 @@ pub async fn set_topic_from_link(
     };
     let mut tx = env.db().begin().await?;
     query_lock_user(user_id, &mut *tx).await?;
-    let changed = if on {
-        query_delete_opt_out(user_id, topic, &mut *tx).await?
-    } else {
-        query_insert_opt_out(user_id, topic, &mut *tx).await?
-    };
-    if changed {
-        let source = EventSource::email_link(user_id);
-        let kind = AccountEventKind::NotificationsUpdated;
-        record_event(
-            env,
-            &source,
-            kind,
-            json!({ "sign_in_alerts": on }),
-            &mut *tx,
-        )
-        .await?;
-    }
+    let source = EventSource::email_link(user_id);
+    let changed = set_topic(env, &source, topic, on, &mut tx).await?;
     if changed && !on {
         notify_turned_off(env, user_id, &mut tx).await?;
     }

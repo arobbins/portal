@@ -106,14 +106,16 @@ pub fn expect(from: PermissionState, caller: CallerState) -> Expect<PermissionSt
     }
 }
 
-impl Labeled for PermissionState {
-    fn id(self) -> &'static str {
-        match self {
+impl From<PermissionState> for &'static str {
+    fn from(value: PermissionState) -> Self {
+        match value {
             Asked(permission) => permission.id(),
             Decided(decision) => decision.id(),
         }
     }
+}
 
+impl Labeled for PermissionState {
     fn label(self) -> &'static str {
         match self {
             Asked(permission) => permission.label(),

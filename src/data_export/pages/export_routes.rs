@@ -2,22 +2,18 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     router::{HeaderName, content::Form, header, route},
     runtime::procedure,
 };
 
 use crate::account::tabs::AccountPage;
 use crate::action::{ActionResult, Caller, FieldError, browser_caller, require_browser_caller};
-use crate::auth::reauth::{return_passkey_proof, take_passkey_proof};
+use crate::auth::pages::passkey_proof::with_passkey_proof;
 use crate::data_export::actions::{DataExport, ExportData, ExportProblem, export_data};
-use crate::web::{env, redisplay, session};
+use crate::web::{failure, redisplay};
 
 type Download = ([(HeaderName, String); 3], Vec<u8>);
-
-struct ExportFailed {
-    problem: ExportProblem,
-}
 
 #[procedure]
 pub(super) async fn export_data_js(
@@ -47,10 +43,7 @@ pub async fn export_data_submit(cx: &Cx, Form(input): Form<ExportData>) -> Resul
         Ok(export) => Ok(download(export)),
         Err(error) => {
             let problem = error.for_browser()?;
-            Err(redisplay(
-                AccountPage::Profile.path(),
-                ExportFailed { problem },
-            ))
+            Err(redisplay(AccountPage::Profile.path(), problem))
         }
     }
 }
@@ -72,16 +65,12 @@ async fn run_export(
     caller: &Caller,
     input: &ExportData,
 ) -> ActionResult<DataExport, ExportProblem> {
-    let env = env(cx);
-    let session = session(cx)?;
-    let passkey = take_passkey_proof(&session, &caller.user, env.now()).await?;
-    let outcome = export_data(&env, caller, input, passkey).await?;
-    if outcome.is_err() {
-        return_passkey_proof(&session, passkey).await?;
-    }
-    Ok(outcome)
+    with_passkey_proof(cx, &caller.user, async |env, proof| {
+        export_data(env, caller, input, proof).await
+    })
+    .await
 }
 
 pub fn export_problem(cx: &Cx) -> Option<ExportProblem> {
-    try_context::<ExportFailed>(cx).map(|failed| failed.problem)
+    failure::<ExportProblem>(cx)
 }

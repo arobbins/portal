@@ -1,6 +1,6 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     router::{
         content::Form,
         error::{SeeOther, see_other},
@@ -16,14 +16,10 @@ use crate::action::{
 use crate::auth::actions::{ChangePassword, ChangePasswordProblem, change_password};
 use crate::auth::session::stay_signed_in;
 use crate::flash::{Flash, set_flash};
-use crate::web::{app, env, redisplay, session};
-
-struct ChangePasswordFailed {
-    problem: ChangePasswordProblem,
-}
+use crate::web::{app, env, failure, redisplay, session};
 
 pub fn password_failure(cx: &Cx) -> Option<ProblemSpec> {
-    try_context::<ChangePasswordFailed>(cx).map(|failed| failed.problem.spec())
+    failure::<ChangePasswordProblem>(cx).map(|problem| problem.spec())
 }
 
 #[procedure]
@@ -67,10 +63,7 @@ pub async fn change_password_submit(
         }
         Err(error) => {
             let problem = error.for_browser()?;
-            Err(redisplay(
-                AccountSection::Password.page().path(),
-                ChangePasswordFailed { problem },
-            ))
+            Err(redisplay(AccountSection::Password.page().path(), problem))
         }
     }
 }

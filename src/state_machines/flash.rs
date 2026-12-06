@@ -1,13 +1,17 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum FlashState {
     Empty,
     PasswordChanged,
     OthersSignedOut,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum FlashEvent {
     ChangePassword,
     SignOutOthers,
@@ -23,16 +27,9 @@ use FlashState as S;
 pub const FLASH: Machine<FlashState, FlashEvent> = Machine {
     name: "Flash",
     summary: "The one success message waiting in the session after a redirect, until a page that accepts it shows it.",
-    states: &[S::Empty, S::PasswordChanged, S::OthersSignedOut],
+    states: S::VARIANTS,
     terminal: &[],
-    events: &[
-        E::ChangePassword,
-        E::SignOutOthers,
-        E::OpenSignIn,
-        E::OpenDevices,
-        E::OpenProfile,
-        E::SignOut,
-    ],
+    events: E::VARIANTS,
     stored_in: &["session:SESSION_FLASH@definitions"],
     rules: &[SHOWN_EXACTLY_ONCE, OTHER_PAGES_LEAVE_IT, NEVER_IN_THE_URL],
     writers: &[
@@ -70,14 +67,6 @@ pub fn expect(from: FlashState, event: FlashEvent) -> Expect<FlashState> {
 }
 
 impl Labeled for FlashState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Empty => "empty",
-            S::PasswordChanged => "password_changed",
-            S::OthersSignedOut => "others_signed_out",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Empty => "Nothing waiting",
@@ -88,17 +77,6 @@ impl Labeled for FlashState {
 }
 
 impl Labeled for FlashEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::ChangePassword => "change_password",
-            E::SignOutOthers => "sign_out_others",
-            E::OpenSignIn => "open_sign_in",
-            E::OpenDevices => "open_devices",
-            E::OpenProfile => "open_profile",
-            E::SignOut => "sign_out",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::ChangePassword => "Changes the password (no-JS form)",

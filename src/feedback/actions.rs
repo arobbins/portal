@@ -16,7 +16,19 @@ const ENDPOINT_FIELD: &str = "endpoint";
 const PROBLEM_CODE_FIELD: &str = "problem_code";
 const REQUEST_ID_FIELD: &str = "request_id";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, sqlx::Type)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+    sqlx::Type,
+    strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum FeedbackCategory {
@@ -38,13 +50,7 @@ impl FeedbackCategory {
     ];
 
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::ConfusingDocs => "confusing_docs",
-            Self::UnexpectedError => "unexpected_error",
-            Self::MissingCapability => "missing_capability",
-            Self::WrongSchema => "wrong_schema",
-            Self::Other => "other",
-        }
+        self.into()
     }
 
     pub fn label(self) -> &'static str {

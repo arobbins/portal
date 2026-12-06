@@ -54,7 +54,11 @@ async fn the_public_plans_list_allows_sixty_a_minute_per_ip(db: PgPool) {
     assert_eq!(PLAN_LISTS_PER_IP_PER_MINUTE, 60);
     for _ in 0..PLAN_LISTS_PER_IP_PER_MINUTE {
         let plans = list_plans(&visitor).await.unwrap().unwrap();
-        let keys: Vec<&str> = plans.data.iter().map(|price| price.plan.as_str()).collect();
+        let keys: Vec<&str> = plans
+            .data
+            .iter()
+            .map(|price| price.plan_key.as_str())
+            .collect();
         assert_eq!(keys, ["pro", "business"]);
     }
 

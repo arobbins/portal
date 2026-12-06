@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use schemars::schema_for;
 use serde::Serialize;
 use serde_json::Value;
@@ -7,11 +9,32 @@ use crate::api::action::ApiAction;
 use crate::api::body::BodyProblem;
 use crate::api::catalog::{Endpoint, ErrorDoc, HttpMethod};
 use crate::api::problem::ApiFailure;
+use crate::api::tool::Tool;
 use crate::permission::TokenAccess;
-use crate::server::tools::tools;
 
-pub fn endpoints() -> Vec<Endpoint> {
-    tools().into_iter().map(|tool| tool.endpoint).collect()
+pub const FEEDBACK_TOOL_ID: &str = "send-feedback";
+
+static TOOLS: OnceLock<Vec<Tool>> = OnceLock::new();
+
+pub fn register_tools(build: fn() -> Vec<Tool>) {
+    TOOLS.get_or_init(build);
+}
+
+#[expect(
+    clippy::panic,
+    reason = "a server that never registered its tools must not start"
+)]
+pub fn tools() -> &'static [Tool] {
+    #[cfg(test)]
+    crate::server::tools::register();
+    match TOOLS.get() {
+        Some(tools) => tools,
+        None => panic!("the tools are registered at startup"),
+    }
+}
+
+pub fn endpoints() -> Vec<&'static Endpoint> {
+    tools().iter().map(|tool| &tool.endpoint).collect()
 }
 
 fn has_body(method: HttpMethod) -> bool {

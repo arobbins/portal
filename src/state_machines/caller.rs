@@ -1,7 +1,10 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine};
 use crate::permission::Permission;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum CallerState {
     SubscriberBrowser,
     ProBrowser,
@@ -24,21 +27,7 @@ use Permission as P;
 pub const CALLER: Machine<CallerState, Permission> = Machine {
     name: "Caller",
     summary: "Who a request comes from (a browser, an API token or a connected app; a Free, Pro or admin account) and what each kind of caller is allowed to do.",
-    states: &[
-        S::SubscriberBrowser,
-        S::ProBrowser,
-        S::AdminBrowser,
-        S::ReadToken,
-        S::WriteToken,
-        S::AdminWriteToken,
-        S::ProApp,
-        S::PausedApp,
-        S::Allowed,
-        S::NeedsBrowser,
-        S::MissingScope,
-        S::NotPermitted,
-        S::UpgradeRequired,
-    ],
+    states: S::VARIANTS,
     terminal: &[
         S::Allowed,
         S::NeedsBrowser,
@@ -91,24 +80,6 @@ fn token_decision(token: CallerState, permission: Permission) -> CallerState {
 }
 
 impl Labeled for CallerState {
-    fn id(self) -> &'static str {
-        match self {
-            S::SubscriberBrowser => "subscriber_browser",
-            S::ProBrowser => "pro_browser",
-            S::AdminBrowser => "admin_browser",
-            S::ReadToken => "read_token",
-            S::WriteToken => "write_token",
-            S::AdminWriteToken => "admin_write_token",
-            S::ProApp => "pro_app",
-            S::PausedApp => "paused_app",
-            S::Allowed => "allowed",
-            S::NeedsBrowser => "needs_browser",
-            S::MissingScope => "missing_scope",
-            S::NotPermitted => "not_permitted",
-            S::UpgradeRequired => "upgrade_required",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::SubscriberBrowser => "Free subscriber in a browser",
@@ -129,32 +100,6 @@ impl Labeled for CallerState {
 }
 
 impl Labeled for Permission {
-    fn id(self) -> &'static str {
-        match self {
-            P::ViewProfile => "view_profile",
-            P::EditProfile => "edit_profile",
-            P::ManagePassword => "manage_password",
-            P::ManageEmail => "manage_email",
-            P::ConfirmIdentity => "confirm_identity",
-            P::ManagePasskeys => "manage_passkeys",
-            P::ManageTwoFactor => "manage_two_factor",
-            P::ManageDevices => "manage_devices",
-            P::ViewActivity => "view_activity",
-            P::ManageApiTokens => "manage_api_tokens",
-            P::ManageConnectedApps => "manage_connected_apps",
-            P::ConnectApps => "connect_apps",
-            P::DeleteAccount => "delete_account",
-            P::ExportData => "export_data",
-            P::AdministerUsers => "administer_users",
-            P::SendApiFeedback => "send_api_feedback",
-            P::ViewPlans => "view_plans",
-            P::ViewBilling => "view_billing",
-            P::StartCheckout => "start_checkout",
-            P::ManageBilling => "manage_billing",
-            P::AcknowledgeTerms => "acknowledge_terms",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             P::ViewProfile => "View profile",

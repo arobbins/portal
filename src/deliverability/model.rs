@@ -1,6 +1,7 @@
 use time::OffsetDateTime;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum UndeliverableReason {
     HardBounce,
@@ -9,10 +10,7 @@ pub enum UndeliverableReason {
 
 impl UndeliverableReason {
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::HardBounce => "hard_bounce",
-            Self::SpamComplaint => "spam_complaint",
-        }
+        self.into()
     }
 }
 

@@ -1,9 +1,10 @@
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
+use sqlx::PgConnection;
 
-use super::link_password::revoke_access;
 use crate::action::{ActionProblem, ActionResult, Caller, ProblemSpec, authorize, fail};
+use crate::api_tokens::lifecycle::revoke_all_for_user;
 use crate::auth::emails::password_changed_email;
 use crate::auth::links::TokenPurpose;
 use crate::auth::password::{
@@ -73,36 +74,30 @@ pub async fn change_password(
         .await?
         .ok_or_else(|| topcoat::Error::msg("this session is no longer signed in"))?;
     query_delete_user_tokens(caller.user.id, TokenPurpose::PasswordReset, &mut *tx).await?;
-    forget_devices_of(caller.user.id, &mut tx).await?;
-    let revoked = revoke_access(caller.user.id, &mut tx).await?;
-    let apps = disconnect_all_for_user(caller.user.id, &mut *tx).await?;
-    let detail = json!({ "api_tokens_revoked": revoked, "apps_disconnected": apps });
     let source = EventSource::of(caller);
-    record_event(
-        env,
-        &source,
-        AccountEventKind::PasswordChanged,
-        detail,
-        &mut *tx,
-    )
-    .await?;
-    announce_password_change(env, &updated.email, &mut tx).await?;
+    let kind = AccountEventKind::PasswordChanged;
+    after_password_change(env, &source, kind, &updated, &mut tx).await?;
     tx.commit().await?;
 
     Ok(Ok(updated))
 }
 
-pub(super) async fn announce_password_change(
+pub(super) async fn after_password_change(
     env: &Env<'_>,
-    recipient: &str,
-    tx: &mut sqlx::PgConnection,
-) -> Result<(), sqlx::Error> {
-    let reset_url = env.app.url(RESET_PASSWORD_PATH);
-    enqueue(
-        &SendEmail(password_changed_email(recipient, &reset_url)),
-        tx,
-    )
-    .await
+    source: &EventSource,
+    kind: AccountEventKind,
+    user: &User,
+    tx: &mut PgConnection,
+) -> topcoat::Result<()> {
+    forget_devices_of(user.id, &mut *tx).await?;
+    query_delete_user_tokens(user.id, TokenPurpose::EmailChange, &mut *tx).await?;
+    let revoked = revoke_all_for_user(user.id, &mut *tx).await?;
+    let apps = disconnect_all_for_user(user.id, &mut *tx).await?;
+    let detail = json!({ "api_tokens_revoked": revoked, "apps_disconnected": apps });
+    record_event(env, source, kind, detail, &mut *tx).await?;
+    let notice = password_changed_email(&user.email, &env.app.url(RESET_PASSWORD_PATH));
+    enqueue(&SendEmail(notice), &mut *tx).await?;
+    Ok(())
 }
 
 #[cfg(test)]

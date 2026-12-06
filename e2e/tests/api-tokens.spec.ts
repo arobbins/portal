@@ -7,6 +7,7 @@ import {
 import {
   TOKEN_SHAPE,
   createToken,
+  closeTokenDialog,
   createTokenDialog as createDialog,
   getMe as callMe,
   startCreatingToken,
@@ -30,7 +31,7 @@ test("a token can be created once, used with the API, and is announced by email"
   const emails = await waitForEmails(email, 2);
   expect(emails[emails.length - 1].subject).toBe("A new API token was created");
 
-  await createDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
   const tokens = page.locator("#api-tokens");
   await expect(tokens.getByText("Deploy script")).toBeVisible();
   await expect(tokens.getByText("profile:read", { exact: true })).toBeVisible();
@@ -90,7 +91,7 @@ test("a wrong password creates no token", async ({ page }, testInfo) => {
 test("a revoked token stops working right away", async ({ page, request }, testInfo) => {
   await createAccount(page, testInfo, "Token Revoker");
   const token = await createToken(page);
-  await createDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
 
   await page.getByRole("button", { name: "Revoke Deploy script" }).click();
   await page
@@ -109,7 +110,7 @@ test("a revoked token stops working right away", async ({ page, request }, testI
 test("resetting the password revokes every token", async ({ page, request }, testInfo) => {
   const email = await createAccount(page, testInfo, "Token Resetter");
   const token = await createToken(page);
-  await createDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
   await logOut(page, "Token Resetter");
 
   await page.goto("/reset-password");

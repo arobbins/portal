@@ -7,6 +7,7 @@ use crate::auth::password::password_matches;
 use crate::devices::known::browser_for;
 use crate::email::parse_email;
 use crate::env::Env;
+use crate::two_factor::actions::needs_second_factor;
 use crate::user::model::{AccountStatus, User};
 use crate::user::queries::query_get_user_by_email;
 
@@ -52,11 +53,17 @@ impl ActionProblem for SignInProblem {
     }
 }
 
+#[derive(Debug)]
+pub enum PasswordSignIn {
+    SignedIn(User),
+    NeedsCode(User),
+}
+
 pub async fn sign_in_with_password(
     env: &Env<'_>,
     input: &SignIn,
     known_device: Option<&str>,
-) -> Outcome<User, SignInProblem> {
+) -> Outcome<PasswordSignIn, SignInProblem> {
     if !env.limits().allow_password_submission(env.ip).await? {
         return fail(SignInProblem::TooManyAttempts);
     }
@@ -78,10 +85,17 @@ pub async fn sign_in_with_password(
             if matches!(user.status(), AccountStatus::Disabled { .. }) {
                 return fail(SignInProblem::Disabled);
             }
-            Ok(Ok(user))
+            Ok(Ok(next_step(env, user).await?))
         }
         None => fail(SignInProblem::InvalidCredentials),
     }
+}
+
+async fn next_step(env: &Env<'_>, user: User) -> Result<PasswordSignIn, sqlx::Error> {
+    if needs_second_factor(env, &user).await? {
+        return Ok(PasswordSignIn::NeedsCode(user));
+    }
+    Ok(PasswordSignIn::SignedIn(user))
 }
 
 async fn verified_user(

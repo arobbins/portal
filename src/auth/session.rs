@@ -27,17 +27,14 @@ struct SessionAuth {
     user_id: UserId,
     session_version: i32,
     #[serde(default)]
-    device: Option<String>,
+    device: String,
 }
 
 pub async fn load_signed_in_user(session: &Session, app: &App) -> Result<Option<Arc<User>>> {
     let Some(auth) = session.get::<SessionAuth>(SESSION_AUTH).await? else {
         return Ok(None);
     };
-    let user = match auth.device.as_deref() {
-        Some(device) => load_device(app, auth.user_id, device).await?,
-        None => None,
-    };
+    let user = load_device(app, auth.user_id, &auth.device).await?;
 
     match user {
         Some(user) if user.session_version == auth.session_version => Ok(Some(Arc::new(user))),
@@ -50,7 +47,7 @@ pub async fn load_signed_in_user(session: &Session, app: &App) -> Result<Option<
 
 pub async fn current_device(session: &Session) -> Result<Option<String>> {
     let auth = session.get::<SessionAuth>(SESSION_AUTH).await?;
-    Ok(auth.and_then(|auth| auth.device))
+    Ok(auth.map(|auth| auth.device))
 }
 
 pub fn current_user(cx: &Cx) -> Option<Arc<User>> {
@@ -110,7 +107,7 @@ pub async fn stay_signed_in(app: &App, session: &Session, user: &User) -> Result
     let auth = session.get::<SessionAuth>(SESSION_AUTH).await?;
     let kept = auth
         .filter(|auth| auth.user_id == user.id)
-        .and_then(|auth| auth.device.map(|device| (device, auth.session_version)));
+        .map(|auth| (auth.device, auth.session_version));
     let Some((device, from_version)) = kept else {
         session.flush().await?;
         return Ok(());
@@ -130,10 +127,8 @@ pub async fn sign_out(app: &App, session: &Session) -> Result<()> {
 }
 
 async fn end_session_device(app: &App, session: &Session) -> Result<()> {
-    if let Some(auth) = session.get::<SessionAuth>(SESSION_AUTH).await?
-        && let Some(device) = auth.device
-    {
-        end_device(app, auth.user_id, &device).await?;
+    if let Some(auth) = session.get::<SessionAuth>(SESSION_AUTH).await? {
+        end_device(app, auth.user_id, &auth.device).await?;
     }
     Ok(())
 }
@@ -142,7 +137,7 @@ async fn remember(session: &Session, user: &User, device: String) -> Result<()> 
     let auth = SessionAuth {
         user_id: user.id,
         session_version: user.session_version,
-        device: Some(device),
+        device,
     };
     session.insert(SESSION_AUTH, auth).await?;
     Ok(())
@@ -262,15 +257,14 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn a_session_from_before_devices_is_signed_out(db: PgPool) {
+    async fn a_session_without_a_device_is_signed_out(db: PgPool) {
         let user = active_user("legacy@example.test", &db).await;
         let app = App::for_tests(db.clone());
         let session = Session::new(None, Arc::new(MemoryStore::default()), None);
-        let legacy = SessionAuth {
-            user_id: user.id,
-            session_version: user.session_version,
-            device: None,
-        };
+        let legacy = serde_json::json!({
+            "user_id": user.id,
+            "session_version": user.session_version,
+        });
         session.insert(SESSION_AUTH, legacy).await.unwrap();
 
         assert!(load_signed_in_user(&session, &app).await.unwrap().is_none());

@@ -1,6 +1,6 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     metadata::Metadata,
     router::{
         content::Form,
@@ -16,22 +16,19 @@ use super::admin_access::{
 };
 use crate::action::ActionProblem;
 use crate::admin::actions::{ConfirmAdmin, confirm_admin};
+use crate::auth::pages::passkey_proof::with_passkey_proof;
 use crate::auth::pages::reauth_field::reauth_field;
-use crate::auth::reauth::{ReauthProblem, return_passkey_proof, take_passkey_proof};
+use crate::auth::reauth::ReauthProblem;
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
 use crate::layout::page_heading::page_heading;
 use crate::site::page_title;
-use crate::web::{env, redisplay, session};
-
-struct AdminConfirmFailed {
-    problem: ReauthProblem,
-}
+use crate::web::{env, failure, redisplay, session};
 
 #[page("/admin/confirm", with(Metadata::new().title(page_title("Confirm it's you"))))]
 pub async fn admin_confirm_page(cx: &Cx) -> Result<impl View> {
     admin_caller(cx)?;
-    let problem = try_context::<AdminConfirmFailed>(cx).map(|failed| failed.problem);
+    let problem = failure::<ReauthProblem>(cx);
     let action = href!(admin_confirm_submit).resolve(cx);
     let is_submitting = signal(cx, || false);
     let intro = format!(
@@ -47,7 +44,7 @@ pub async fn admin_confirm_page(cx: &Cx) -> Result<impl View> {
                 variant: FormVariant::Page,
                 submitting: Some(&is_submitting),
                 attrs: attributes! { method="post" action=(action) },
-                reauth_field(id: "admin-confirm-password", suggest_passkey: false)
+                reauth_field(id: "admin-confirm-password")
                 if let Some(problem) = problem {
                     form_error((problem.message()))
                 }
@@ -66,21 +63,22 @@ pub async fn admin_confirm_page(cx: &Cx) -> Result<impl View> {
 #[route(POST "/admin/confirm")]
 pub async fn admin_confirm_submit(cx: &Cx, Form(input): Form<ConfirmAdmin>) -> Result<SeeOther> {
     let caller = admin_caller(cx)?;
-    let env = env(cx);
-    let session = session(cx)?;
-    let passkey = take_passkey_proof(&session, &caller.user, env.now()).await?;
+    let outcome = with_passkey_proof(cx, &caller.user, async |env, proof| {
+        confirm_admin(env, &caller, &input, proof).await
+    })
+    .await?;
 
-    match confirm_admin(&env, &caller, &input, passkey).await? {
+    match outcome {
         Ok(()) => {
-            unlock_admin(&session, &caller.user, env.now()).await?;
+            let session = session(cx)?;
+            unlock_admin(&session, &caller.user, env(cx).now()).await?;
             let next = take_return_to(&session).await?;
-            Ok(see_other(admin_destination(cx, next)))
+            Ok(see_other(admin_destination(next)))
         }
         Err(error) => {
-            return_passkey_proof(&session, passkey).await?;
             let problem = error.for_browser()?;
             let path = href!(admin_confirm_page).resolve(cx);
-            Err(redisplay(path, AdminConfirmFailed { problem }))
+            Err(redisplay(path, problem))
         }
     }
 }

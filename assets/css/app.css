@@ -20,7 +20,6 @@
 @import "./components/toaster.css";
 @import "./components/modal.css";
 @import "./components/theme-switcher.css";
-@import "./components/segmented.css";
 @import "./components/avatar.css";
 @import "./components/badge.css";
 @import "./components/card.css";
@@ -43,7 +42,6 @@
 @import "./pages/api-docs.css";
 @import "./pages/account.css";
 @import "./pages/styleguide.css";
-@import "./pages/styleguide-tokens.css";
 @import "./pages/admin.css";
 @import "./pages/billing.css";
 @import "./pages/pricing.css";

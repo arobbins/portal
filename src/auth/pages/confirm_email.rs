@@ -1,6 +1,6 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     metadata::Metadata,
     router::{
         error::{SeeOther, see_other},
@@ -23,13 +23,9 @@ use crate::components::tone::Tone;
 use crate::flash::{Flash, set_flash};
 use crate::layout::page_heading::page_heading;
 use crate::site::page_title;
-use crate::web::{app, env, redisplay, session};
+use crate::web::{app, env, failure, redisplay, session};
 
 path_param!(token);
-
-struct ConfirmEmailFailed {
-    problem: ConfirmEmailProblem,
-}
 
 #[page(
     "/confirm-email/{token}",
@@ -39,7 +35,7 @@ pub async fn confirm_email_page(cx: &Cx) -> Result<impl View> {
     let Some(pending) = pending_email_change(&env(cx), token(cx)).await? else {
         return Ok(view! { spent_link() }.boxed());
     };
-    let problem = try_context::<ConfirmEmailFailed>(cx).map(|failed| failed.problem);
+    let problem = failure::<ConfirmEmailProblem>(cx);
     let signed_in_as = current_user(cx)
         .filter(|user| user.id != pending.user_id)
         .map(|user| user.email.clone());
@@ -138,9 +134,6 @@ pub async fn confirm_email_submit(cx: &Cx) -> Result<SeeOther> {
             set_flash(&session, flash).await?;
             Ok(see_other(AccountPage::Profile.path()))
         }
-        Err(problem) => Err(redisplay(
-            request::uri(cx).path(),
-            ConfirmEmailFailed { problem },
-        )),
+        Err(problem) => Err(redisplay(request::uri(cx).path(), problem)),
     }
 }

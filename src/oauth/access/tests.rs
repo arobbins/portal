@@ -3,6 +3,7 @@ use sqlx::PgPool;
 
 use super::*;
 use crate::action::Denied;
+use crate::api::registry::tools;
 use crate::api::scope::ApiScope;
 use crate::api::tool::ToolOutcome;
 use crate::billing::testing::{FakeStripe, SubscriptionStatus, set_subscription_status, subscribe};
@@ -11,7 +12,6 @@ use crate::env::{App, Env};
 use crate::oauth::grant::issue_tokens;
 use crate::oauth::testing::{connect_test_app, refresh_request};
 use crate::permission::Permission;
-use crate::server::tools::tools;
 use crate::user::testing::active_user;
 
 async fn caller_for(app: &App, access_token: &str) -> Caller {

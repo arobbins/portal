@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum AccountState {
     New,
     AwaitingPassword,
@@ -10,7 +13,8 @@ pub enum AccountState {
     Deleted,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum AccountEvent {
     Register,
     ConfirmEmail,
@@ -29,26 +33,9 @@ use AccountState as S;
 pub const ACCOUNT: Machine<AccountState, AccountEvent> = Machine {
     name: "Account",
     summary: "Whether someone can sign in: from sign-up, through setting a password, to being disabled or deleted.",
-    states: &[
-        S::New,
-        S::AwaitingPassword,
-        S::Active,
-        S::DisabledWithoutPassword,
-        S::DisabledWithPassword,
-        S::Deleted,
-    ],
+    states: S::VARIANTS,
     terminal: &[S::Deleted],
-    events: &[
-        E::Register,
-        E::ConfirmEmail,
-        E::ResetPassword,
-        E::ChangePassword,
-        E::Disable,
-        E::Enable,
-        E::DeleteSelf,
-        E::DeleteByAdmin,
-        E::Cleanup,
-    ],
+    events: E::VARIANTS,
     stored_in: &[
         "users.password",
         "users.verified_at",
@@ -172,17 +159,6 @@ pub fn expect(from: AccountState, event: AccountEvent) -> Expect<AccountState> {
 }
 
 impl Labeled for AccountState {
-    fn id(self) -> &'static str {
-        match self {
-            S::New => "new",
-            S::AwaitingPassword => "awaiting_password",
-            S::Active => "active",
-            S::DisabledWithoutPassword => "disabled_without_password",
-            S::DisabledWithPassword => "disabled_with_password",
-            S::Deleted => "deleted",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::New => "No account",
@@ -196,20 +172,6 @@ impl Labeled for AccountState {
 }
 
 impl Labeled for AccountEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Register => "register",
-            E::ConfirmEmail => "confirm_email",
-            E::ResetPassword => "reset_password",
-            E::ChangePassword => "change_password",
-            E::Disable => "disable",
-            E::Enable => "enable",
-            E::DeleteSelf => "delete_self",
-            E::DeleteByAdmin => "delete_by_admin",
-            E::Cleanup => "cleanup",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Register => "Register with this email",

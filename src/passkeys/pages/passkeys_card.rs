@@ -12,12 +12,13 @@ use crate::account::tabs::AccountSection;
 use crate::action::{ForPage, ID_FIELD, require_browser_caller};
 use crate::auth::pages::reauth_field::reauth_field;
 use crate::auth::password::CURRENT_PASSWORD_FIELD;
-use crate::components::button::{ButtonSize, ButtonType, ButtonVariant, button};
+use crate::components::button::{ButtonType, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::form::{
     Autocomplete, InputType, form, form_actions, form_error, form_field,
 };
 use crate::components::icon::{IconName, icon};
+use crate::components::modal::open_modal_button;
 use crate::components::modal::{modal, modal_cancel};
 use crate::components::notice::notice;
 use crate::components::property_list::{PropertyTag, property, property_list};
@@ -57,10 +58,8 @@ pub async fn passkeys_card(cx: &Cx) -> Result<impl View> {
                         (count_label.as_str(), Tone::Success)
                     },
                 ),
-                button(
-                    variant: ButtonVariant::Secondary,
-                    size: ButtonSize::Sm,
-                    attrs: attributes! { command="show-modal" commandfor=(ADD_MODAL) },
+                open_modal_button(
+                    modal_id: ADD_MODAL,
                     icon(name: IconName::Plus)
                     "Add passkey"
                 )
@@ -140,24 +139,14 @@ async fn passkey_item(cx: &Cx, row: &PasskeyRow) -> Result<impl View> {
             name: row.name.as_str(),
             tags: &tags,
             detail: Some(row.summary.as_str()),
-            button(
-                variant: ButtonVariant::Secondary,
-                size: ButtonSize::Sm,
-                attrs: attributes! {
-                    command="show-modal"
-                    commandfor=(rename_modal.as_str())
-                    aria-label=(rename_label)
-                },
+            open_modal_button(
+                modal_id: rename_modal.as_str(),
+                about: Some(&rename_label),
                 "Rename"
             )
-            button(
-                variant: ButtonVariant::Secondary,
-                size: ButtonSize::Sm,
-                attrs: attributes! {
-                    command="show-modal"
-                    commandfor=(remove_modal.as_str())
-                    aria-label=(remove_label)
-                },
+            open_modal_button(
+                modal_id: remove_modal.as_str(),
+                about: Some(&remove_label),
                 "Remove"
             )
         )
@@ -217,7 +206,7 @@ async fn passkey_dialogs(cx: &Cx, row: &PasskeyRow, only_one: bool) -> Result<im
                         "This is your only passkey. You'll still be able to sign in with your password."
                     </p>
                 }
-                reauth_field(id: &password_field, suggest_passkey: false)
+                reauth_field(id: &password_field)
                 form_actions(
                     modal_cancel(modal_id: &remove_modal)
                     button(

@@ -121,6 +121,22 @@ async fn events_for_an_unknown_customer_get_200_and_are_ignored(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_failed_renewal_is_recorded_once_whichever_event_arrives_first(db: PgPool) {
+    let stripe = FakeStripe::start().await;
+    let app = stripe.app(&db);
+    let user = customer("reordered@example.test", CUSTOMER, &db).await;
+
+    deliver(&app, &sub("created", 1, "active", false)).await;
+    deliver(&app, &sub("updated", 2, "past_due", false)).await;
+    deliver(&app, &invoice("invoice.payment_failed", "evt_3", T + 3)).await;
+
+    assert_eq!(
+        activity_of(&app, &user).await,
+        ["Payment failed for Pro", "Subscribed to Pro"]
+    );
+}
+
+#[sqlx::test]
 async fn a_failed_renewal_then_the_end_are_recorded_as_activity(db: PgPool) {
     let stripe = FakeStripe::start().await;
     let app = stripe.app(&db);

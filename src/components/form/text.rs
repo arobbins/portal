@@ -167,41 +167,6 @@ pub async fn textarea_field(
 }
 
 #[component]
-pub async fn code_field(
-    cx: &Cx,
-    label: &str,
-    id: &str,
-    name: &str,
-    #[default(6)] length: u32,
-    #[default] required: bool,
-    #[default] invalid: bool,
-    #[default] attrs: Attributes,
-) -> Result<impl View> {
-    let pattern = format!("[0-9]{{{length}}}");
-
-    Ok(view! {
-        form_group(
-            form_label(for_id: id, (label))
-            <input
-                class="a-form-input a-form-input--code"
-                id=(id)
-                name=(name)
-                type="text"
-                inputmode="numeric"
-                autocomplete=(Autocomplete::OneTimeCode.as_str())
-                pattern=(pattern.as_str())
-                minlength=(length)
-                maxlength=(length)
-                required=(required)
-                aria-invalid=(invalid_attr(invalid))
-                aria-describedby=(error_link(invalid))
-                (attrs)
-            >
-        )
-    })
-}
-
-#[component]
 pub async fn checkbox(
     cx: &Cx,
     label: &str,

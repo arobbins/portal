@@ -347,6 +347,13 @@ async fn a_reset_without_two_factor_needs_no_code(db: PgPool) {
         LinkState::Invalid
     );
     assert!(reset(&env, RAW_TOKEN, "").await.is_ok());
+    let channels: Vec<String> =
+        sqlx::query_scalar("SELECT channel FROM account_events WHERE user_id = $1")
+            .bind(user.id.get())
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(channels, vec!["email_link"]);
 }
 
 #[sqlx::test]

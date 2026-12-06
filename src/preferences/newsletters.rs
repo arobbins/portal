@@ -2,7 +2,8 @@ use sqlx::PgExecutor;
 
 use crate::ids::UserId;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum Newsletter {
     GeneralNewsletter,
@@ -13,10 +14,7 @@ impl Newsletter {
     pub const ALL: [Self; 2] = [Self::GeneralNewsletter, Self::ProductUpdates];
 
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::GeneralNewsletter => "general_newsletter",
-            Self::ProductUpdates => "product_updates",
-        }
+        self.into()
     }
 
     pub fn label(self) -> &'static str {

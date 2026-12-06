@@ -1,13 +1,17 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum UnlockState {
     Locked,
     Unlocked,
     NoAccess,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum UnlockEvent {
     Confirm,
     ConfirmWrongPassword,
@@ -25,18 +29,9 @@ use UnlockState as S;
 pub const ADMIN_UNLOCK: Machine<UnlockState, UnlockEvent> = Machine {
     name: "Admin unlock",
     summary: "Whether a signed-in admin can use the admin area right now: confirmed recently with a password or passkey, or locked.",
-    states: &[S::Locked, S::Unlocked, S::NoAccess],
+    states: S::VARIANTS,
     terminal: &[S::NoAccess],
-    events: &[
-        E::Confirm,
-        E::ConfirmWrongPassword,
-        E::OpenSoon,
-        E::OpenLate,
-        E::ChangePassword,
-        E::SignInAgain,
-        E::RoleRevoked,
-        E::RoleRevokedAndGranted,
-    ],
+    events: E::VARIANTS,
     stored_in: &["session:ADMIN_UNLOCK"],
     rules: &[RETURNS_TO_PAGE, TIMER_SLIDES, NON_ADMINS_SEE_NOTHING],
     writers: &[
@@ -96,14 +91,6 @@ pub fn expect(from: UnlockState, event: UnlockEvent) -> Expect<UnlockState> {
 }
 
 impl Labeled for UnlockState {
-    fn id(self) -> &'static str {
-        match self {
-            S::Locked => "locked",
-            S::Unlocked => "unlocked",
-            S::NoAccess => "no_access",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::Locked => "Locked",
@@ -114,19 +101,6 @@ impl Labeled for UnlockState {
 }
 
 impl Labeled for UnlockEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::Confirm => "confirm",
-            E::ConfirmWrongPassword => "confirm_wrong_password",
-            E::OpenSoon => "open_soon",
-            E::OpenLate => "open_late",
-            E::ChangePassword => "change_password",
-            E::SignInAgain => "sign_in_again",
-            E::RoleRevoked => "role_revoked",
-            E::RoleRevokedAndGranted => "role_revoked_and_granted",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::Confirm => "Confirms with the password",

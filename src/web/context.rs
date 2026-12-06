@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use topcoat::{
     Error, Result,
-    context::{Cx, context},
+    context::{Cx, context, try_context},
     router::request::{self, client_ip},
 };
 use tower_sessions::Session;
@@ -65,6 +65,10 @@ pub fn env(cx: &Cx) -> Env<'_> {
 
 pub fn config(cx: &Cx) -> &Config {
     &app(cx).config
+}
+
+pub fn failure<P: Copy + Send + Sync + 'static>(cx: &Cx) -> Option<P> {
+    try_context::<P>(cx).copied()
 }
 
 pub fn redisplay<T: Send + Sync + 'static>(path: impl Into<String>, failure: T) -> Error {

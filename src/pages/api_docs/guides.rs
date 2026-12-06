@@ -24,7 +24,7 @@ use super::endpoints::error_list;
 #[component]
 pub(super) async fn overview_section(
     cx: &Cx,
-    endpoints: &[Endpoint],
+    endpoints: &[&Endpoint],
     tokens_url: &str,
     openapi_url: &str,
 ) -> Result<impl View> {
@@ -55,7 +55,7 @@ pub(super) async fn overview_section(
 }
 
 #[component]
-async fn endpoint_index(cx: &Cx, endpoints: &[Endpoint]) -> Result<impl View> {
+async fn endpoint_index(cx: &Cx, endpoints: &[&Endpoint]) -> Result<impl View> {
     Ok(view! {
         <ul class="p-api-docs__endpoint-list">
             #[key(endpoint.id)]
@@ -193,7 +193,7 @@ pub(super) async fn errors_section(cx: &Cx, common: &[ErrorDoc]) -> Result<impl 
 pub(super) async fn limits_section(cx: &Cx) -> Result<impl View> {
     let call_limit = format!("{API_CALLS_PER_MINUTE} requests in any rolling minute, per token.");
     let bad_token_limit = format!(
-        "{BAD_API_TOKENS_PER_WINDOW} invalid tokens from one address in {BAD_API_TOKEN_WINDOW_MINUTES} minutes blocks that address for {BAD_API_TOKEN_WINDOW_MINUTES} minutes."
+        "{BAD_API_TOKENS_PER_WINDOW} malformed tokens from one address in {BAD_API_TOKEN_WINDOW_MINUTES} minutes blocks that address for {BAD_API_TOKEN_WINDOW_MINUTES} minutes."
     );
     let body_limit = format!("Request bodies can be at most {MAX_JSON_BODY_KB} KB.");
 

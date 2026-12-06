@@ -1,6 +1,6 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     router::{
         content::Form,
         error::{SeeOther, see_other},
@@ -13,13 +13,9 @@ use crate::account::tabs::AccountPage;
 use crate::action::{ActionResult, Caller, FieldError, browser_caller, require_browser_caller};
 use crate::auth::actions::{DeleteAccount, DeleteAccountProblem, delete_account};
 use crate::auth::pages::login::login_page;
-use crate::auth::reauth::{return_passkey_proof, take_passkey_proof};
+use crate::auth::pages::passkey_proof::with_passkey_proof;
 use crate::flash::{Flash, set_flash};
-use crate::web::{env, redisplay, session};
-
-struct DeleteAccountFailed {
-    problem: DeleteAccountProblem,
-}
+use crate::web::{failure, redisplay, session};
 
 #[procedure]
 pub(super) async fn delete_account_js(
@@ -49,10 +45,7 @@ pub async fn delete_account_submit(cx: &Cx, Form(input): Form<DeleteAccount>) ->
         Ok(()) => Ok(see_other(href!(login_page).resolve(cx))),
         Err(error) => {
             let problem = error.for_browser()?;
-            Err(redisplay(
-                AccountPage::Profile.path(),
-                DeleteAccountFailed { problem },
-            ))
+            Err(redisplay(AccountPage::Profile.path(), problem))
         }
     }
 }
@@ -62,19 +55,18 @@ async fn remove_account(
     caller: &Caller,
     input: &DeleteAccount,
 ) -> ActionResult<(), DeleteAccountProblem> {
-    let env = env(cx);
-    let session = session(cx)?;
-    let passkey = take_passkey_proof(&session, &caller.user, env.now()).await?;
-    let outcome = delete_account(&env, caller, input, passkey).await?;
+    let outcome = with_passkey_proof(cx, &caller.user, async |env, proof| {
+        delete_account(env, caller, input, proof).await
+    })
+    .await?;
     if outcome.is_ok() {
+        let session = session(cx)?;
         session.flush().await?;
         set_flash(&session, Flash::AccountDeleted).await?;
-    } else {
-        return_passkey_proof(&session, passkey).await?;
     }
     Ok(outcome)
 }
 
 pub(super) fn delete_account_problem(cx: &Cx) -> Option<DeleteAccountProblem> {
-    try_context::<DeleteAccountFailed>(cx).map(|failed| failed.problem)
+    failure::<DeleteAccountProblem>(cx)
 }

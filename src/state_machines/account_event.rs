@@ -1,6 +1,9 @@
+use strum::VariantArray;
+
 use super::{Expect, Labeled, Machine, Writer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum EventState {
     None,
     Recorded,
@@ -8,7 +11,8 @@ pub enum EventState {
     Gone,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "snake_case")]
 pub enum EventEvent {
     ChangeSucceeds,
     ChangeFails,
@@ -24,16 +28,9 @@ use EventState as S;
 pub const ACCOUNT_EVENT: Machine<EventState, EventEvent> = Machine {
     name: "Account event",
     summary: "One entry in an account's activity: written with the change it describes, never edited, removed by cleanup after 13 months or with the account.",
-    states: &[S::None, S::Recorded, S::PastRetention, S::Gone],
+    states: S::VARIANTS,
     terminal: &[S::Gone],
-    events: &[
-        E::ChangeSucceeds,
-        E::ChangeFails,
-        E::OwnerReadsActivity,
-        E::ThirteenMonthsPass,
-        E::Cleanup,
-        E::AccountDeleted,
-    ],
+    events: E::VARIANTS,
     stored_in: &["account_events (row)", "account_events.*"],
     rules: &[NEVER_EDITED, EXACTLY_WITH_ITS_CHANGE, SHOWN_TO_THE_OWNER],
     writers: &[
@@ -75,15 +72,6 @@ pub fn expect(from: EventState, event: EventEvent) -> Expect<EventState> {
 }
 
 impl Labeled for EventState {
-    fn id(self) -> &'static str {
-        match self {
-            S::None => "none",
-            S::Recorded => "recorded",
-            S::PastRetention => "past_retention",
-            S::Gone => "gone",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             S::None => "Not written",
@@ -95,17 +83,6 @@ impl Labeled for EventState {
 }
 
 impl Labeled for EventEvent {
-    fn id(self) -> &'static str {
-        match self {
-            E::ChangeSucceeds => "change_succeeds",
-            E::ChangeFails => "change_fails",
-            E::OwnerReadsActivity => "owner_reads_activity",
-            E::ThirteenMonthsPass => "thirteen_months_pass",
-            E::Cleanup => "cleanup",
-            E::AccountDeleted => "account_deleted",
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             E::ChangeSucceeds => "Renames themselves",

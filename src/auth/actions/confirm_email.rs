@@ -6,8 +6,7 @@ use crate::action::{ActionProblem, Outcome, ProblemSpec, fail};
 use crate::auth::emails::email_changed_email;
 use crate::auth::links::{TokenPurpose, expired_link};
 use crate::auth::queries::{
-    LinkPayload, query_consume_user_token_payload, query_delete_user_tokens,
-    query_get_valid_user_token_payload,
+    StoredLink, query_consume_user_token, query_delete_user_tokens, query_get_valid_user_token,
 };
 use crate::devices::lifecycle::{end_every_device, end_other_devices};
 use crate::env::Env;
@@ -51,12 +50,15 @@ pub async fn pending_email_change(
     token: &str,
 ) -> topcoat::Result<Option<PendingEmailChange>> {
     let link =
-        query_get_valid_user_token_payload(PURPOSE, &hash_secret(token), env.now(), env.db())
-            .await?;
-    Ok(link.map(|link| PendingEmailChange {
+        query_get_valid_user_token(PURPOSE, &hash_secret(token), env.now(), env.db()).await?;
+    Ok(link.and_then(pending))
+}
+
+fn pending(link: StoredLink) -> Option<PendingEmailChange> {
+    Some(PendingEmailChange {
         user_id: link.user_id,
-        new_email: link.payload,
-    }))
+        new_email: link.payload?,
+    })
 }
 
 pub async fn confirm_email_change(
@@ -65,16 +67,14 @@ pub async fn confirm_email_change(
     keep_device: Option<&str>,
 ) -> Outcome<User, ConfirmEmailProblem> {
     let token_hash = hash_secret(token);
-    let Some(found) =
-        query_get_valid_user_token_payload(PURPOSE, &token_hash, env.now(), env.db()).await?
-    else {
+    let found = query_get_valid_user_token(PURPOSE, &token_hash, env.now(), env.db()).await?;
+    let Some(found) = found.and_then(pending) else {
         return fail(ConfirmEmailProblem::ExpiredLink);
     };
     let mut tx = env.db().begin().await?;
     query_lock_user(found.user_id, &mut *tx).await?;
-    let Some(link) =
-        query_consume_user_token_payload(PURPOSE, &token_hash, env.now(), &mut *tx).await?
-    else {
+    let consumed = query_consume_user_token(PURPOSE, &token_hash, env.now(), &mut *tx).await?;
+    let Some(link) = consumed.and_then(pending) else {
         return fail(ConfirmEmailProblem::ExpiredLink);
     };
     let Some((old_email, user)) = switch_email(&link, &mut tx).await? else {
@@ -85,9 +85,9 @@ pub async fn confirm_email_change(
         None => end_every_device(link.user_id, &mut *tx).await?,
     };
 
-    let notice = SendEmail(email_changed_email(&old_email, &link.payload));
+    let notice = SendEmail(email_changed_email(&old_email, &link.new_email));
     enqueue(&notice, &mut *tx).await?;
-    let source = EventSource::browser(link.user_id);
+    let source = EventSource::email_link(link.user_id);
     let kind = AccountEventKind::EmailChanged;
     record_event(env, &source, kind, json!({}), &mut *tx).await?;
     crate::billing::follow_email_change(link.user_id, &mut tx).await?;
@@ -98,13 +98,13 @@ pub async fn confirm_email_change(
 }
 
 async fn switch_email(
-    link: &LinkPayload,
+    link: &PendingEmailChange,
     tx: &mut PgConnection,
 ) -> Result<Option<(String, User)>, sqlx::Error> {
     let Some(before) = query_get_user_by_id(link.user_id, &mut *tx).await? else {
         return Ok(None);
     };
-    let Some(user) = query_update_user_email(link.user_id, &link.payload, &mut *tx).await? else {
+    let Some(user) = query_update_user_email(link.user_id, &link.new_email, &mut *tx).await? else {
         return Ok(None);
     };
     query_delete_user_tokens(link.user_id, PURPOSE, &mut *tx).await?;

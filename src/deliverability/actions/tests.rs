@@ -9,7 +9,6 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::json;
 use sqlx::PgPool;
 
-use super::reactivate::Reactivated;
 use super::webhook::{Handled, ReportReply};
 use super::*;
 use crate::action::{ActionError, Caller, TooManyAttempts};
@@ -308,12 +307,11 @@ async fn try_again_asks_postmark_with_the_bounce_id_and_clears_the_mark(db: PgPo
     let user = active_user("retry@example.test", &db).await;
     deliver(&app, &user.email, "HardBounce", 99).await;
 
-    let done = reactivate_email(&app.env(None), &Caller::browser(user.clone()))
+    reactivate_email(&app.env(None), &Caller::browser(user.clone()))
         .await
         .unwrap()
         .unwrap();
 
-    assert_eq!(done.email, user.email);
     assert_eq!(*fake.activated.lock().unwrap(), [99]);
     assert_eq!(delivery(&app, &user).await, EmailDelivery::Ok);
     let kinds: Vec<String> = events(&db, &user).await.into_iter().map(|e| e.0).collect();
@@ -339,7 +337,7 @@ async fn try_again_uses_the_latest_bounce_postmark_reported(db: PgPool) {
     assert_eq!(kinds, ["email_bouncing", "email_reactivated"]);
 }
 
-fn problem_of(result: Result<Reactivated, ActionError<ReactivateProblem>>) -> ReactivateProblem {
+fn problem_of(result: Result<(), ActionError<ReactivateProblem>>) -> ReactivateProblem {
     match result {
         Err(ActionError::Problem(problem)) => problem,
         other => panic!("expected a problem, got {other:?}"),

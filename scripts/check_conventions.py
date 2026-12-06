@@ -65,32 +65,30 @@ events_code = "".join(
     (ROOT / "src/user" / name).read_text().split("#[cfg(test)]\nmod tests", 1)[0]
     for name in ("events.rs", "event_groups.rs")
 )
-event_kinds = set(re.findall(r'=> "([a-z_]+)"', events_code))
-kind_checks = [
-    path for path in sorted((ROOT / "migrations").glob("*.sql"))
-    if "account_events_kind_check CHECK" in path.read_text()
-]
-if kind_checks:
-    latest = kind_checks[-1].read_text()
-    allowed = set(re.findall(r"'([a-z_]+)'", latest.split("account_events_kind_check CHECK", 1)[1].split(");", 1)[0]))
-    for kind in sorted(event_kinds - allowed):
-        problems.append(f"src/user/events.rs: event kind `{kind}` is missing from the account_events kind CHECK ({kind_checks[-1].name}); add a migration")
-    for kind in sorted(allowed - event_kinds):
-        problems.append(f"{kind_checks[-1].name}: kind `{kind}` has no AccountEventKind variant")
+plain_kinds = re.findall(r"^    ([A-Z]\w+),$", events_code.split("pub enum AccountEventKind {", 1)[1].split("}", 1)[0], re.M)
+event_kinds = {re.sub(r"(?<!^)(?=[A-Z])", "_", kind).lower() for kind in plain_kinds}
+event_kinds |= set(re.findall(r'=> "([a-z_]+)"', events_code))
+
+
+def listed_kinds(table):
+    listed = set()
+    for path in sorted((ROOT / "migrations").glob("*.sql")):
+        for values in re.findall(rf"INSERT INTO {table} \(kind\) VALUES(.*?);", path.read_text(), re.S):
+            listed.update(re.findall(r"'([a-z_]+)'", values))
+    return listed
+
+
+stored_event_kinds = listed_kinds("account_event_kinds")
+for kind in sorted(event_kinds - stored_event_kinds):
+    problems.append(f"src/user/events.rs: event kind `{kind}` isn't in account_event_kinds; add a migration: INSERT INTO account_event_kinds (kind) VALUES ('{kind}');")
+for kind in sorted(stored_event_kinds - event_kinds):
+    problems.append(f"migrations: account_event_kinds lists `{kind}`, which has no AccountEventKind variant")
 
 job_kinds = set()
 for path in (ROOT / "src").rglob("*.rs"):
     job_kinds.update(re.findall(r'const KIND: &\'static str = "([a-z_]+)";', path.read_text()))
-job_checks = [
-    path for path in sorted((ROOT / "migrations").glob("*.sql"))
-    if "CREATE TABLE jobs" in path.read_text() or "jobs_kind_check CHECK" in path.read_text()
-]
-if job_checks:
-    latest = job_checks[-1].read_text()
-    marker = "jobs_kind_check CHECK" if "jobs_kind_check CHECK" in latest else "kind TEXT NOT NULL CHECK"
-    allowed = set(re.findall(r"'([a-z_]+)'", latest.split(marker, 1)[1].split("))", 1)[0]))
-    for kind in sorted(job_kinds - allowed):
-        problems.append(f"job kind `{kind}` is missing from the jobs kind CHECK ({job_checks[-1].name}); add a migration")
+for kind in sorted(job_kinds - listed_kinds("job_kinds")):
+    problems.append(f"job kind `{kind}` isn't in job_kinds; add a migration: INSERT INTO job_kinds (kind) VALUES ('{kind}');")
 
 documented = set()
 for path in (ROOT / "src").rglob("*.rs"):
@@ -142,7 +140,10 @@ for path in sorted((ROOT / "specs").glob("*.md")):
     name = path.name.removesuffix(".md")
     unbuilt = changed_specs.spec_unbuilt(name)
     scenario_file = ROOT / "e2e/scenarios" / f"{name}.spec.ts"
-    written = set(re.findall(r"test\(\s*[\"'`](S\d+)\b", scenario_file.read_text())) if scenario_file.exists() else set()
+    written = set(re.findall(r"\b\w*[tT]est\w*\(\s*[\"'`](S\d+)\b", scenario_file.read_text())) if scenario_file.exists() else set()
+    specced = set(re.findall(r"^- (S\d+)\b", path.read_text(), re.M))
+    if scenario_file.exists() and specced != written:
+        problems.append(f"specs/{path.name}: scenarios {sorted(specced ^ written)} are in the spec or in e2e/scenarios/{name}.spec.ts, not both")
     if unbuilt and status != "approved":
         problems.append(f"specs/{path.name}: `unbuilt:` belongs only on an approved spec (drafts don't run in CI)")
     for item in unbuilt:

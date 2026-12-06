@@ -9,14 +9,14 @@ use topcoat::{
 };
 
 use crate::account::tabs::AccountSection;
-use crate::action::{ActionError, Caller, require_browser_caller};
-use crate::auth::reauth::{PasskeyProof, return_passkey_proof, take_passkey_proof};
+use crate::action::{ActionError, require_browser_caller};
+use crate::auth::pages::passkey_proof::with_passkey_proof;
 use crate::flash::{Flash, set_flash};
 use crate::two_factor::actions::{
     ConfirmTwoFactorChange, EnableTwoFactor, TwoFactorProblem, disable_two_factor,
     enable_two_factor, regenerate_recovery_codes,
 };
-use crate::web::{env, redisplay, session};
+use crate::web::{redisplay, session};
 
 pub struct RecoveryCodesShown {
     pub codes: Vec<String>,
@@ -39,18 +39,7 @@ fn page() -> String {
     AccountSection::TwoFactor.page().path()
 }
 
-async fn proof(cx: &Cx, caller: &Caller) -> Result<Option<PasskeyProof>> {
-    let env = env(cx);
-    take_passkey_proof(&session(cx)?, &caller.user, env.now()).await
-}
-
-async fn failed(
-    cx: &Cx,
-    passkey: Option<PasskeyProof>,
-    error: ActionError<TwoFactorProblem>,
-    secret: Option<String>,
-) -> Result<SeeOther> {
-    return_passkey_proof(&session(cx)?, passkey).await?;
+fn failed(error: ActionError<TwoFactorProblem>, secret: Option<String>) -> Result<SeeOther> {
     let problem = error.for_browser()?;
     Err(redisplay(page(), TwoFactorFailed { problem, secret }))
 }
@@ -61,11 +50,14 @@ pub async fn enable_two_factor_submit(
     Form(input): Form<EnableTwoFactor>,
 ) -> Result<SeeOther> {
     let caller = require_browser_caller(cx)?;
-    let passkey = proof(cx, &caller).await?;
+    let outcome = with_passkey_proof(cx, &caller.user, async |env, proof| {
+        enable_two_factor(env, &caller, &input, proof).await
+    })
+    .await?;
 
-    match enable_two_factor(&env(cx), &caller, &input, passkey).await? {
+    match outcome {
         Ok(codes) => Err(redisplay(page(), RecoveryCodesShown { codes })),
-        Err(error) => failed(cx, passkey, error, Some(input.secret)).await,
+        Err(error) => failed(error, Some(input.secret)),
     }
 }
 
@@ -75,11 +67,14 @@ pub async fn regenerate_recovery_codes_submit(
     Form(input): Form<ConfirmTwoFactorChange>,
 ) -> Result<SeeOther> {
     let caller = require_browser_caller(cx)?;
-    let passkey = proof(cx, &caller).await?;
+    let outcome = with_passkey_proof(cx, &caller.user, async |env, proof| {
+        regenerate_recovery_codes(env, &caller, &input, proof).await
+    })
+    .await?;
 
-    match regenerate_recovery_codes(&env(cx), &caller, &input, passkey).await? {
+    match outcome {
         Ok(codes) => Err(redisplay(page(), RecoveryCodesShown { codes })),
-        Err(error) => failed(cx, passkey, error, None).await,
+        Err(error) => failed(error, None),
     }
 }
 
@@ -89,13 +84,16 @@ pub async fn disable_two_factor_submit(
     Form(input): Form<ConfirmTwoFactorChange>,
 ) -> Result<SeeOther> {
     let caller = require_browser_caller(cx)?;
-    let passkey = proof(cx, &caller).await?;
+    let outcome = with_passkey_proof(cx, &caller.user, async |env, proof| {
+        disable_two_factor(env, &caller, &input, proof).await
+    })
+    .await?;
 
-    match disable_two_factor(&env(cx), &caller, &input, passkey).await? {
+    match outcome {
         Ok(()) => {
             set_flash(&session(cx)?, Flash::TwoFactorDisabled).await?;
             Ok(see_other(page()))
         }
-        Err(error) => failed(cx, passkey, error, None).await,
+        Err(error) => failed(error, None),
     }
 }

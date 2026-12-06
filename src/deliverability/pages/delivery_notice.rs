@@ -1,12 +1,12 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     router::href,
     runtime::signal,
     view::{View, ViewExt, attributes, component, view},
 };
 
-use super::delivery_routes::{FROM_FIELD, ReactivationFailed, reactivate_email_submit};
+use super::delivery_routes::{FROM_FIELD, reactivate_email_submit};
 use crate::account::tabs::AccountPage;
 use crate::action::{Caller, ForPage, browser_caller, page_status};
 use crate::components::button::{ButtonSize, ButtonType, ButtonVariant, button};
@@ -14,11 +14,12 @@ use crate::components::form::form;
 use crate::components::notice::notice;
 use crate::components::toaster::{NO_TOAST, toaster};
 use crate::components::tone::Tone;
+use crate::deliverability::actions::ReactivateProblem;
 use crate::deliverability::actions::get_email_delivery;
 use crate::deliverability::model::EmailDelivery;
 use crate::flash::{Flash, take_flash};
 use crate::profile::pages::change_email_link;
-use crate::web::env;
+use crate::web::{env, failure};
 
 const FLASHES: &[Flash] = &[Flash::EmailReactivated];
 
@@ -49,7 +50,7 @@ pub async fn email_delivery_notice(cx: &Cx, page: AccountPage) -> Result<impl Vi
         return Ok(view! {}.boxed());
     };
     let (delivery, flash) = Box::pin(load(cx, &caller)).await?;
-    let failure = try_context::<ReactivationFailed>(cx).map(|failed| failed.problem);
+    let failure = failure::<ReactivateProblem>(cx);
     let toast_name = flash.map_or(NO_TOAST, Flash::name);
     let toast = signal(cx, move || toast_name.to_string());
     let email = caller.user.email.as_str();

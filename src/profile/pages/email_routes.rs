@@ -13,9 +13,9 @@ use topcoat::{
 use crate::account::tabs::AccountPage;
 use crate::action::{ActionResult, Caller, FieldError, browser_caller, require_browser_caller};
 use crate::auth::actions::{ChangeEmail, ChangeEmailProblem, request_email_change};
-use crate::auth::reauth::{return_passkey_proof, take_passkey_proof};
+use crate::auth::pages::passkey_proof::with_passkey_proof;
 use crate::flash::{Flash, set_flash};
-use crate::web::{env, session};
+use crate::web::session;
 
 const EMAIL_CHANGE_FAILED: &str = "email_change_failed";
 
@@ -67,14 +67,10 @@ async fn change_email(
     caller: &Caller,
     input: &ChangeEmail,
 ) -> ActionResult<(), ChangeEmailProblem> {
-    let env = env(cx);
-    let session = session(cx)?;
-    let passkey = take_passkey_proof(&session, &caller.user, env.now()).await?;
-    let outcome = request_email_change(&env, caller, input, passkey).await?;
-    if outcome.is_err() {
-        return_passkey_proof(&session, passkey).await?;
-    }
-    Ok(outcome)
+    with_passkey_proof(cx, &caller.user, async |env, proof| {
+        request_email_change(env, caller, input, proof).await
+    })
+    .await
 }
 
 pub(super) async fn take_email_change_failure(cx: &Cx) -> Result<Option<EmailChangeFailure>> {

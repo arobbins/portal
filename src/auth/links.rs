@@ -22,7 +22,8 @@ use crate::user::queries::{
 const LINK_TOKEN_LENGTH: usize = 32;
 const ABANDONED_SIGN_UP_AGE: Duration = Duration::days(7);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum TokenPurpose {
     EmailVerification,
     PasswordReset,
@@ -37,11 +38,7 @@ impl TokenPurpose {
     ];
 
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::EmailVerification => "email_verification",
-            Self::PasswordReset => "password_reset",
-            Self::EmailChange => "email_change",
-        }
+        self.into()
     }
 
     pub fn lifetime(self) -> Duration {

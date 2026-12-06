@@ -1,6 +1,6 @@
 use topcoat::{
     Result,
-    context::{Cx, try_context},
+    context::Cx,
     router::{
         content::Form,
         error::{SeeOther, see_other},
@@ -13,14 +13,10 @@ use crate::account::tabs::AccountSection;
 use crate::action::{FieldError, browser_caller, require_browser_caller};
 use crate::flash::{Flash, set_flash};
 use crate::preferences::actions::{TimeZoneProblem, UpdateTimeZone, update_time_zone};
-use crate::web::{env, redisplay, session};
-
-struct TimeZoneFailed {
-    problem: TimeZoneProblem,
-}
+use crate::web::{env, failure, redisplay, session};
 
 pub(super) fn time_zone_problem(cx: &Cx) -> Option<TimeZoneProblem> {
-    try_context::<TimeZoneFailed>(cx).map(|failed| failed.problem)
+    failure::<TimeZoneProblem>(cx)
 }
 
 #[procedure]
@@ -53,7 +49,7 @@ pub async fn update_time_zone_submit(
         }
         Err(error) => {
             let problem = error.for_browser()?;
-            Err(redisplay(page, TimeZoneFailed { problem }))
+            Err(redisplay(page, problem))
         }
     }
 }
