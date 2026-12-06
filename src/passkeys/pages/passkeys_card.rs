@@ -52,7 +52,7 @@ pub async fn passkeys_card(cx: &Cx) -> Result<impl View> {
                 title: "Passkeys",
                 status: Some(
                     if rows.is_empty() {
-                        ("None yet", Tone::Neutral)
+                        ("Off", Tone::Neutral)
                     } else {
                         (count_label.as_str(), Tone::Success)
                     },

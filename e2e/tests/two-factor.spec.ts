@@ -93,6 +93,6 @@ test("the authentication page says what is set up", async ({ page }, testInfo) =
   await page.goto("/account/settings/authentication");
 
   await expect(page.locator("#password")).toContainText(/^Set |Set [A-Z][a-z]{2} \d/);
-  await expect(page.locator("#passkeys")).toContainText("None yet");
+  await expect(page.locator("#passkeys")).toContainText("Off");
   await expect(page.locator("#two-factor")).toContainText("Off");
 });
