@@ -34,7 +34,8 @@ paths:
   orchestrates, all in one window; `scenario-writer` writes scenarios;
   `spec-builder` builds an approved spec as a subagent in its own git
   worktree and can't read or edit scenarios or edit specs
-  (`.claude/hooks/agent-boundary.sh`); `convention-reviewer` checks its
+  (`.claude/hooks/agent-boundary.sh`, which also keeps the builder,
+  scenario writer and explorer out of past sessions); `convention-reviewer` checks its
   branch against the spec. The main session doesn't build specs, except
   small display or wording changes to an approved spec (`new-spec`, After
   approval), which it makes on `main` and checks with `check --changed`. When the

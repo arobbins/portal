@@ -18,7 +18,10 @@ rather than grow one (`check_conventions.py` enforces it).
 2. **Use the matching skill** (`new-action`, `new-form-flow`, `new-query`,
    `new-component`, `new-flash`); smallest change that passes.
 3. **`verify` each unit** before the next. Fix causes, not symptoms.
-4. **Done** = `check --changed` passes (no flag for infrastructure or
+4. **Record lasting decisions.** When the user states a rule, preference or
+   decision meant to outlast the task, offer to put it in its spec, a rule
+   file or memory; everything else stays searchable with `recall.py`.
+5. **Done** = `check --changed` passes (no flag for infrastructure or
    security work; CI runs the full set after push) and
    `convention-reviewer` has no must-fix.
    Commit small, on `main` (a branch only for multi-day work), only when
@@ -70,6 +73,9 @@ rather than grow one (`check_conventions.py` enforces it).
   Writes go through the app or a migration, never this. Follow it live:
   `scripts/tail-events.sh` (account events), `scripts/tail-jobs.sh` (jobs
   queued, attempted, done, failed); optional argument: seconds between polls.
+- Past sessions: the `recall` skill (`scripts/recall.py`; local, synced after
+  every response). The current prompt always decides; what was said before
+  only adds context, a question or a suggestion.
 - Checks: `scripts/check-summary.sh --changed` (Chromium, only the specs for
   changed areas) while iterating and before commit; no flag for
   infrastructure or security work. Failed Playwright tests are rerun once

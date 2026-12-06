@@ -70,6 +70,12 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-context.sh",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "nice -n 10 \"$CLAUDE_PROJECT_DIR\"/scripts/recall.py sync --if-free >/dev/null 2>&1 || true",
+            "async": true,
+            "timeout": 120
           }
         ]
       }
@@ -108,6 +114,24 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-rust.sh",
             "timeout": 600,
             "statusMessage": "cargo clippy"
+          },
+          {
+            "type": "command",
+            "command": "nice -n 10 \"$CLAUDE_PROJECT_DIR\"/scripts/recall.py sync --if-free >/dev/null 2>&1 || true",
+            "async": true,
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "nice -n 10 \"$CLAUDE_PROJECT_DIR\"/scripts/recall.py sync --if-free >/dev/null 2>&1 || true",
+            "async": true,
+            "timeout": 120
           }
         ]
       }

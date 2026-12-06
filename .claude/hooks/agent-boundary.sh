@@ -23,6 +23,8 @@ command=$(jq -r '.tool_input.command // empty' <<<"$input")
 scenario_writer() {
   case "$tool" in
     Read | Grep | Glob)
+      [[ "$target$pattern" == *.recall* || "$target$pattern" == *.claude/projects* ]] &&
+        block "Blocked: past sessions (.recall/, ~/.claude/projects/) hold the implementation and the holdout scenarios; work without them."
       [[ "$target" == src/* || "$target" == src || "$pattern" == src/* || "$pattern" == *"/src/"* ]] &&
         block "Blocked: the scenario writer judges the build independently, so it never reads the implementation (src/). Work from the spec, e2e/support/ and the pages as a user sees them."
       [[ "$tool" != "Read" && -z "$target" && "$pattern" != e2e/* && "$pattern" != specs/* ]] &&
@@ -33,6 +35,8 @@ scenario_writer() {
         block "Blocked: the scenario writer only writes e2e/scenarios/ and e2e/support/."
       ;;
     Bash)
+      grep -Eq 'recall\.py|\.recall|sessions\.sqlite|\.claude/projects' <<<"$command" &&
+        block "Blocked: past sessions (scripts/recall.py, .recall/, ~/.claude/projects/) hold the implementation and the holdout scenarios; work without them."
       grep -Eq '(^|[^[:alnum:]_.])src(/|[[:space:]]|$)|\.rs([^[:alnum:]]|$)' <<<"$command" &&
         block "Blocked: the scenario writer never reads the implementation (src/, *.rs)."
       if grep -Eq '(^|[[:space:];|&(])(grep|egrep|rg|ag|find|fd|tree)([[:space:]]|$)' <<<"$command" &&
@@ -50,10 +54,14 @@ spec_builder() {
         block "Blocked: the builder never edits specs or scenarios. If a scenario can't pass as written, stop and report the conflict; the main session drafts a spec amendment."
       ;;
     Read | Grep | Glob)
+      [[ "$target$pattern" == *.recall* || "$target$pattern" == *.claude/projects* ]] &&
+        block "Blocked: past sessions (.recall/, ~/.claude/projects/) hold the implementation and the holdout scenarios; work without them."
       [[ "$target" == e2e/scenarios* || "$pattern" == *scenarios* ]] &&
         block "Blocked: the scenarios are a holdout. Build from the spec; run them with 'npx playwright test scenarios/<name>.spec.ts' and read the failure output."
       ;;
     Bash)
+      grep -Eq 'recall\.py|\.recall|sessions\.sqlite|\.claude/projects' <<<"$command" &&
+        block "Blocked: past sessions (scripts/recall.py, .recall/, ~/.claude/projects/) hold the implementation and the holdout scenarios; work without them."
       if grep -Eq '(^|[[:space:];|&(])(grep|egrep|rg|ag|find|fd|tree)([[:space:]]|$)' <<<"$command" &&
         ! grep -Eq '(^|[[:space:]"'"'"'=])(\./)?(src|assets|migrations|scripts|\.claude|e2e/tests|e2e/support|specs)(/|[[:space:]"'"'"']|$)' <<<"$command"; then
         block "Blocked: searches must name a path (src/, assets/, migrations/, e2e/tests/, …), so they can't reach the holdout scenarios."

@@ -72,6 +72,7 @@ runs only what your change touches and prints only what failed.
 | `scripts/sql.sh "SELECT …"` | A read-only query against the dev database |
 | `python3 scripts/status.py` | Project status facts as JSON (the `status` skill turns them into a report) |
 | `python3 scripts/progress.py` | One line of progress for a running `./check.sh` and GitHub Actions run, for the status line (tests: `python3 scripts/progress_test.py`) |
+| `scripts/recall.py search <words>` | Search this project's past Claude Code sessions and subagent runs (prompts, replies, commands, results), copied into the gitignored `.recall/sessions.sqlite` so they outlive transcript cleanup; `why <file>:<line>` shows the prompts behind a line's commit; `usage` shows how often agents looked things up and which searches found nothing; `read`, `sessions`, `sql`, `stats` (tests: `python3 scripts/recall_test.py`) |
 | `cd e2e && npm run ui` | The Playwright dashboard |
 | `./check.sh --part mutants` | Mutation tests for the security-critical files (about three hours, local only, not in CI; needs `cargo install cargo-mutants --version 27.1.0 --locked`) |
 
