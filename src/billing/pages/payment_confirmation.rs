@@ -109,7 +109,8 @@ pub async fn plan_arrived(
         <span
             class="p-billing__signal"
             aria-hidden="true"
-            @animationend=$(|_e| {
+            :hidden=$(arrival.get().arrived)
+            @animationiteration=$(|_e| {
                 arrival.set(
                     Arrival {
                         arrived: true,
@@ -151,6 +152,7 @@ pub async fn confirmation_opener(cx: &Cx, confirmation: &Confirmation) -> Result
         arrival,
         ..
     } = confirmation;
+    let idle = Stage::Idle.name();
     let confirming = Stage::Confirming.name();
     let confirmed = Stage::Confirmed.name();
     let waiting = Stage::Waiting.name();
@@ -161,7 +163,8 @@ pub async fn confirmation_opener(cx: &Cx, confirmation: &Confirmation) -> Result
         <span
             class="p-billing__signal"
             aria-hidden="true"
-            @animationend=$(async |_e| {
+            :hidden=$(stage.get() != idle)
+            @animationiteration=$(async |_e| {
                 stage.set(confirming.clone());
                 let _opened = raw!(
                     "document.getElementById(String(${modal_id})).showModal()",

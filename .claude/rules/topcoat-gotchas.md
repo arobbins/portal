@@ -43,3 +43,8 @@ paths:
   arguments as one tuple `Expr<P::Args>` prop built with `$(...)` at the call
   site (`$(...)` only works inside `view!`) and spread it in the handler.
   Avoid higher-ranked (`for<'a>`) bounds.
+- Listeners attach only when the runtime hydrates, which can be after the
+  browser has run a short CSS animation in server-rendered markup, so its
+  `@animationend` is lost (WebKit on a busy CI). A "run once on load" hook
+  is an `infinite` animation with `@animationiteration` whose handler sets
+  the `:hidden` that stops it (`p-billing__signal`).

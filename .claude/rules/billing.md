@@ -39,9 +39,9 @@ paths:
   one-time `checkout_returned`; the Plan page takes the latter and only
   then renders the confirmation modal (`pages/payment_confirmation.rs`,
   R22). The `your_plan` shard polls once a second while pending; when the
-  subscription appears it renders a one-shot `p-billing__signal` span whose
-  `@animationend` fills the page-level `Arrival` record (heading, renewal,
-  unlocked feature markers) and moves the modal's `stage` signal
+  subscription appears it renders a `p-billing__signal` span whose
+  `@animationiteration` fills the page-level `Arrival` record (heading,
+  renewal, unlocked feature markers) and moves the modal's `stage` signal
   (Confirmed after the 2 s minimum, or the toast once it was closed or
   Still waiting). Every modal text is a `$(…)` of `stage`, so nothing
   hidden sits in the DOM.

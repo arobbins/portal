@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type TestInfo } from "@playwright/test";
 import { isBeingBuilt, unbuiltScenarios } from "./specs";
 import { adoptStyles } from "./styles";
 
@@ -13,6 +13,13 @@ type Fixtures = {
 
 const HELD_TOAST_CSS =
   ".a-toaster--is-open { animation-play-state: paused !important; pointer-events: none !important; }";
+
+const INLINE_STYLE_REFUSED =
+  /^Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive/;
+
+function fromFailureScreenshot(browserName: string, testInfo: TestInfo, text: string): boolean {
+  return browserName === "webkit" && testInfo.errors.length > 0 && INLINE_STYLE_REFUSED.test(text);
+}
 
 export const test = base.extend<Fixtures>({
   allowedConsoleErrors: [[], { option: true }],
@@ -45,7 +52,7 @@ export const test = base.extend<Fixtures>({
   ],
 
   failOnJavaScriptErrors: [
-    async ({ page, allowedConsoleErrors }, use) => {
+    async ({ page, allowedConsoleErrors, browserName }, use, testInfo) => {
       const errors: string[] = [];
 
       page.on("pageerror", (error) => {
@@ -56,6 +63,7 @@ export const test = base.extend<Fixtures>({
         if (message.type() !== "error") return;
         const text = message.text();
         if (allowedConsoleErrors.some((pattern) => pattern.test(text))) return;
+        if (fromFailureScreenshot(browserName, testInfo, text)) return;
         errors.push(`Console error: ${text}`);
       });
 

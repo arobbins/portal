@@ -27,3 +27,7 @@ Work around these in the test, never by weakening what it checks.
   site; `loopback.nextCallback(page)` already does.
 - Layout checks measure `document.body`, never `innerWidth`/`clientWidth`:
   CI's scrollbars plus `scrollbar-gutter: stable` make those 15px wider.
+- A WebKit screenshot (the failure screenshot too) adds `<style>body {}</style>`
+  to the page, which our CSP refuses ("Refused to apply a stylesheet…").
+  `support/test.ts` ignores that message only once the test has already
+  failed; it is never the cause of the failure.

@@ -30,7 +30,7 @@
 }
 
 .p-billing__signal {
-  animation: p-billing-poll 10ms linear 1;
+  animation: p-billing-poll 10ms linear infinite;
 }
 
 @keyframes p-billing-poll {

@@ -33,7 +33,7 @@ AREAS = {
     "src/preferences/": ["settings", "notifications"],
     "src/two_factor/": ["two-factor", "auth", "reset-password"],
     "src/oauth/": ["connected-apps"],
-    "src/billing/": ["pricing"],
+    "src/billing/": ["pricing", "payment-confirmation"],
     "src/time_zone": ["settings", "devices", "admin"],
     "assets/css/": ["styleguide", "components", "mobile", "theme", "state-machines", "accessibility", "performance"],
     "assets/js/passkeys": ["passkeys", "passkey-setup", "change-email", "delete-account", "connected-apps"],
