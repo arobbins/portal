@@ -18,12 +18,12 @@ only the `User` model, its queries, `name.rs` and the event log.
 
 ## 2. Decide access
 
-- Add (or reuse) a `Permission` in `src/permission.rs` and decide its `api_scope()`:
+- Add (or reuse) a `Permission` in `src/permission.rs` and decide its `token_access()`:
   reuse `<area>:read` / `<area>:write`, or add a scope pair (enum variant with
   `#[serde(rename = "area:read")]`, `ALL`, `label`, `choice_label`, `implies`, and a
   migration extending the `api_tokens.scopes` CHECK). No wildcard scopes.
 - Security-sensitive (password, email, passkeys, tokens, deleting the account, billing
-  ownership)? Its permission's `api_scope()` is `None`: tokens are denied and it gets
+  ownership)? Its permission's `token_access()` is `BrowserOnly`: tokens are denied and it gets
   **no** API route or MCP tool.
 - Decide which `WorkspaceRole`s grant it (`WorkspaceRole::grants`).
 - Runs before anyone is signed in (sign-in, sign-up, reset)? It's a public action: no
@@ -83,14 +83,15 @@ pub async fn do_thing(env: &Env<'_>, caller: &Caller, input: &DoThing) -> Action
 
 - Every write records an event inside the write's transaction; `detail` is a JSON object
   (ids and names, never secrets). A new `AccountEventKind` touches four places: the
-  variant + `ALL` and its name (`src/user/events.rs`; billing, delivery and terms kinds in `event_groups.rs`), a migration extending the
-  `account_events_kind_check`, and its label in `fixed_summary`
-  (`src/activity/actions.rs`). `check_conventions.py` catches a CHECK mismatch.
+  variant + `ALL` and its name (`src/user/events.rs`; billing, delivery and terms kinds in `event_groups.rs`), a migration with one
+  `INSERT INTO account_event_kinds (kind) VALUES ('…');`, and its label in `fixed_summary`
+  (`src/activity/actions.rs`). `check_conventions.py` catches a kind missing from the table.
 - Owned rows are scoped by `caller.owner_id()` (the workspace; today the user).
 - Emails are jobs: `enqueue(&SendEmail(template.to(&email)), &mut *tx)` inside the
   transaction, with the email built by `mail::EmailTemplate`. Other network calls only
   after `commit`.
-- Time is `env.now()`; the action never takes `cx` or the session. Keep it ≤ 40 lines:
+- Time is `env.now()`; the action never takes `cx` or the session (only passkey
+  ceremony actions take `&Session`, for ceremony state). Keep it ≤ 40 lines:
   validation goes in a `check_request(...) -> Outcome<…>` helper, writes in a
   `store_*` helper (`api_tokens/actions/create.rs`). One use case per file under
   `<feature>/actions/`.

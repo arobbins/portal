@@ -90,7 +90,7 @@ Follow `profile/pages/profile_tab.rs` exactly (and `account/pages/security_tab.r
   (`attrs: dialog_opener(cx, &form, MODAL_ID, &[blank, password])` opens it and resets the drafts and errors).
   The button label and the modal heading are the same "Verb noun" ("Edit profile",
   "Change password", "Add passkey", "Create API token").
-- Two signals for the input: `field_value` (bound to `:value`) and `draft_name` (written by
+- Two signals for the input: `value` (bound to `:value`) and `draft` (written by
   `@input`). Never bind `:value` to the signal `@input` writes.
 - The procedure returns `Result<Result<String, FieldError>>` (see `new-action`): `FieldError`
   is a `#[record]` with `field` and `message`; the `String` is the saved value (or empty).

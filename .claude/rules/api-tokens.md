@@ -26,7 +26,9 @@ paths:
   `WWW-Authenticate: Bearer realm="api"`; unknown/expired/revoked/malformed
   all give the same 401 `invalid_token`; a missing scope → 403
   `insufficient_scope` with `scope="…"` in `WWW-Authenticate`. Limits: 20
-  invalid tokens per IP per 10 min, and 600 calls per rolling minute per token,
+  malformed tokens (a failed checksum or another shape; an expired, revoked
+  or unknown well-formed token never counts, so a shared IP of app users
+  can't lock itself out) per IP per 10 min, and 600 calls per rolling minute per token,
   both 429 with `Retry-After`. `last_used_at` is written at most every 5
   minutes.
 - **Creating/revoking** are browser-only actions (`api_tokens/actions/create.rs`, `manage.rs`):

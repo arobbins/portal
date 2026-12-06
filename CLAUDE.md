@@ -14,7 +14,8 @@ rather than grow one (`check_conventions.py` enforces it).
 
 1. **Test first.** Write the failing test (Rust next to the action, or a
    Playwright spec) and watch it fail for the right reason. Skip only for
-   pure styling, and say so.
+   pure styling, and say so. A behaviour change to a capability with a spec
+   in `specs/` starts with the `new-spec` skill instead.
 2. **Use the matching skill** (`new-action`, `new-form-flow`, `new-query`,
    `new-component`, `new-flash`); smallest change that passes.
 3. **`verify` each unit** before the next. Fix causes, not symptoms.
@@ -40,10 +41,12 @@ rather than grow one (`check_conventions.py` enforces it).
   Account POSTs are `/account/<thing>/<verb>`.
 - Slow or fallible work is a job; shared state lives in Postgres.
 - Public ids (`tok_…`, `pk_…`) for anything a browser or API can name.
-- Variants and 3+-value state are enums; new state gets a row in
+- Variants and 3+-value state are enums (names from `strum::IntoStaticStr`,
+  never a hand-written match); new state gets a row in
   `.claude/state-machines.md`.
 - Config is parsed once in `src/config.rs`; nothing else reads env vars.
-- Actions take `env: &Env` (never `cx`/session); time only from `env.now()`.
+- Actions take `env: &Env` (never `cx`/session; passkey ceremony actions
+  may take `&Session`, for ceremony state only); time only from `env.now()`.
   Infrastructure never imports a feature. Sizes and boundaries are enforced
   by `scripts/clean_code.py` and `check_conventions.py`.
 - Wording: sentence case, buttons "Verb noun" (a modal's heading repeats

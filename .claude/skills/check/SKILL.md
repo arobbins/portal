@@ -11,7 +11,10 @@ scripts/check-summary.sh
 
 - `--changed` runs everything but limits Playwright to Chromium and the specs for the changed
   areas (`scripts/changed_specs.py`; infrastructure changes run every spec). Use it while
-  iterating; run without the flag once before calling work done.
+  iterating and to call work done; run without the flag for infrastructure or security work
+  (CI runs the full set after every push).
+- Start the run without the flag only once edits have stopped: it takes minutes, and a file
+  changed while it runs means running it again.
 - Failed Playwright tests are rerun once. "passed after one rerun" lists the first-run failures
   as flaky or environment; mention them, but they don't block. "ENVIRONMENT FAILURE" means the
   browser or server didn't start: rerun later instead of debugging the code.

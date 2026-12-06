@@ -16,6 +16,8 @@ paths:
   *tx)` in the same transaction. `detail` is a JSON object of public ids and
   names (never secrets). The caller's channel and token id are stored, which
   is what a future "what your apps did" page reads. Add an
-  `AccountEventKind` (+ `ALL`) and extend the table's `kind` CHECK (new
-  migration). Not events: usage stamps (`last_used_at` on passkeys and
+  `AccountEventKind` (+ `ALL`) and list it in `account_event_kinds`, which
+  `account_events.kind` references (a new migration with one `INSERT INTO
+  account_event_kinds (kind) VALUES ('…');`; `jobs.kind` references
+  `job_kinds` the same way). Not events: usage stamps (`last_used_at` on passkeys and
   tokens) and system cleanup (expired links, abandoned sign-ups).

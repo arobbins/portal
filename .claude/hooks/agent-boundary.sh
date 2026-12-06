@@ -13,7 +13,13 @@ block() {
 
 relative() {
   local path="${1#"$root"/}"
-  printf '%s' "${path#./}"
+  path="${path#./}"
+  [[ "$path" == *.claude/worktrees/*/* ]] && path="${path#*.claude/worktrees/*/}"
+  printf '%s' "$path"
+}
+
+under() {
+  [[ "$target" == "$1" || "$target" == "$1"/* || "$target" == */"$1" || "$target" == */"$1"/* ]]
 }
 
 target=$(relative "$(jq -r '.tool_input.file_path // .tool_input.path // .tool_input.notebook_path // empty' <<<"$input")")
@@ -25,7 +31,7 @@ scenario_writer() {
     Read | Grep | Glob)
       [[ "$target$pattern" == *.recall* || "$target$pattern" == *.claude/projects* ]] &&
         block "Blocked: past sessions (.recall/, ~/.claude/projects/) hold the implementation and the holdout scenarios; work without them."
-      [[ "$target" == src/* || "$target" == src || "$pattern" == src/* || "$pattern" == *"/src/"* ]] &&
+      { under src || [[ "$pattern" == src/* || "$pattern" == *"/src/"* ]]; } &&
         block "Blocked: the scenario writer judges the build independently, so it never reads the implementation (src/). Work from the spec, e2e/support/ and the pages as a user sees them."
       [[ "$tool" != "Read" && -z "$target" && "$pattern" != e2e/* && "$pattern" != specs/* ]] &&
         block "Blocked: search with a path under e2e/ or specs/, so the search can't reach src/."
@@ -50,13 +56,13 @@ scenario_writer() {
 spec_builder() {
   case "$tool" in
     Write | Edit)
-      [[ "$target" == e2e/scenarios/* || "$target" == specs/* ]] &&
+      { under e2e/scenarios || under specs; } &&
         block "Blocked: the builder never edits specs or scenarios. If a scenario can't pass as written, stop and report the conflict; the main session drafts a spec amendment."
       ;;
     Read | Grep | Glob)
       [[ "$target$pattern" == *.recall* || "$target$pattern" == *.claude/projects* ]] &&
         block "Blocked: past sessions (.recall/, ~/.claude/projects/) hold the implementation and the holdout scenarios; work without them."
-      [[ "$target" == e2e/scenarios* || "$pattern" == *scenarios* ]] &&
+      { under e2e/scenarios || [[ "$target" == *e2e/scenarios* || "$pattern" == *scenarios* ]]; } &&
         block "Blocked: the scenarios are a holdout. Build from the spec; run them with 'npx playwright test scenarios/<name>.spec.ts' and read the failure output."
       ;;
     Bash)

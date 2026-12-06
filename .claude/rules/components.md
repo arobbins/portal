@@ -16,7 +16,7 @@ paths:
   (`#[component]` generates a module named after the function; a
   multi-file component such as `form` re-exports its parts with `pub use`). Available: `button` (Primary /
   Secondary / Danger; pass `href` to render it as a link, sized to its content, which ignores
-  `busy`, `disabled` and `button_type`), `form` controls (incl. `code_field`; `form_field` / `form_input` take
+  `busy`, `disabled` and `button_type`), `form` controls (`form_field` / `form_input` take
   `max_length`; `form_field(hide_label: true)` keeps the label for screen
   readers only, for a search box with a placeholder; modal forms use `DialogForm` + `dialog_input`,
   `dialog_opener`, `dialog_error_toast` from `form/dialog.rs`, and render
@@ -29,9 +29,7 @@ paths:
   above fields; pass `for_id` to tie it to a control, which `form_label`
   and fieldset legends already do),
   `menu` (popover, opened by any button with `popovertarget`), `tabs` + `tab`
-  (link tabs), `segmented` (a group of link `Segment`s, the picked one
-  `aria-current="page"`; with JS a click sets the `selected` signal and
-  `history.replaceState`s its href instead of loading), `table` (columns are `Column` consts built with
+  (link tabs), `table` (columns are `Column` consts built with
   `.sortable(key)` / `.number()` / `.date()` / `.wide_only()` /
   `.truncated()` / `.grow()` (takes the spare width: long text); the component renders the header from them, rows use
   `table_row` + `table_row_heading` for the row's main cell (give it
@@ -51,5 +49,5 @@ paths:
   highlights it on the server via `src/syntax.rs`, its `<pre>` is focusable, `line_numbers: true`
   adds CSS-only line numbers that are never copied; its Copy button is
   its own dark-panel button, as `button` variants suit light surfaces),
-  `toaster` (`persistent: true` keeps it open until its own buttons close it), `modal` (`locked: $(…)` sets `closedby="none"`; `heading: ""` + `labelled_by` for a heading of your own), `status_mark` (spinner, then a check: `done`), `confirm_dialog`
+  `toaster` (`persistent: true` keeps it open until its own buttons close it), `modal` (`locked: $(…)` sets `closedby="none"`; `heading: ""` + `labelled_by` for a heading of your own; `open_modal_button(modal_id, about)` is the small button that opens one), `status_mark` (spinner, then a check: `done`), `confirm_dialog`
   (destructive confirmations), `notice`, `notice_body` (a message and its buttons inside a notice), `icon`, `theme_switcher`. Use these before writing page-specific markup.

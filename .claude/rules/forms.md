@@ -9,7 +9,7 @@ paths:
 # Forms
 
 - **Submit busy state**: pass `submitting: Some(&is_submitting)` to `form(…)`
-  instead of writing your own `@submit`; it sets the busy state and reloads
+  not your own `@submit`; it sets the busy state and reloads
   the page if the browser restores it from the back/forward cache (otherwise
   the button would stay disabled after pressing Back). Give the button
   `busy: $(is_submitting.get())` only: a busy button is always disabled.
@@ -48,7 +48,7 @@ paths:
   shared between dialogs): `DialogForm::new(cx, MODAL_ID, failure)` takes
   the dialog's id (its error id is `{MODAL_ID}-error`) and its own no-JS failure (`Option<ProblemSpec>`) and holds the error
   field, error message and busy signals; inputs spread `dialog_input(cx,
-  &form, FIELD, &value, &draft)`; the opening button takes `attrs:
+  &form, FIELD, &value, &draft)` (`form.input(cx, FIELD, &draft)` when it opens empty); the opening button takes `attrs:
   dialog_opener(cx, &form, MODAL_ID, &[drafts…])` (up to four drafts, and it
   always clears both error signals; a dialog-opening link uses
   `dialog_link_opener`, which makes no signals, so it works in a `for` loop). The page shows whichever dialog failed in one error toast,

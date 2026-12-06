@@ -37,6 +37,8 @@ you start with none of the conversation that produced them: the spec is your who
   scenarios/<capability>.spec.ts --project=chromium --reporter=line`. Build from the
   spec's rules, placement and fixed labels; use the failure output to see what's missing.
 - Never edit `specs/` or `e2e/scenarios/` (blocked). Never weaken a check to pass.
+- Don't add an `e2e/tests/` test for a rule the spec lists as a scenario (S1…): the
+  scenario is that test. Add browser tests only for rules without one.
 - Work the project's way: test first for server rules (including the rules the spec says
   are server-tested), the matching skills (`new-action`, `new-form-flow`, `new-query`,
   `new-component`, `new-flash`), `verify` per unit, `scripts/sqlx-prepare.sh` after query

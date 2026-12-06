@@ -27,8 +27,8 @@ paths:
   and `decimal_amount`.
 - Pricing shows one `BillingPeriod` (`period.rs`; yearly by default,
   `?billing=monthly` only for exactly `monthly`) everywhere at once:
-  `pages/plan_offers.rs` groups prices per plan into `OfferPrices` (both,
-  yearly only, single), keeping only prices in the currency of the plan's
+  `pages/plan_offers.rs` groups prices per plan into `OfferPrices` (both
+  or single), keeping only prices in the currency of the plan's
   first (cheapest) price, so the switch never changes currency;
   `pages/pricing_periods.rs` renders a "Billed yearly" `toggle` per plan
   with both, all bound to one `yearly` signal (`flipped` adds the price

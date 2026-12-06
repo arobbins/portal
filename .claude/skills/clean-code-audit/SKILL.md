@@ -29,7 +29,7 @@ The automated rules (`scripts/clean_code.py`, which `check_conventions.py`,
 | Plain function length | ≤ `MAX_FUNCTION_LINES` (40): extract named helpers |
 | Component / page length | ≤ `MAX_VIEW_LINES` (75): extract child components |
 | File length before tests | ≤ `MAX_FILE_LINES` (270): split by responsibility (`token_routes.rs`, `token_fields.rs`, `auth/pages/password_routes.rs` are the pattern) |
-| Actions take `cx` or the session | take `env: &Env` + `Caller`; ceremony state goes behind a trait (`PasskeySession`) |
+| Actions take `cx` or the session | take `env: &Env` + `Caller`; only the passkey ceremonies take `&Session`, for their challenge state |
 | `now_utc()` outside `env.rs` | `env.now()` / `app.clock.now()` (tests use `Clock::Fixed`) |
 | `env::var` outside `src/config*` | a `Config` field or a `config::…` function (`config::database_url`) |
 | `get_all(COOKIE)` outside `web/cookies.rs` | `web::read_cookie` / `web::cookie_header` |
@@ -66,8 +66,8 @@ main --stat`), plus the five largest files from the report. For each, check:
    (emailed links), `Handler::of::<J>()` (jobs), `ApiAction` (API, docs,
    MCP).
 5. **Typed data**: no `String` where an enum exists (scopes, audiences,
-   kinds, statuses); DB rows map to typed models (`ApiTokenRow` →
-   `ApiToken`); errors are enums or a named error type (`JobError`,
+   kinds, statuses); DB rows map to typed models
+   (`ApiToken`); errors are enums or a named error type (`JobError`,
    `MailError`), never `String`.
 6. **Testability**: logic that depends on time takes `now`; logic that
    depends on the session takes a trait; pure logic has a unit test next to

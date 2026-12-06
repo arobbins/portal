@@ -97,5 +97,5 @@ The stop hook runs it after clippy passes, and `./check.sh` regenerates `.sqlx/`
   `CleanupJob`); `cleanup.rs` never calls a feature's `query_*` directly.
 - Sending email or calling another service after a write: `enqueue(&SomeJob { … }, &mut *tx)`
   in the same transaction, never inline. `SomeJob` implements `trait Job` (`KIND`, `run`)
-  and is listed in `server::job_handlers()`; add its `KIND` to the `jobs` kind CHECK.
+  and is listed in `server::job_handlers()`; add its `KIND` to `job_kinds` (a migration with one `INSERT INTO job_kinds (kind) VALUES ('…');`).
 - Run `./check.sh`.

@@ -63,8 +63,7 @@ paths:
 - Headings are left-aligned; `page_heading` centres by default with
   `l-page-heading--centered`. The styleguide's Tokens section lists every
   `--color-*`, `--space-*`, `--text-*` and `--radius-*` from `variables.css`;
-  a new token needs its sample class in `pages/styleguide-tokens.css` (a test
-  checks).
+  `build.rs` generates each one's sample class, so a new token shows up by itself.
 - Don't use cross-document view transitions (`@view-transition`): Chromium
   flashes white between pages.
 

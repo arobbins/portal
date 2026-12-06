@@ -5,8 +5,8 @@ description: Fast check that a change works while iterating — run only the rel
 
 # Verify a change quickly
 
-`./check.sh` runs everything in three browsers; use it once at the end. While
-iterating, do this instead.
+The `check` skill (`--changed`) is what calls work done. While iterating, do
+this instead.
 
 ## 1. Run the relevant spec on Chromium
 

@@ -17,7 +17,8 @@ skipped by any path. New features follow the `new-action` skill.
   -> ActionResult<Output, Problem>` (`Result<Result<Output,
   ActionError<Problem>>>`: outer = server error, inner = denied or a user
   problem). Sync actions without I/O drop `env` and the outer `Result`.
-  Actions never take `cx` or the session; pages pass `&env(cx)`.
+  Actions never take `cx` or the session (passkey ceremony actions take
+  `&Session` for ceremony state only); pages pass `&env(cx)`.
 - Public actions (before sign-in: `sign_in_with_password`, `register`,
   `request_password_reset`, `set_password_from_link`, passkey sign-in) take no
   `Caller` and return `Outcome<Output, Problem>`; they rate-limit themselves.

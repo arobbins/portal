@@ -18,7 +18,7 @@ paths:
   (hashed; shown once; regenerating replaces them). A correct password for
   a user with two-factor stores `PendingSecondFactor` in the session and
   goes to `/login/two-factor` instead of signing in. A password reset never
-  does: its form asks for the code (`link_needs_code`), and
+  does: its form asks for the code (`asks_for_code`), and
   `set_password_from_link` checks it in the reset's transaction
   (`second_factor_matches`); a wrong code commits only the used-up links
   (`WrongCode`, 400). Wrong codes have their own limit, 5 per 15 minutes per

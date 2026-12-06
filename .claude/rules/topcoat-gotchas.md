@@ -20,7 +20,7 @@ paths:
 - Don't bind an input's `:value` to the same signal its `@input` writes: the
   binding rewrites the field whenever the signal changes. Keep a separate
   signal for `:value` that only changes when you deliberately reset the field
-  (`field_value` vs `draft_name` in `profile/pages/profile_tab.rs`).
+  (`NameDrafts.value` vs `.draft` in `profile/pages/profile_tab.rs`).
 - Closures in `attributes! { @click=$(...) }` need a typed param:
   `|_e: Event|`. Inside `view!` directly, `|_e|` is fine.
 - `$(...)` supports only a subset of Rust (no string concatenation, no

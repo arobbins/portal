@@ -13,7 +13,8 @@ paths:
   and `web::config(cx)` (`web/context.rs`; `context::<…>` anywhere else
   fails the clean-code check). `web::redisplay(path, failure)` re-renders
   the GET page with `failure` in context; the page reads it with
-  `try_context::<Failure>(cx)`. `cx.with(value)` shadows a value
+  `web::failure::<Problem>(cx)` (the problem itself, no wrapper struct,
+  unless it carries typed-back values). `cx.with(value)` shadows a value
   for code given the child context.
 - Axum extensions (`Session`, `GlobalState`) are still read with
   `request::extensions(cx)`.
