@@ -11,6 +11,7 @@ import {
   withoutPasskeyAutofill,
 } from "../support/passkeys";
 import { expect, test } from "../support/test";
+import { letTimePass } from "../support/time";
 import { readZip } from "../support/zip";
 
 const EXPORT_FILES = [
@@ -114,7 +115,7 @@ test("S4 a wrong password exports nothing", async ({ page }, testInfo) => {
   await expect(exportDialog(page).getByRole("alert")).toHaveText(
     "Your current password is incorrect.",
   );
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await letTimePass(1_000);
   expect(downloaded).toBe(false);
   expect(await emailsAbout(email, DOWNLOADED_EMAIL)).toEqual([]);
 });

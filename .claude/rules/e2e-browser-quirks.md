@@ -22,9 +22,10 @@ Work around these in the test, never by weakening what it checks.
   moving target makes Playwright press outside it, which light-dismisses it.
 - WebKit swaps processes on a cross-site navigation (`localhost` →
   `127.0.0.1`, an OAuth redirect to a loopback client), and a `goto` that
-  starts mid-swap fails with "Cannot find web frame for the frame id". Before
-  the next `goto`, wait with `page.waitForURL` for the page to reach the new
-  site; `loopback.nextCallback(page)` already does.
+  starts mid-swap fails with "Cannot find web frame for the frame id" (seen
+  after a same-site form submit too). The `goto` guard waits for a navigation
+  already in flight (`e2e-waits.md`); after a cross-site redirect also wait
+  with `page.waitForURL`, as `loopback.nextCallback(page)` does.
 - Layout checks measure `document.body`, never `innerWidth`/`clientWidth`:
   CI's scrollbars plus `scrollbar-gutter: stable` make those 15px wider.
 - A WebKit screenshot (the failure screenshot too) adds `<style>body {}</style>`

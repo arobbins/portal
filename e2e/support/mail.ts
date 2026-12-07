@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
+import { letTimePass } from "./time";
 
 export const MAIL_DIR = process.env.E2E_MAIL_DIR ?? fileURLToPath(new URL("../.mail", import.meta.url));
 
@@ -46,7 +47,7 @@ export async function waitForEmails(address: string, count = 1): Promise<Email[]
 }
 
 export async function expectNoEmails(address: string, waitMs = 1_000) {
-  await new Promise((resolve) => setTimeout(resolve, waitMs));
+  await letTimePass(waitMs);
   const emails = (await readEmails()).filter(
     (email) => email.to.toLowerCase() === address.toLowerCase(),
   );

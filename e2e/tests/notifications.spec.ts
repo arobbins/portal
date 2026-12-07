@@ -2,6 +2,7 @@ import type { Browser } from "@playwright/test";
 import { ACCOUNT_PASSWORD, createAccount, logIn, logOut } from "../support/flows";
 import { emailsAbout, waitForEmailAbout } from "../support/mail";
 import { expect, test } from "../support/test";
+import { letTimePass } from "../support/time";
 
 const NEW_SIGN_IN = "New sign-in to your account";
 
@@ -27,7 +28,7 @@ test("signing in from a new browser sends an alert, but the same browser doesn't
   await logOut(other, "Alert Receiver");
   await logIn(other, email, ACCOUNT_PASSWORD);
   await expect(other).toHaveURL("/account");
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await letTimePass(1_000);
   expect(await emailsAbout(email, NEW_SIGN_IN)).toHaveLength(1);
   await other.context().close();
 });
@@ -48,7 +49,7 @@ test("turning sign-in alerts off saves right away and stops them", async ({
   await expect(page.getByRole("switch", { name: "New sign-in alerts" })).not.toBeChecked();
 
   const other = await signInElsewhere(browser, email);
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await letTimePass(1_000);
   expect(await emailsAbout(email, NEW_SIGN_IN)).toEqual([]);
   await other.context().close();
 });

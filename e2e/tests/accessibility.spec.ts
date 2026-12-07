@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Page, TestInfo } from "@playwright/test";
-import { openAdmin } from "../support/admin";
+import { openAdmin, signInAsNewAdmin } from "../support/admin";
 import { createToken } from "../support/api";
 import {
   ACCOUNT_PASSWORD,
@@ -26,7 +26,7 @@ import { ensurePro } from "../support/plan-entitlements";
 import { stripe } from "../support/stripe";
 import { addPasskeyToAccount, addVirtualAuthenticator, withoutPasskeyAutofill } from "../support/passkeys";
 import { totp, turnOnTwoFactor } from "../support/totp";
-import { adminUser, verifiedUser } from "../support/users";
+import { verifiedUser } from "../support/users";
 import { expect, test } from "../support/test";
 
 const CONFIRM_MODAL = "payment-confirmation";
@@ -336,8 +336,7 @@ for (const look of LOOKS) {
       const lockedContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
       const locked = await lockedContext.newPage();
       await useLook(locked, look);
-      await logIn(locked, adminUser.email, adminUser.password);
-      await expect(locked).toHaveURL("/account");
+      await signInAsNewAdmin(locked);
       await audit.pages(locked, ["/account", "/admin/confirm"]);
       await lockedContext.close();
 

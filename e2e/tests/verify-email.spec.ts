@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from "@playwright/test";
-import { logIn, register, setPassword, skipPasskeyPrompt, uniqueEmail } from "../support/flows";
+import { logIn, logOut, register, setPassword, skipPasskeyPrompt, uniqueEmail } from "../support/flows";
 import { verificationLink, waitForEmails } from "../support/mail";
 import { expect, test } from "../support/test";
 
@@ -28,8 +28,7 @@ test("a new user can register, set a password from the email link, and log in", 
   await skipPasskeyPrompt(page);
   await expect(page.locator("#your-details")).toContainText("Journey tester");
 
-  await page.getByRole("button", { name: "Journey tester" }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await logOut(page, "Journey tester");
   await logIn(page, email, PASSWORD);
 
   await expect(page).toHaveURL("/account");

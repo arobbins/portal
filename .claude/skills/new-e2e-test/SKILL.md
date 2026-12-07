@@ -40,6 +40,10 @@ Conventions are in `.claude/rules/e2e.md`; reference spec: `e2e/tests/profile.sp
 - Assert what the user sees: text visible, URL (`toHaveURL`), button enabled/disabled,
   `toHaveValue`. Toasts animate: assert `toHaveCSS("opacity", "1")` for shown and `"0"` for
   hidden.
+- Wait for outcomes, never for time: assert each action's result before the next step
+  (`submitForm` for a plain form, `letTimePass` only to show nothing changes);
+  `.claude/rules/e2e-waits.md`. Before calling a new spec done, run it under load:
+  `npx playwright test -c stress.config.ts --project=webkit --repeat-each=10 <spec>`.
 - Prove a JS path didn't reload by setting a `window` marker before and checking it after.
 - Simulate the server being unreachable with
   `page.route("**/_topcoat/runtime/procedures/**", (route) => route.abort())`, and allow the

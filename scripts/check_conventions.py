@@ -122,11 +122,13 @@ for path in sorted((ROOT / ".claude/rules").glob("*.md")):
 sys.path.insert(0, str(ROOT / "scripts"))
 import changed_specs
 import clean_code
+import e2e_waits
 import module_graph
 import safety_checks
 import state_machine_walks
 
 problems.extend(clean_code.problems())
+problems.extend(e2e_waits.problems())
 problems.extend(module_graph.problems())
 problems.extend(safety_checks.problems())
 problems.extend(state_machine_walks.problems())
@@ -171,4 +173,4 @@ if problems:
     print("Convention check failed:")
     print("\n".join(f"  {problem}" for problem in problems))
     sys.exit(1)
-print("Conventions OK (paths, limits, components, event kinds, job kinds, API registry, clean code, module graph, procedure guards, problem tests, spec areas, feature specs, inline styles, rule files)")
+print("Conventions OK (paths, limits, components, event kinds, job kinds, API registry, clean code, module graph, procedure guards, problem tests, spec areas, feature specs, inline styles, rule files, e2e waits)")

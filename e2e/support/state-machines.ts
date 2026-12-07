@@ -1,5 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { expect, type Page } from "@playwright/test";
+import { letTimePass } from "./time";
 
 const RESULTS = fileURLToPath(new URL("../../target/state-machines/browser/", import.meta.url));
 
@@ -7,6 +9,35 @@ export type Expect<S extends string> =
   | { moves: S }
   | { refused: true }
   | { unreachable: string };
+
+const SETTLE_TIMEOUT_MS = 10_000;
+const REFUSED_WATCH_MS = 400;
+
+export async function settledState<S extends string>(
+  page: Page,
+  read: () => Promise<S>,
+  expected: Expect<S>,
+): Promise<S> {
+  if ("moves" in expected) {
+    await expect
+      .poll(read, { timeout: SETTLE_TIMEOUT_MS })
+      .toBe(expected.moves)
+      .catch(() => undefined);
+  } else {
+    await letTimePass(REFUSED_WATCH_MS);
+  }
+  return read();
+}
+
+export async function holdsWithin(check: () => Promise<boolean>): Promise<boolean> {
+  return expect
+    .poll(check, { timeout: SETTLE_TIMEOUT_MS })
+    .toBe(true)
+    .then(
+      () => true,
+      () => false,
+    );
+}
 
 export type Machine<S extends string, E extends string> = {
   name: string;

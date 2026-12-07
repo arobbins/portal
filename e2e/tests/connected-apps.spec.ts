@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { ACCOUNT_PASSWORD, createAccount, setPassword, uniqueEmail } from "../support/flows";
 import { verificationLink, waitForEmails } from "../support/mail";
+import { submitForm } from "../support/navigation";
 import { type Loopback, startLoopback } from "../support/loopback";
 import {
   authorizePath,
@@ -86,7 +87,7 @@ test.describe("a Free account", () => {
     const email = uniqueEmail(testInfo, "connect-joiner");
     await page.getByLabel("Name").fill("Connect Joiner");
     await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Email").press("Enter");
+    await submitForm(page.getByLabel("Email"));
     await page.goto(verificationLink((await waitForEmails(email))[0]));
     await setPassword(page, ACCOUNT_PASSWORD);
     await expect(page.getByRole("heading", { name: "Connected apps need Pro" })).toBeVisible();

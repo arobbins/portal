@@ -1,10 +1,11 @@
 import type { Page, TestInfo } from "@playwright/test";
-import { openAdmin } from "../support/admin";
+import { openAdmin, searchUsers } from "../support/admin";
 import { bearer, createToken, getMe } from "../support/api";
 import { clearTerms } from "../support/console";
 import { parseCsv } from "../support/csv";
 import { ACCOUNT_PASSWORD, createAccount } from "../support/flows";
 import { expect, test } from "../support/test";
+import { letTimePass } from "../support/time";
 import { expectNotShown, expectShown, isShown } from "../support/toasts";
 import { readZip } from "../support/zip";
 
@@ -56,8 +57,7 @@ async function signInWithoutTermsRecord(page: Page, testInfo: TestInfo): Promise
 }
 
 async function openUser(page: Page, email: string) {
-  await page.getByLabel("Search by email or name").fill(email);
-  await page.getByLabel("Search by email or name").press("Enter");
+  await searchUsers(page, email);
   const row = page.getByRole("row", { name: new RegExp(email) });
   await expect(row).toHaveCount(1);
   await row.getByRole("link").click();
@@ -250,11 +250,11 @@ testWithLiveToasts("S8 the toast shows only on account pages and stays open", as
 
   await page.goto("/account");
   await expectTermsToast(page, "/account");
-  await page.waitForTimeout(10_000);
+  await letTimePass(10_000);
   expect(await isShown(termsToast(page)), "Terms toast still open after 10 seconds").toBe(true);
 
   await termsToast(page).getByText(NOTICE).click();
-  await page.waitForTimeout(1_500);
+  await letTimePass(1_500);
   expect(await isShown(termsToast(page)), "Terms toast still open after clicking its text").toBe(
     true,
   );

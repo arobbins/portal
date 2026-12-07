@@ -54,9 +54,10 @@ if runs lint; then
   step "Project conventions (hard-coded paths, limits in messages)"
   python3 scripts/check_conventions.py
 
-  step "Script tests (session recall, progress log)"
+  step "Script tests (session recall, progress log, e2e waits)"
   python3 scripts/recall_test.py
   python3 scripts/progress_test.py
+  python3 scripts/e2e_waits_test.py
 
   step "Clippy (warnings are errors)"
   cargo clippy --all-targets -- -D warnings

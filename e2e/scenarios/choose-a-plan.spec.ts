@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from "@playwright/test";
-import { openAdmin } from "../support/admin";
+import { openAdmin, searchUsers } from "../support/admin";
 import { bearer, closeTokenDialog, createToken, createTokenDialog, type Access } from "../support/api";
 import {
   ACCOUNT_PASSWORD,
@@ -12,6 +12,7 @@ import {
 import { verificationLink, waitForEmails } from "../support/mail";
 import { stripe, stripeStubUrl, type Delivery } from "../support/stripe";
 import { expect, test } from "../support/test";
+import { letTimePass } from "../support/time";
 import { watchTextTimes, textTimes } from "../support/text-times";
 import { expectShown } from "../support/toasts";
 
@@ -226,7 +227,7 @@ async function subscribeToPro(page: Page, email: string) {
 }
 
 async function expectStaysPro(page: Page) {
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await letTimePass(1_000);
   await openPlan(page);
   await expectOnPro(page, "Active");
 }
@@ -248,8 +249,7 @@ function activity(page: Page) {
 }
 
 async function openUser(page: Page, email: string) {
-  await page.getByLabel("Search by email or name").fill(email);
-  await page.getByLabel("Search by email or name").press("Enter");
+  await searchUsers(page, email);
   const row = page.getByRole("row", { name: new RegExp(escapeRegExp(email)) });
   await expect(row).toHaveCount(1);
   await row.getByRole("link").click();
@@ -928,7 +928,7 @@ test("S22 after 30 seconds the modal says the plan will update, and a late confi
   await expectOnPro(page, "Active", 15_000);
   await expectShown(planToast(page, "Pro"), 'toast "You\'re on Pro"');
   await expectStayedOnPage(page);
-  await page.waitForTimeout(2_500);
+  await letTimePass(2_500);
   await expectNoModal(page);
 });
 
@@ -950,7 +950,7 @@ async function closeWhileConfirming(
   await expectOnPro(page, "Active", 15_000);
   await expectShown(planToast(page, "Pro"), 'toast "You\'re on Pro"');
   await expectStayedOnPage(page);
-  await page.waitForTimeout(2_500);
+  await letTimePass(2_500);
   await expectNoModal(page);
 }
 

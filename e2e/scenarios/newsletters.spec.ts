@@ -1,5 +1,5 @@
 import type { Browser, Download, Page } from "@playwright/test";
-import { openAdmin } from "../support/admin";
+import { openAdmin, searchUsers } from "../support/admin";
 import { bearer, callMcp, closeTokenDialog, createToken } from "../support/api";
 import { ACCOUNT_PASSWORD, createAccount, logIn, logOut } from "../support/flows";
 import { expect, test } from "../support/test";
@@ -53,8 +53,7 @@ async function exportData(page: Page): Promise<Map<string, string>> {
 }
 
 async function openUser(page: Page, email: string) {
-  await page.getByLabel("Search by email or name").fill(email);
-  await page.getByLabel("Search by email or name").press("Enter");
+  await searchUsers(page, email);
   const row = page.getByRole("row", { name: new RegExp(email) });
   await expect(row).toHaveCount(1);
   await row.getByRole("link").click();

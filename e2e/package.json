@@ -7,7 +7,8 @@
     "ui": "playwright test --ui",
     "report": "playwright show-report",
     "explore-server": "node support/serve.ts",
-    "screenshot": "playwright test -c screenshot.config.ts"
+    "screenshot": "playwright test -c screenshot.config.ts",
+    "stress": "playwright test -c stress.config.ts --project=webkit --repeat-each=3"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

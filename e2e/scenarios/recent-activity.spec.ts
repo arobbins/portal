@@ -1,5 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
-import { openAdmin } from "../support/admin";
+import { openAdmin, searchUsers } from "../support/admin";
 import { parseCsv } from "../support/csv";
 import { ACCOUNT_PASSWORD, createAccount } from "../support/flows";
 import { expect, test } from "../support/test";
@@ -41,8 +41,7 @@ async function flipAlerts(page: Page, on: boolean) {
 async function openUserAsAdmin(browser: Browser, email: string) {
   const admin = await (await browser.newContext()).newPage();
   await openAdmin(admin);
-  await admin.getByLabel("Search by email or name").fill(email);
-  await admin.getByLabel("Search by email or name").press("Enter");
+  await searchUsers(admin, email);
   const row = admin.getByRole("row", { name: new RegExp(email) });
   await expect(row).toHaveCount(1);
   await row.getByRole("link").click();

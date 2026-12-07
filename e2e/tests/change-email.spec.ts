@@ -36,6 +36,7 @@ test("a user changes their email after confirming the new address", async ({
   await expect(dialog(page).getByLabel("Current email")).not.toBeEditable();
   await expect(dialog(page).getByLabel("Current email")).toHaveValue(oldEmail);
   await dialog(page).getByRole("button", { name: "Close" }).click();
+  await expect(dialog(page)).toBeHidden();
 
   await requestChange(page, newEmail);
 

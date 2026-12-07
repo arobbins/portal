@@ -14,15 +14,13 @@ import {
   addVirtualAuthenticator,
   withoutPasskeyAutofill,
 } from "../support/passkeys";
-import { adminUser } from "../support/users";
-import { openAdmin } from "../support/admin";
+import { openAdmin, searchUsers, signInAsNewAdmin } from "../support/admin";
 import { expect, test } from "../support/test";
 
 test.use({ allowedConsoleErrors: [/status of 40[34]/] });
 
 async function openUser(page: Page, email: string) {
-  await page.getByLabel("Search by email or name").fill(email);
-  await page.getByLabel("Search by email or name").press("Enter");
+  await searchUsers(page, email);
   const row = page.getByRole("row", { name: new RegExp(email) });
   await expect(row).toHaveCount(1);
   await row.getByRole("link").click();
@@ -116,8 +114,7 @@ test("an admin sorts the users table by a column and keeps the sort while search
       .filter({ hasText: tag })
       .allTextContents();
   const search = async () => {
-    await page.getByLabel("Search by email or name").fill(tag);
-    await page.getByLabel("Search by email or name").press("Enter");
+    await searchUsers(page, tag);
   };
   const emailHeading = page.getByRole("columnheader", { name: "Email" });
   const joinedHeading = page.getByRole("columnheader", { name: "Joined" });
@@ -230,15 +227,14 @@ test("an admin deletes an account", async ({ page, browser }, testInfo) => {
   const userPage = await (await browser.newContext()).newPage();
   const email = await createAccount(userPage, testInfo, "Removed User");
   await userPage.context().close();
-  await openAdmin(page);
+  const admin = await openAdmin(page);
 
   await openUser(page, email);
   await runAction(page, "Delete account");
 
   await expect(page).toHaveURL("/admin/users");
   await expect(page.getByText("The account has been deleted.")).toBeVisible();
-  await page.getByLabel("Search by email or name").fill(email);
-  await page.getByLabel("Search by email or name").press("Enter");
+  await searchUsers(page, email);
   await expect(page.getByText("No users match that search.")).toBeVisible();
 
   await page
@@ -247,16 +243,16 @@ test("an admin deletes an account", async ({ page, browser }, testInfo) => {
     .click();
   const entry = page.getByRole("row", { name: new RegExp(email) });
   await expect(entry).toContainText("Deleted the account");
-  await expect(entry).toContainText(adminUser.email);
+  await expect(entry).toContainText(admin);
   await expect(entry.getByRole("link")).toHaveCount(0);
 });
 
 test("admins can't change their own account from the admin area", async ({
   page,
 }) => {
-  await openAdmin(page);
+  const admin = await openAdmin(page);
 
-  await openUser(page, adminUser.email);
+  await openUser(page, admin);
 
   await expect(page.getByText("This is your account.")).toBeVisible();
   await expect(
@@ -265,8 +261,7 @@ test("admins can't change their own account from the admin area", async ({
 });
 
 test("a wrong password keeps the admin area locked", async ({ page }) => {
-  await logIn(page, adminUser.email, adminUser.password);
-  await expect(page).toHaveURL("/account");
+  await signInAsNewAdmin(page);
 
   await page.goto("/admin/users");
   await expect(page).toHaveURL("/admin/confirm");
@@ -283,12 +278,11 @@ test("a wrong password keeps the admin area locked", async ({ page }) => {
 test("confirming goes back to the admin page that was asked for", async ({
   page,
 }) => {
-  await logIn(page, adminUser.email, adminUser.password);
-  await expect(page).toHaveURL("/account");
+  await signInAsNewAdmin(page);
 
   await page.goto("/admin/users?q=verified");
   await expect(page).toHaveURL("/admin/confirm");
-  await page.getByLabel("Current password").fill(adminUser.password);
+  await page.getByLabel("Current password").fill(ACCOUNT_PASSWORD);
   await page.getByLabel("Current password").press("Enter");
 
   await expect(page).toHaveURL("/admin/users?q=verified");
@@ -298,8 +292,7 @@ test("confirming goes back to the admin page that was asked for", async ({
 });
 
 test("the sidebar's admin links ask to confirm in a dialog, not a page", async ({ page }) => {
-  await logIn(page, adminUser.email, adminUser.password);
-  await expect(page).toHaveURL("/account");
+  await signInAsNewAdmin(page);
   const dialog = page.getByRole("dialog", { name: "Admin area" });
 
   await page
@@ -314,13 +307,13 @@ test("the sidebar's admin links ask to confirm in a dialog, not a page", async (
   await expect(dialog.getByRole("alert")).toHaveText("Your current password is incorrect.");
   await expect(page).toHaveURL("/account");
 
-  await dialog.getByLabel("Current password").fill(adminUser.password);
+  await dialog.getByLabel("Current password").fill(ACCOUNT_PASSWORD);
   await dialog.getByLabel("Current password").press("Enter");
   await expect(page).toHaveURL("/admin/log");
 });
 
 test("the admin dialog's form never puts the password in a URL", async ({ page }) => {
-  await logIn(page, adminUser.email, adminUser.password);
+  await signInAsNewAdmin(page);
   await page
     .getByRole("navigation", { name: "Account" })
     .getByRole("link", { name: "Admin log", exact: true })

@@ -1,5 +1,5 @@
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
-import { openAdmin } from "../support/admin";
+import { openAdmin, searchUsers } from "../support/admin";
 import { ACCOUNT_PASSWORD, createAccount, logIn, uniqueEmail } from "../support/flows";
 import {
   confirmEmailLink,
@@ -18,6 +18,7 @@ import {
   type PostmarkReport,
 } from "../support/postmark";
 import { expect, test } from "../support/test";
+import { letTimePass } from "../support/time";
 
 const NEW_SIGN_IN = "New sign-in to your account";
 const ALERTS_OFF_EMAIL = "Sign-in alerts were turned off";
@@ -81,8 +82,7 @@ async function signInElsewhere(browser: Browser, email: string) {
 async function openUserAsAdmin(browser: Browser, email: string) {
   const admin = await newPage(browser);
   await openAdmin(admin);
-  await admin.getByLabel("Search by email or name").fill(email);
-  await admin.getByLabel("Search by email or name").press("Enter");
+  await searchUsers(admin, email);
   const row = admin.getByRole("row", { name: new RegExp(email) });
   await expect(row).toHaveCount(1);
   await row.getByRole("link").click();
@@ -250,7 +250,7 @@ test("S4 a marked account gets no sign-in alert but still gets a reset link", as
   await expect(page.getByText(bouncing(email))).toBeVisible();
 
   await signInElsewhere(browser, email);
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  await letTimePass(1_000);
   expect(await emailsAbout(email, NEW_SIGN_IN)).toEqual([]);
 
   const resetter = await newPage(browser);

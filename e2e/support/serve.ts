@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { testDatabaseUrl } from "./environment.ts";
+import { letTimePass } from "./time.ts";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -33,7 +34,7 @@ async function waitFor(url: string, timeout: number) {
   while (Date.now() < deadline) {
     const up = await fetch(url).then((response) => response.status < 500, () => false);
     if (up) return;
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await letTimePass(500);
   }
   console.error(`${url} didn't come up`);
   stopAll(1);

@@ -33,7 +33,7 @@ for the full suite and the `verify` skill for one spec.
   (`support/styles.ts`).
 - Shared helpers: `support/flows.ts` (`register`, `logIn`, `uniqueEmail`,
   `createAccount`, `createAccountAtPasskeyPrompt`, `skipPasskeyPrompt`,
-  `logOut`, `setPassword`), `support/passkeys.ts` (virtual authenticator), `support/api.ts` (`createToken`,
+  `logOut`, `chooseFromMenu`, `setPassword`), `support/passkeys.ts` (virtual authenticator), `support/api.ts` (`createToken`,
   `bearer`, `getMe`), `support/mail.ts`
   (`waitForEmails`, `expectNoEmails`, `verificationLink`, `resetLink`),
   `support/users.ts` (seeded users — keep in sync with `src/seed.rs`),
@@ -41,7 +41,7 @@ for the full suite and the `verify` skill for one spec.
   `support/totp.ts` (`totp`, `turnOnTwoFactor`), `support/state-machines.ts` (browser state machines for the report; see
   `.claude/state-machines.md`).
   Tests that change data use their own `uniqueEmail` user, never the seeded
-  ones. New accounts land on the passkey prompt; `createAccount` answers
+  ones; `openAdmin`/`signInAsNewAdmin` (`support/admin.ts`) make the admin. New accounts land on the passkey prompt; `createAccount` answers
   "Not now", so later password logins go straight to `/account`.
 - Toasts are held open in tests (`holdToasts`, on by default in
   `support/test.ts`; held toasts ignore clicks), so a slow machine can't miss
@@ -51,8 +51,7 @@ for the full suite and the `verify` skill for one spec.
   a seeded one.
 - Browser quirks (Firefox clicks and slow tabs, popovers, layout widths):
   `e2e-browser-quirks.md`.
-- Find a flake with `--repeat-each=2 --workers=16`, then read the failing
-  test's `trace.zip`.
+- Waiting, and finding flakes (`npm run stress`): `e2e-waits.md`.
 - Find elements by role/label/text
   (`getByRole("button", { name: "Show toast" })`), not CSS classes; assert
   visible behavior. One spec file per feature. Scoping to a settings card

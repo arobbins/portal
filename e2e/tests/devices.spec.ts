@@ -1,5 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
-import { ACCOUNT_PASSWORD, createAccount, logIn } from "../support/flows";
+import { ACCOUNT_PASSWORD, createAccount, logIn, logOut } from "../support/flows";
 import { expect, test } from "../support/test";
 
 const FIREFOX_ON_LINUX =
@@ -74,9 +74,7 @@ test("signing out from the menu removes the device from the list", async ({
   const email = await createAccount(page, testInfo, "Leaving Owner");
   const phone = await signInElsewhere(browser, email, SAFARI_ON_IPHONE);
 
-  await phone.getByRole("button", { name: "Leaving Owner" }).click();
-  await phone.getByRole("button", { name: "Sign out" }).click();
-  await expect(phone).toHaveURL("/login");
+  await logOut(phone, "Leaving Owner");
 
   await page.goto("/account/settings/devices");
   await expect(devices(page).getByText("Safari on iOS")).toHaveCount(0);

@@ -51,10 +51,8 @@ test("logging out returns to login and protects the account page again", async (
   await logIn(page, verifiedUser.email, verifiedUser.password);
   await expect(page).toHaveURL("/account");
 
-  await page.getByRole("button", { name: verifiedUser.name }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await logOut(page, verifiedUser.name);
 
-  await expect(page).toHaveURL("/login");
   await page.goto("/account");
   await expect(page).toHaveURL("/login");
 });

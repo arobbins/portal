@@ -1,7 +1,15 @@
 import type { Page, Route } from "@playwright/test";
-import { type Cell, type Machine, eachCell, writeResults } from "../support/state-machines";
+import {
+  type Cell,
+  type Machine,
+  eachCell,
+  holdsWithin,
+  settledState,
+  writeResults,
+} from "../support/state-machines";
 import { createAccount } from "../support/flows";
 import { addStyles } from "../support/styles";
+import { letTimePass } from "../support/time";
 import { expect, test } from "../support/test";
 
 test.skip(({ browserName }) => browserName !== "chromium", "one browser writes the report");
@@ -102,9 +110,8 @@ class ButtonWatch {
     }, SUBMIT);
   }
 
-  async settle(page: Page) {
-    await page.waitForTimeout(200);
-    return this.last;
+  state(): SubmitState {
+    return this.last.busy ? "busy" : "idle";
   }
 }
 
@@ -131,7 +138,7 @@ async function applySubmit(page: Page, server: SlowServer, event: SubmitEvent, e
       return;
     case "press_again":
       await page.keyboard.press("Enter");
-      await page.waitForTimeout(300);
+      await letTimePass(300);
       return;
     case "response_arrives": {
       const loaded = page.waitForEvent("load");
@@ -163,11 +170,11 @@ test("the form submit state machine", async ({ page }) => {
     const email = `submit-${count++}@example.test`;
     await page.goto(FORM);
     if (from === "busy") await applySubmit(page, server, "submit_slow", email);
-    expect((await watch.settle(page)).busy ? "busy" : "idle").toBe(from);
+    await expect.poll(() => watch.state()).toBe(from);
     const postsBefore = server.posts;
     await applySubmit(page, server, event, email);
-    const button = await watch.settle(page);
-    const actual: SubmitState = button.busy ? "busy" : "idle";
+    const actual = await settledState(page, async () => watch.state(), expected);
+    const button = watch.last;
     const broken: string[] = [];
     const sent = server.posts - postsBefore;
     if (sent > (event === "press_again" ? 0 : 1)) broken.push(ONE_REQUEST);
@@ -386,14 +393,13 @@ test.describe("toasts that time out", () => {
           await page.locator(".a-toaster--is-open").click();
           break;
         case "time_runs_out":
-          await page.waitForTimeout(6_000);
+          await letTimePass(6_000);
           break;
         case "reload":
           await page.reload();
           break;
       }
-      await page.waitForTimeout(400);
-      const actual = await toastState(page);
+      const actual = await settledState(page, () => toastState(page), expected);
       const broken: string[] = [];
       const open = page.locator(".a-toaster--is-open");
       if ((await open.count()) > 1) broken.push(AT_MOST_ONE);
@@ -404,12 +410,13 @@ test.describe("toasts that time out", () => {
         if (!live) broken.push(ANNOUNCED);
       }
       const closed = page.locator(".a-toaster:not(.a-toaster--is-open) .a-notice");
-      for (const element of await closed.all()) {
-        if (await element.isVisible()) {
-          broken.push(HIDDEN_IS_GONE);
-          break;
+      const closedAreGone = async () => {
+        for (const element of await closed.all()) {
+          if (await element.isVisible()) return false;
         }
-      }
+        return true;
+      };
+      if (!(await holdsWithin(closedAreGone))) broken.push(HIDDEN_IS_GONE);
       cells.push({ from, event, actual, accepted: true, broken });
     }
     expect(writeResults(toast, cells)).toEqual([]);
@@ -458,7 +465,7 @@ async function noticeState(page: Page): Promise<NoticeState> {
 }
 
 async function waitForFadeToEnd(page: Page, from: NoticeState) {
-  if (from !== "dismissing") return page.waitForTimeout(2_500);
+  if (from !== "dismissing") return letTimePass(2_500);
   await expect
     .poll(() => noticeState(page), { timeout: 10_000 })
     .not.toBe("dismissing")
@@ -508,7 +515,7 @@ test("the notice state machine", async ({ page }) => {
         await addStyles(page, SLOW_FADE);
         break;
     }
-    const actual = await noticeState(page);
+    const actual = await settledState(page, () => noticeState(page), expected);
     const broken: string[] = [];
     if (actual === "dismissed" && (await page.getByText(DISMISSIBLE).isVisible())) {
       broken.push(GONE_TAKES_NO_SPACE);

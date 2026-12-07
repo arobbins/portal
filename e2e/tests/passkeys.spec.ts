@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { ACCOUNT_PASSWORD, createAccount, logOut } from "../support/flows";
+import { ACCOUNT_PASSWORD, chooseFromMenu, createAccount, logOut } from "../support/flows";
 import { waitForEmails } from "../support/mail";
 import { addVirtualAuthenticator, withoutPasskeyAutofill } from "../support/passkeys";
 import { expect, test } from "../support/test";
@@ -88,8 +88,7 @@ test.describe("with a passkey-capable device", () => {
     await addPasskey(page);
     await expect(page.locator("#passkeys").getByRole("listitem")).toHaveCount(1);
 
-    await page.getByRole("button", { name: "Autofill Signer" }).click();
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await chooseFromMenu(page, "Autofill Signer", "Sign out");
 
     await expect(page).toHaveURL("/account");
     await expect(page.locator("#your-details")).toContainText("Autofill Signer");

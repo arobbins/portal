@@ -1,4 +1,4 @@
-import { logIn, register, setPassword, skipPasskeyPrompt, uniqueEmail } from "../support/flows";
+import { logIn, logOut, register, setPassword, skipPasskeyPrompt, uniqueEmail } from "../support/flows";
 import { verificationLink, waitForEmails } from "../support/mail";
 import { expect, test } from "../support/test";
 
@@ -15,8 +15,7 @@ test("after 5 wrong passwords, even the right password is refused for a while", 
   await page.goto(verificationLink((await waitForEmails(email))[0]));
   await setPassword(page, PASSWORD);
   await skipPasskeyPrompt(page);
-  await page.getByRole("button", { name: "Locked tester" }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await logOut(page, "Locked tester");
 
   for (let attempt = 1; attempt <= 5; attempt++) {
     await logIn(page, email, `wrong-password-${attempt}`);

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { createAccount } from "../support/flows";
 import { stripe, stripeStubUrl, type Delivery } from "../support/stripe";
 import { expect, test } from "../support/test";
+import { letTimePass } from "../support/time";
 
 const CONFIRMING = "Confirming your payment…";
 const CONFIRMED = "You're on Pro!";
@@ -21,7 +22,7 @@ async function openCheckoutForPro(page: Page) {
 
 async function loadPageScriptLate(page: Page) {
   await page.route(/\/_topcoat\/assets\/topcoat-[^/]*\.js$/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, LATE_SCRIPT_MS));
+    await letTimePass(LATE_SCRIPT_MS);
     await route.continue();
   });
 }
