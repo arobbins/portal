@@ -63,6 +63,7 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
         ports:
           - 5432:5432
         options: >-
@@ -92,6 +93,7 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
         ports:
           - 5432:5432
         options: >-
