@@ -50,7 +50,7 @@ if [[ "$step" == Behavior* ]]; then
   done | head -150
 else
   section=$(sed -n "/^==> $step/,\$p" "$log")
-  errors=$(grep -E '^(error|warning)|-->|^\s+\||panicked|FAILED|failed|Convention|^  src/|left:|right:|^Diff in|would reformat|need formatting' <<<"$section" | head -60)
+  errors=$(grep -E '^(error|warning)|-->|^\s+\||panicked|overflowed its stack|fatal runtime error|signal: [0-9]+|FAILED|failed|Convention|^  src/|left:|right:|^Diff in|would reformat|need formatting' <<<"$section" | head -60)
   if [[ -n "$errors" ]]; then
     printf '%s\n' "$errors"
   else

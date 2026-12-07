@@ -88,5 +88,6 @@ rather than grow one (`check_conventions.py` enforces it).
 - Format: `topcoat fmt --rustfmt $(find src -name "*.rs")`, never `leptosfmt`.
 - Migrations: always a new file; e2e DB first, then `sqlx migrate run`.
 
-If the setup itself cost time, end with one "Workflow suggestion" line;
-change it only once the user agrees.
+If the setup itself cost time, make the workflow fix yourself (the user's
+standing decision: no need to ask) and end with one "Workflow change" line
+saying what changed.
