@@ -54,5 +54,5 @@ paths:
   `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`.
 - Actions are pinned to release commit SHAs (Nov 24: checkout v7.0.1,
   setup-node v7.1.0, upload-artifact v7.0.2, rust-cache v2.9.3,
-  install-action v2.90.8). Dependabot (`.github/dependabot.yml`, 3-day
+  install-action v2.90.11). Dependabot (`.github/dependabot.yml`, 3-day
   cooldown) opens weekly PRs for actions, cargo and npm.
