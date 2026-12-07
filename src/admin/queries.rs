@@ -79,6 +79,7 @@ pub async fn query_search_users(
 
 pub async fn query_count_user_things(
     user_id: UserId,
+    now: OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<UserCounts, sqlx::Error> {
     sqlx::query_as!(
@@ -86,9 +87,10 @@ pub async fn query_count_user_things(
         r#"SELECT u.created_at,
             (SELECT count(*) FROM user_passkeys p WHERE p.user_id = u.id) AS "passkeys!",
             (SELECT count(*) FROM user_devices d WHERE d.user_id = u.id AND d.session_version = u.session_version) AS "devices!",
-            (SELECT count(*) FROM api_tokens t WHERE t.user_id = u.id AND t.expires_at > now()) AS "api_tokens!"
+            (SELECT count(*) FROM api_tokens t WHERE t.user_id = u.id AND t.expires_at > $2) AS "api_tokens!"
         FROM users u WHERE u.id = $1"#,
         user_id.get(),
+        now,
     )
     .fetch_one(db)
     .await

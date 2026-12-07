@@ -679,3 +679,27 @@ async fn only_admins_in_a_browser_can_view_or_change_a_user(db: PgPool) {
     assert_eq!(untouched.session_version, user.session_version);
     assert_eq!(logged(&db).await, []);
 }
+
+#[sqlx::test]
+async fn token_counts_leave_out_tokens_expired_by_the_app_clock(db: PgPool) {
+    let admin = admin(&db).await;
+    let user = active_user("counted@example.test", &db).await;
+    crate::api_tokens::testing::issue_token(
+        user.id,
+        &["profile:read"],
+        time::Duration::days(1),
+        &db,
+    )
+    .await;
+    let later = App {
+        clock: crate::env::Clock::Fixed(time::OffsetDateTime::now_utc() + time::Duration::days(2)),
+        ..App::for_tests(db.clone())
+    };
+
+    let overview = get_user(&later.env(None), &admin, &target(&user))
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(overview.counts.api_tokens, 0);
+}

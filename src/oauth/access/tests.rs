@@ -129,6 +129,7 @@ async fn an_admins_connection_works_on_free_until_they_stop_being_an_admin(db: P
     crate::user::queries::query_set_role_by_email(
         &user.email,
         crate::user::model::Role::Subscriber,
+        time::OffsetDateTime::now_utc(),
         &db,
     )
     .await

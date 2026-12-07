@@ -108,9 +108,14 @@ impl Bench {
             E::AdminActs => sign_out_user(&env, admin, target).await.unwrap().is_ok(),
             E::AdminChangesNothing => enable_user(&env, admin, target).await.unwrap().is_ok(),
             E::ConsoleGrantsAdmin => {
-                change_role(&self.app.db, Change::Grant, &self.target_email)
-                    .await
-                    .unwrap()
+                change_role(
+                    &self.app.db,
+                    Change::Grant,
+                    &self.target_email,
+                    time::OffsetDateTime::now_utc(),
+                )
+                .await
+                .unwrap()
                     == RoleOutcome::Changed
             }
             E::AdminDeletesAccount => delete_user(&env, admin, target).await.unwrap().is_ok(),

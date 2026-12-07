@@ -157,7 +157,8 @@ async fn apply_password(
     match purpose {
         TokenPurpose::EmailVerification => {
             let Some(user) =
-                query_set_password_and_verify_user(user_id, password_hash, &mut *tx).await?
+                query_set_password_and_verify_user(user_id, password_hash, env.now(), &mut *tx)
+                    .await?
             else {
                 return Ok(None);
             };

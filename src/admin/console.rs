@@ -62,7 +62,7 @@ pub async fn run(database_url: &str, args: &[String]) {
         .await
         .expect("could not connect to DATABASE_URL");
 
-    match change_role(&db, change, &email).await {
+    match change_role(&db, change, &email, crate::env::Clock::System.now()).await {
         Ok(RoleOutcome::Changed) => println!("{email} is now {}", role_name(change.role())),
         Ok(RoleOutcome::AlreadySet) => println!("{email} is already {}", role_name(change.role())),
         Ok(RoleOutcome::NoAccount) => {
@@ -107,9 +107,10 @@ pub async fn change_role(
     db: &PgPool,
     change: Change,
     email: &str,
+    now: time::OffsetDateTime,
 ) -> Result<RoleOutcome, sqlx::Error> {
     let mut tx = db.begin().await?;
-    let Some(user_id) = query_set_role_by_email(email, change.role(), &mut *tx).await? else {
+    let Some(user_id) = query_set_role_by_email(email, change.role(), now, &mut *tx).await? else {
         let exists = query_get_user_by_email(email, &mut *tx).await?.is_some();
         return Ok(if exists {
             RoleOutcome::AlreadySet
@@ -139,10 +140,36 @@ mod tests {
     use crate::user::testing::active_user;
 
     #[sqlx::test]
+    async fn granting_stamps_admin_granted_at_with_the_given_time(db: PgPool) {
+        let at = time::macros::datetime!(2031-03-04 05:06:07 UTC);
+        let user = active_user("stamped-admin@example.test", &db).await;
+
+        change_role(&db, Change::Grant, &user.email, at)
+            .await
+            .unwrap();
+
+        let granted = sqlx::query_scalar!(
+            "SELECT admin_granted_at FROM users WHERE id = $1",
+            user.id.get()
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(granted, Some(at));
+    }
+
+    #[sqlx::test]
     async fn granting_and_revoking_changes_the_role_and_records_it(db: PgPool) {
         let user = active_user("promoted@example.test", &db).await;
 
-        let grant = change_role(&db, Change::Grant, &user.email).await.unwrap();
+        let grant = change_role(
+            &db,
+            Change::Grant,
+            &user.email,
+            time::OffsetDateTime::now_utc(),
+        )
+        .await
+        .unwrap();
         assert_eq!(grant, RoleOutcome::Changed);
         let role = sqlx::query_scalar!(
             r#"SELECT role AS "role: Role" FROM users WHERE id = $1"#,
@@ -153,13 +180,32 @@ mod tests {
         .unwrap();
         assert_eq!(role, Role::Admin);
 
-        let again = change_role(&db, Change::Grant, &user.email).await.unwrap();
+        let again = change_role(
+            &db,
+            Change::Grant,
+            &user.email,
+            time::OffsetDateTime::now_utc(),
+        )
+        .await
+        .unwrap();
         assert_eq!(again, RoleOutcome::AlreadySet);
-        let revoke = change_role(&db, Change::Revoke, &user.email).await.unwrap();
+        let revoke = change_role(
+            &db,
+            Change::Revoke,
+            &user.email,
+            time::OffsetDateTime::now_utc(),
+        )
+        .await
+        .unwrap();
         assert_eq!(revoke, RoleOutcome::Changed);
-        let nobody = change_role(&db, Change::Grant, "nobody@example.test")
-            .await
-            .unwrap();
+        let nobody = change_role(
+            &db,
+            Change::Grant,
+            "nobody@example.test",
+            time::OffsetDateTime::now_utc(),
+        )
+        .await
+        .unwrap();
         assert_eq!(nobody, RoleOutcome::NoAccount);
         let events = sqlx::query!(
             "SELECT kind, channel FROM account_events WHERE user_id = $1 ORDER BY id",

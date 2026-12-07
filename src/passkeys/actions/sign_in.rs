@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use topcoat::{Error, router::StatusCode};
-use webauthn_rs::prelude::{Passkey, PublicKeyCredential};
+use webauthn_rs::prelude::{AuthenticationResult, Passkey, PublicKeyCredential};
 
 use super::registration::CeremonyProblem;
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
@@ -90,7 +90,7 @@ pub async fn finish_passkey_sign_in(
         return fail(PasskeySignInProblem::UnknownPasskey);
     };
 
-    let mut passkey: Passkey = stored.passkey.0;
+    let passkey: Passkey = stored.passkey.0;
     let Ok(result) = webauthn.finish_discoverable_authentication_v2(credential, state, &passkey)
     else {
         return fail(PasskeySignInProblem::Ceremony(CeremonyProblem::NotVerified));
@@ -98,10 +98,19 @@ pub async fn finish_passkey_sign_in(
     if let Err(problem) = may_sign_in(&user) {
         return fail(problem);
     }
-    passkey.update_credential(&result);
-    query_record_passkey_use(stored.id, &passkey, result.backup_state(), env.db()).await?;
+    record_passkey_use(env, stored.id, passkey, &result).await?;
 
     Ok(Ok(user))
+}
+
+pub(super) async fn record_passkey_use(
+    env: &Env<'_>,
+    id: i32,
+    mut passkey: Passkey,
+    result: &AuthenticationResult,
+) -> Result<(), sqlx::Error> {
+    passkey.update_credential(result);
+    query_record_passkey_use(id, &passkey, result.backup_state(), env.now(), env.db()).await
 }
 
 fn may_sign_in(user: &User) -> Result<(), PasskeySignInProblem> {

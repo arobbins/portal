@@ -75,10 +75,15 @@ async fn admins_have_every_feature_whatever_their_plan(db: PgPool) {
     make_admin(&user.email, &db).await;
     assert_eq!(features_now(&user, &db).await, Features::all());
 
-    query_set_role_by_email(&user.email, Role::Subscriber, &db)
-        .await
-        .unwrap()
-        .unwrap();
+    query_set_role_by_email(
+        &user.email,
+        Role::Subscriber,
+        time::OffsetDateTime::now_utc(),
+        &db,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     assert_eq!(features_now(&user, &db).await, Features::NONE);
 }
 

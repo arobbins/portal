@@ -113,8 +113,18 @@ async fn apply(env: &Env<'_>, event: RoleEvent, email: &str) -> Run {
             finish_registrations(app).await;
             accepted
         }
-        E::Grant => change_role(db, Change::Grant, email).await.unwrap() == RoleOutcome::Changed,
-        E::Revoke => change_role(db, Change::Revoke, email).await.unwrap() == RoleOutcome::Changed,
+        E::Grant => {
+            change_role(db, Change::Grant, email, time::OffsetDateTime::now_utc())
+                .await
+                .unwrap()
+                == RoleOutcome::Changed
+        }
+        E::Revoke => {
+            change_role(db, Change::Revoke, email, time::OffsetDateTime::now_utc())
+                .await
+                .unwrap()
+                == RoleOutcome::Changed
+        }
     };
     let user = query_get_user_by_email(email, db)
         .await

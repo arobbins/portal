@@ -75,20 +75,19 @@ async fn seed_user(user: &SeedUser, db: &PgPool) {
         email: user.email,
     };
     let user_id = query_insert_user(&new_user, db).await.unwrap().unwrap();
-    seed_current_agreement(user_id, crate::env::Clock::System.now(), db)
-        .await
-        .unwrap();
+    let now = crate::env::Clock::System.now();
+    seed_current_agreement(user_id, now, db).await.unwrap();
 
     if let Some(password) = user.password {
         let password_hash = hash_password(password).await.unwrap();
-        query_set_password_and_verify_user(user_id, &password_hash, db)
+        query_set_password_and_verify_user(user_id, &password_hash, now, db)
             .await
             .unwrap()
             .unwrap();
         never_prompt_for_passkeys(user_id, db).await.unwrap();
     }
     if user.admin {
-        query_set_role_by_email(user.email, Role::Admin, db)
+        query_set_role_by_email(user.email, Role::Admin, now, db)
             .await
             .unwrap();
     }

@@ -88,9 +88,14 @@ impl Admin {
 
     async fn arrange(&mut self, from: UnlockState, email: &str) {
         let user = active_user(email, &self.db).await;
-        change_role(&self.db, Change::Grant, &user.email)
-            .await
-            .unwrap();
+        change_role(
+            &self.db,
+            Change::Grant,
+            &user.email,
+            time::OffsetDateTime::now_utc(),
+        )
+        .await
+        .unwrap();
         assert!(self.browser.sign_in(email, TEST_PASSWORD).await);
         assert_eq!(self.look().await.state, S::Locked, "arranging {email}");
         if from == S::Unlocked {
@@ -118,10 +123,18 @@ impl Admin {
                 self.browser.post(crate::routes::LOGOUT_PATH, "").await;
                 self.browser.sign_in(email, password).await
             }
-            E::RoleRevoked => change_role(&db, Change::Revoke, email).await.is_ok(),
+            E::RoleRevoked => {
+                change_role(&db, Change::Revoke, email, time::OffsetDateTime::now_utc())
+                    .await
+                    .is_ok()
+            }
             E::RoleRevokedAndGranted => {
-                change_role(&db, Change::Revoke, email).await.unwrap();
-                change_role(&db, Change::Grant, email).await.is_ok()
+                change_role(&db, Change::Revoke, email, time::OffsetDateTime::now_utc())
+                    .await
+                    .unwrap();
+                change_role(&db, Change::Grant, email, time::OffsetDateTime::now_utc())
+                    .await
+                    .is_ok()
             }
         }
     }

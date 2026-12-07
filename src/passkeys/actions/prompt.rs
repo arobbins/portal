@@ -22,7 +22,7 @@ pub enum PromptAnswer {
 }
 
 pub async fn passkey_prompt_due(env: &Env<'_>, user_id: UserId) -> Result<bool, sqlx::Error> {
-    query_get_passkey_prompt_due(user_id, env.db()).await
+    query_get_passkey_prompt_due(user_id, env.now(), env.db()).await
 }
 
 pub async fn never_prompt_for_passkeys(
@@ -43,7 +43,7 @@ pub async fn answer_passkey_prompt(
     let mut tx = env.db().begin().await?;
     let kind = match answer {
         PromptAnswer::NotNow => {
-            query_snooze_passkey_prompt(user_id, PROMPT_SNOOZE_DAYS, &mut *tx).await?;
+            query_snooze_passkey_prompt(user_id, PROMPT_SNOOZE_DAYS, env.now(), &mut *tx).await?;
             AccountEventKind::PasskeyPromptSnoozed
         }
         PromptAnswer::Never => {
@@ -57,3 +57,6 @@ pub async fn answer_passkey_prompt(
 
     Ok(Ok(()))
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.created_at,\n            (SELECT count(*) FROM user_passkeys p WHERE p.user_id = u.id) AS \"passkeys!\",\n            (SELECT count(*) FROM user_devices d WHERE d.user_id = u.id AND d.session_version = u.session_version) AS \"devices!\",\n            (SELECT count(*) FROM api_tokens t WHERE t.user_id = u.id AND t.expires_at > now()) AS \"api_tokens!\"\n        FROM users u WHERE u.id = $1",
+  "query": "SELECT u.created_at,\n            (SELECT count(*) FROM user_passkeys p WHERE p.user_id = u.id) AS \"passkeys!\",\n            (SELECT count(*) FROM user_devices d WHERE d.user_id = u.id AND d.session_version = u.session_version) AS \"devices!\",\n            (SELECT count(*) FROM api_tokens t WHERE t.user_id = u.id AND t.expires_at > $2) AS \"api_tokens!\"\n        FROM users u WHERE u.id = $1",
   "describe": {
     "columns": [
       {
@@ -35,7 +35,8 @@
     ],
     "parameters": {
       "Left": [
-        "Int4"
+        "Int4",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -45,5 +46,5 @@
       null
     ]
   },
-  "hash": "40333f997092d6e361de6519e91a8e4500c3a4baec636e728f713da55fb32a64"
+  "hash": "45e7df553197f236521fa7c390712c8abf3357b1249b6555094a182523a5bb72"
 }

@@ -90,13 +90,15 @@ pub async fn query_record_passkey_use(
     id: i32,
     passkey: &WebauthnPasskey,
     backed_up: bool,
+    now: time::OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE user_passkeys SET passkey = $1, backed_up = $2, last_used_at = now() WHERE id = $3",
+        "UPDATE user_passkeys SET passkey = $1, backed_up = $2, last_used_at = $4 WHERE id = $3",
         Json(passkey) as _,
         backed_up,
         id,
+        now,
     )
     .execute(db)
     .await?;
@@ -138,11 +140,13 @@ pub async fn query_delete_passkey(
 
 pub async fn query_get_passkey_prompt_due(
     user_id: UserId,
+    now: time::OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<bool, sqlx::Error> {
     let due = sqlx::query_scalar!(
-        "SELECT (passkey_prompt_after IS NULL OR passkey_prompt_after <= now()) AND NOT EXISTS (SELECT 1 FROM user_passkeys WHERE user_passkeys.user_id = users.id) AS \"due!\" FROM users WHERE id = $1",
+        "SELECT (passkey_prompt_after IS NULL OR passkey_prompt_after <= $2) AND NOT EXISTS (SELECT 1 FROM user_passkeys WHERE user_passkeys.user_id = users.id) AS \"due!\" FROM users WHERE id = $1",
         user_id.get(),
+        now,
     )
     .fetch_optional(db)
     .await?;
@@ -153,12 +157,14 @@ pub async fn query_get_passkey_prompt_due(
 pub async fn query_snooze_passkey_prompt(
     user_id: UserId,
     days: i32,
+    now: time::OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE users SET passkey_prompt_after = now() + make_interval(days => $2) WHERE id = $1",
+        "UPDATE users SET passkey_prompt_after = $3::timestamptz + make_interval(days => $2) WHERE id = $1",
         user_id.get(),
         days,
+        now,
     )
     .execute(db)
     .await?;

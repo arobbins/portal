@@ -3,6 +3,7 @@ use topcoat::{Error, router::StatusCode};
 use webauthn_rs::prelude::{Passkey, PublicKeyCredential};
 
 use super::registration::CeremonyProblem;
+use super::sign_in::record_passkey_use;
 use crate::action::{
     ActionProblem, ActionResult, Caller, ProblemSpec, TooManyAttempts, authorize, fail,
 };
@@ -10,8 +11,7 @@ use crate::auth::reauth::grant_passkey_reauth;
 use crate::env::Env;
 use crate::ids::UserId;
 use crate::passkeys::queries::{
-    query_get_passkey_by_credential, query_list_passkeys, query_record_passkey_use,
-    query_user_has_passkey,
+    query_get_passkey_by_credential, query_list_passkeys, query_user_has_passkey,
 };
 use crate::passkeys::webauthn::{VERIFICATION_STATE, store_ceremony, take_ceremony};
 use crate::permission::Permission;
@@ -99,9 +99,7 @@ pub async fn finish_passkey_verification(
         return fail(not_verified);
     };
 
-    let mut passkey: Passkey = stored.passkey.0;
-    passkey.update_credential(&result);
-    query_record_passkey_use(stored.id, &passkey, result.backup_state(), env.db()).await?;
+    record_passkey_use(env, stored.id, stored.passkey.0, &result).await?;
     grant_passkey_reauth(session, user, env.now()).await?;
     Ok(Ok(()))
 }

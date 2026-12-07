@@ -26,13 +26,15 @@ pub async fn query_update_user_email(
 pub async fn query_set_password_and_verify_user(
     user_id: UserId,
     password_hash: &str,
+    now: time::OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<Option<User>, sqlx::Error> {
     user_query!(
-        "UPDATE users SET password = $1, verified_at = now(), session_version = session_version + 1 WHERE id = $2 AND password IS NULL RETURNING ",
+        "UPDATE users SET password = $1, verified_at = $3, session_version = session_version + 1 WHERE id = $2 AND password IS NULL RETURNING ",
         "",
         password_hash,
         user_id.get(),
+        now,
     )
     .fetch_optional(db)
     .await

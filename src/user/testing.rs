@@ -22,15 +22,20 @@ pub async fn active_user(email: &str, db: &PgPool) -> Arc<User> {
 
 pub async fn activate(user_id: UserId, db: &PgPool) -> Arc<User> {
     let password_hash = hash_password(TEST_PASSWORD).await.unwrap();
-    let user = query_set_password_and_verify_user(user_id, &password_hash, db)
-        .await
-        .unwrap()
-        .unwrap();
+    let user = query_set_password_and_verify_user(
+        user_id,
+        &password_hash,
+        time::OffsetDateTime::now_utc(),
+        db,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     Arc::new(user)
 }
 
 pub async fn make_admin(email: &str, db: &PgPool) {
-    query_set_role_by_email(email, Role::Admin, db)
+    query_set_role_by_email(email, Role::Admin, time::OffsetDateTime::now_utc(), db)
         .await
         .unwrap()
         .unwrap();

@@ -234,3 +234,38 @@ async fn a_registered_passkey_signs_its_owner_in_until_the_account_is_disabled(d
         .unwrap();
     assert_eq!(sign_in().await.unwrap_err(), PasskeySignInProblem::Disabled);
 }
+
+#[sqlx::test]
+async fn a_passkey_sign_in_is_stamped_with_the_app_clock(db: PgPool) {
+    let at = time::macros::datetime!(2031-03-04 05:06:07 UTC);
+    let app = App {
+        clock: Clock::Fixed(at),
+        ..App::for_tests(db.clone())
+    };
+    let env = app.env(None);
+    let user = active_user("stamped@example.test", &db).await;
+    let caller = crate::action::Caller::browser(user.clone());
+    let session = session();
+    let authenticator = Authenticator::new();
+    let with_password = StartRegistration {
+        current_password: Some(TEST_PASSWORD.to_string()),
+    };
+    let adding = start_passkey_registration(&env, &session, &caller, &with_password).await;
+    let created = authenticator.create(&adding.unwrap().unwrap());
+    finish_passkey_registration(&env, &session, &caller, &created)
+        .await
+        .unwrap()
+        .unwrap();
+    let started = start_passkey_sign_in(&env, &session, &pressing_the_button()).await;
+    let assertion = authenticator.assert(&started.unwrap().unwrap(), user.webauthn_id);
+
+    finish_passkey_sign_in(&env, &session, &assertion)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let passkeys = crate::passkeys::queries::query_list_passkeys(user.id, &db)
+        .await
+        .unwrap();
+    assert_eq!(passkeys[0].last_used_at, Some(at));
+}

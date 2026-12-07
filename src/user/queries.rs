@@ -218,12 +218,14 @@ pub async fn query_enable_user(
 pub async fn query_set_role_by_email(
     email: &str,
     role: Role,
+    now: time::OffsetDateTime,
     db: impl PgExecutor<'_>,
 ) -> Result<Option<UserId>, sqlx::Error> {
     sqlx::query_scalar!(
-        r#"UPDATE users SET role = $1, admin_granted_at = CASE WHEN $1 = 'admin' THEN now() END WHERE email = $2 AND role <> $1 RETURNING id AS "id: UserId""#,
+        r#"UPDATE users SET role = $1, admin_granted_at = CASE WHEN $1 = 'admin' THEN $3::timestamptz END WHERE email = $2 AND role <> $1 RETURNING id AS "id: UserId""#,
         role as Role,
         email,
+        now,
     )
     .fetch_optional(db)
     .await

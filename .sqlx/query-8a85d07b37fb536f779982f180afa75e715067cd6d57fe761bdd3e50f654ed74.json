@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE user_passkeys SET passkey = $1, backed_up = $2, last_used_at = $4 WHERE id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Jsonb",
+        "Bool",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8a85d07b37fb536f779982f180afa75e715067cd6d57fe761bdd3e50f654ed74"
+}

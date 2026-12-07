@@ -166,7 +166,7 @@ pub async fn get_user(
         Ok(user) => user,
         Err(problem) => return fail(problem),
     };
-    let counts = query_count_user_things(user.id, env.db()).await?;
+    let counts = query_count_user_things(user.id, env.now(), env.db()).await?;
     let activity = activity_of(env, user.id).await?;
     let newsletters = newsletters_of(user.id, env.db()).await?;
     let email_delivery = email_delivery_of(env, user.id).await?;

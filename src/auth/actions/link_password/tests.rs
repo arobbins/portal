@@ -606,3 +606,35 @@ async fn a_link_expires_by_the_apps_clock(db: PgPool) {
     assert!(valid(at(time::Duration::minutes(59))).await);
     assert!(!valid(at(time::Duration::minutes(61))).await);
 }
+
+#[sqlx::test]
+async fn a_verification_link_stamps_verified_at_with_the_app_clock(db: PgPool) {
+    let at = (time::OffsetDateTime::now_utc() - time::Duration::hours(1))
+        .replace_nanosecond(0)
+        .unwrap();
+    let app = App {
+        clock: Clock::Fixed(at),
+        ..App::for_tests(db.clone())
+    };
+    let new_user = crate::user::queries::NewUser {
+        name: "Verified Later",
+        email: "verified-later@example.test",
+    };
+    let user_id = crate::user::queries::query_insert_user(&new_user, &db)
+        .await
+        .unwrap()
+        .unwrap();
+    insert_link(user_id, TokenPurpose::EmailVerification, &db).await;
+
+    let user = set_password_from_link(
+        &app.env(None),
+        TokenPurpose::EmailVerification,
+        RAW_TOKEN,
+        &chosen(NEW_PASSWORD),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    assert_eq!(user.verified_at, Some(at));
+}
