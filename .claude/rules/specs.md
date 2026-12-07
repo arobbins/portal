@@ -15,9 +15,10 @@ paths:
   they cover. It's written with the `new-spec` skill and starts as
   `status: draft`; it becomes `status: approved` once the user has answered
   the interview and the skill's final question about what the main session
-  filled in itself (then it commits just the spec and scenarios and builds). Spec first,
-  always: any behaviour change, including a bug fix (it adds the scenario
-  that would have caught it), starts as a spec edit the user approves. Exception:
+  filled in itself (then it commits just the spec and scenarios and builds). A behaviour
+  change with consequences elsewhere, or that needs a refactor, starts as a
+  spec edit the user approves; a simple, contained fix is made directly, test
+  first, with a Changes line in its spec if it has one (user, 2026-12-07). Exception:
   a UI-only change the user confirms for `new-spec`'s UI-only path is built on
   `main` first, then the spec and scenarios (written after, and passing) catch up.
 - **Scenarios** (`e2e/scenarios/<capability>.spec.ts`, same name as the

@@ -14,8 +14,9 @@ rather than grow one (`check_conventions.py` enforces it).
 
 1. **Test first.** Write the failing test (Rust next to the action, or a
    Playwright spec) and watch it fail for the right reason. Skip only for
-   pure styling, and say so. A behaviour change to a capability with a spec
-   in `specs/` starts with the `new-spec` skill instead.
+   pure styling, and say so. A behaviour change with consequences elsewhere,
+   or that needs a refactor, starts with the `new-spec` skill instead; a
+   simple, contained fix is made directly (Changes line in its spec, if any).
 2. **Use the matching skill** (`new-action`, `new-form-flow`, `new-query`,
    `new-component`, `new-flash`); smallest change that passes.
 3. **`verify` each unit** before the next. Fix causes, not symptoms.

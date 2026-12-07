@@ -1,6 +1,6 @@
 ---
 name: new-spec
-description: Interview the user hard about a capability, then draft its spec (specs/<capability>.md, status draft) and its acceptance scenarios (prose in the spec, Playwright in e2e/scenarios/) for them to approve before anything is built. Use before building any new capability, before changing the behaviour of an existing one (spec first, always), and to capture an unspecced feature the first time it changes. Also runs the UI-only path (build on main first, then spec and scenarios) for changes the user confirms as UI-only.
+description: Interview the user hard about a capability, then draft its spec (specs/<capability>.md, status draft) and its acceptance scenarios (prose in the spec, Playwright in e2e/scenarios/) for them to approve before anything is built. Use before building any new capability, before a behaviour change with consequences elsewhere or a refactor (a simple, contained fix is made directly), and to capture an unspecced feature the first time it changes. Also runs the UI-only path (build on main first, then spec and scenarios) for changes the user confirms as UI-only.
 ---
 
 # New spec
@@ -22,8 +22,9 @@ those go straight to the usual skills.
 
 - **New**: a capability that doesn't exist yet.
 - **Change**: an approved spec needs new or different behaviour. Edit the spec and
-  its scenarios, set `status: draft`, add a line to its Changes log. Bug fixes that
-  restore what the spec already says still go through here (spec first, always).
+  its scenarios, set `status: draft`, add a line to its Changes log. A bug fix
+  with consequences elsewhere goes through here; a simple, contained one is made
+  directly, test first, with a Changes line (the user's rule, 2026-12-07).
 - **Capture**: an existing feature with no spec is about to change. First write what
   it does today, from the code, tests and rule files, as its own draft for approval;
   then do the Change on top of the approved capture. Never mix the two in one draft.
