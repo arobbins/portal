@@ -5,7 +5,6 @@ all-features = false
 version = 2
 yanked = "deny"
 ignore = [
-    { id = "RUSTSEC-2023-0071", reason = "rsa has no fixed release; webauthn-rs only verifies RSA signatures with public keys, and the attack needs a private-key operation" },
     { id = "RUSTSEC-2026-0235", reason = "rkyv is a build-time dependency of lightningcss (build.rs) and never reads untrusted archives" },
 ]
 
@@ -37,8 +36,10 @@ ignore = true
 multiple-versions = "deny"
 skip = [
     "ahash@0.7.8",
+    "argon2@0.5.3",
     "base64@0.21.7",
     "base64@0.22.1",
+    "blake2@0.10.6",
     "block-buffer@0.10.4",
     "constant_time_eq@0.4.2",
     "cpufeatures@0.2.17",
@@ -51,6 +52,7 @@ skip = [
     "hashbrown@0.16.1",
     "hmac@0.12.1",
     "matchit@0.8.4",
+    "password-hash@0.5.0",
     "r-efi@5.3.0",
     "rand@0.8.6",
     "rand@0.9.4",
