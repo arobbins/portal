@@ -6,27 +6,57 @@
       {
         "ordinal": 0,
         "name": "connection_id: ConnectionId",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "oauth_connections",
+            "name": "id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "user_id: UserId",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "oauth_connections",
+            "name": "user_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "scopes: Vec<ApiScope>",
-        "type_info": "TextArray"
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "oauth_connections",
+            "name": "scopes"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "name",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_clients",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "return_host",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_connections",
+            "name": "return_host"
+          }
+        }
       }
     ],
     "parameters": {

@@ -6,7 +6,7 @@
 )]
 
 use serde_json::Value;
-use sqlx::PgPool;
+use sqlx::{AssertSqlSafe, PgPool};
 
 const HIDDEN: [&str; 4] = ["password", "hash", "secret", "public_key"];
 
@@ -41,7 +41,9 @@ async fn read_rows(db: &PgPool, query: &str) -> Result<Vec<Value>, sqlx::Error> 
         "SELECT to_jsonb(row) FROM ({}) AS row",
         query.trim().trim_end_matches(';')
     );
-    let rows: Vec<Value> = sqlx::query_scalar(&wrapped).fetch_all(&mut *tx).await?;
+    let rows: Vec<Value> = sqlx::query_scalar(AssertSqlSafe(wrapped))
+        .fetch_all(&mut *tx)
+        .await?;
     tx.rollback().await?;
 
     Ok(rows.into_iter().map(hide_secrets).collect())

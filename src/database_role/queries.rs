@@ -1,4 +1,4 @@
-use sqlx::PgPool;
+use sqlx::{AssertSqlSafe, PgPool};
 
 use super::ExistingRole;
 
@@ -117,6 +117,6 @@ pub(super) async fn query_list_ownership_changes(
 }
 
 pub(super) async fn run_statement(statement: &str, db: &PgPool) -> Result<(), sqlx::Error> {
-    sqlx::raw_sql(statement).execute(db).await?;
+    sqlx::raw_sql(AssertSqlSafe(statement)).execute(db).await?;
     Ok(())
 }

@@ -6,32 +6,68 @@
       {
         "ordinal": 0,
         "name": "connection_id!: ConnectionId",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "oauth_requests",
+            "name": "connection_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "user_id!: UserId",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "oauth_requests",
+            "name": "user_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "client_id",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_clients",
+            "name": "client_id"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "redirect_uri",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_requests",
+            "name": "redirect_uri"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "code_challenge",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_requests",
+            "name": "code_challenge"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "acted_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "oauth_requests",
+            "name": "acted_at"
+          }
+        }
       }
     ],
     "parameters": {

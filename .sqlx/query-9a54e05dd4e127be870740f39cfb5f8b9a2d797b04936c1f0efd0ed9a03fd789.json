@@ -6,52 +6,112 @@
       {
         "ordinal": 0,
         "name": "public_id",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "public_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "email",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "token_public_id",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "token_public_id"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "connection_public_id",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "connection_public_id"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "category: FeedbackCategory",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "category"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "endpoint",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "endpoint"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "problem_code",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "problem_code"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "request_id",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "request_id"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "message",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "message"
+          }
+        }
       },
       {
         "ordinal": 9,
         "name": "created_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_feedback",
+            "name": "created_at"
+          }
+        }
       }
     ],
     "parameters": {

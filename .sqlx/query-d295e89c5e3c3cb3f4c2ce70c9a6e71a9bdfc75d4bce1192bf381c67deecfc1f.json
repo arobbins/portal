@@ -6,7 +6,13 @@
       {
         "ordinal": 0,
         "name": "acted_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "oauth_requests",
+            "name": "acted_at"
+          }
+        }
       }
     ],
     "parameters": {

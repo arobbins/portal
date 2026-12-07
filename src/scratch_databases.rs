@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use sqlx::PgPool;
+use sqlx::{AssertSqlSafe, PgPool};
 
 const SUFFIXES: [&str; 2] = ["_build", "_test"];
 
@@ -125,7 +125,7 @@ async fn query_database_names(db: &PgPool) -> Result<Vec<String>, sqlx::Error> {
 
 async fn query_drop_database(name: &str, db: &PgPool) -> Result<(), sqlx::Error> {
     assert!(!name.contains('"'), "database names never contain quotes");
-    sqlx::query(&format!("DROP DATABASE \"{name}\""))
+    sqlx::query(AssertSqlSafe(format!("DROP DATABASE \"{name}\"")))
         .execute(db)
         .await?;
     Ok(())
@@ -187,7 +187,7 @@ mod tests {
         let scratch = format!("{dev}_probe_test");
         let kept = [dev.clone(), format!("{dev}_test")];
         for name in kept.iter().chain([&scratch]) {
-            sqlx::query(&format!("CREATE DATABASE \"{name}\""))
+            sqlx::query(AssertSqlSafe(format!("CREATE DATABASE \"{name}\"")))
                 .execute(&db)
                 .await
                 .unwrap();

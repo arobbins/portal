@@ -52,6 +52,11 @@ paths:
   within days). `Cargo.lock` versions are unaffected; to take a fresh fix
   sooner, run that one update with
   `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`.
+- Its `[env]` sets `RUST_MIN_STACK` to 8 MiB for whatever cargo runs
+  (tests, coverage): unoptimized request handling is deep, and debug builds
+  of the state-machine tests need about 3 MiB. Boxing their futures doesn't
+  help (the depth is in the poll chain); binaries started directly, like
+  the e2e server, keep the 2 MiB default.
 - Actions are pinned to release commit SHAs (Nov 24: checkout v7.0.1,
   setup-node v7.1.0, upload-artifact v7.0.2, rust-cache v2.9.3,
   install-action v2.90.11). Dependabot (`.github/dependabot.yml`, 3-day

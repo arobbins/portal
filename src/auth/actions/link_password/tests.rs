@@ -294,7 +294,7 @@ async fn reset_is_valid(env: &Env<'_>, raw: &str) -> bool {
         .unwrap()
 }
 
-async fn count(sql: &str, user_id: UserId, db: &PgPool) -> i64 {
+async fn count(sql: &'static str, user_id: UserId, db: &PgPool) -> i64 {
     sqlx::query_scalar(sql)
         .bind(user_id)
         .fetch_one(db)

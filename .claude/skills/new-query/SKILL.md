@@ -53,6 +53,9 @@ pub async fn query_<verb>_<thing>(
 - Return `Result<_, sqlx::Error>`; callers turn it into `topcoat::Result` with `?`.
 - Inserts with several columns take a param struct (`NewUser<'a> { name: &'a str, ... }`).
 - Always use the checked macros (`query!`, `query_as!`, `query_scalar!`), never string SQL.
+  The only exceptions are the CLI's database tools (`sql_console.rs`, `scratch_databases.rs`,
+  `database_role/`), whose SQL is built at runtime and marked `AssertSqlSafe`: its text comes
+  from a command-line argument, `pg_database` or Postgres `format('%I')`, never a request.
 - Enum columns: select as `role AS "role: Role"`; bind with the enum's `as_str()`.
 - Never call sqlx inline in a handler, page or procedure.
 - **A sort column chosen at runtime** (list pages): keep the checked macro and bind the
