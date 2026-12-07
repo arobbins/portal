@@ -169,8 +169,15 @@ for pattern in ("src/**/*.rs", "assets/icons/*.svg", "assets/js/*.js"):
             if INLINE_STYLE.search(line):
                 problems.append(f"{path.relative_to(ROOT).as_posix()}:{number}: inline style; put it in a stylesheet and use a class")
 
+PUSH_BLOCKED_KEY = re.compile(r"\b[rs]k_live_[A-Za-z0-9]{10,}")
+for pattern in ("src/**/*.rs", "e2e/tests/*.ts", "e2e/scenarios/*.ts", "e2e/support/*.ts", "scripts/*.py", "assets/js/*.js"):
+    for path in sorted(ROOT.glob(pattern)):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            if PUSH_BLOCKED_KEY.search(line):
+                problems.append(f"{path.relative_to(ROOT).as_posix()}:{number}: a Stripe live-key shape, which GitHub push protection refuses; use a made-up value without the prefix")
+
 if problems:
     print("Convention check failed:")
     print("\n".join(f"  {problem}" for problem in problems))
     sys.exit(1)
-print("Conventions OK (paths, limits, components, event kinds, job kinds, API registry, clean code, module graph, procedure guards, problem tests, spec areas, feature specs, inline styles, rule files, e2e waits)")
+print("Conventions OK (paths, limits, components, event kinds, job kinds, API registry, clean code, module graph, procedure guards, problem tests, spec areas, feature specs, inline styles, key shapes, rule files, e2e waits)")
