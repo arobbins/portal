@@ -179,10 +179,11 @@ mod tests {
 
     #[sqlx::test]
     async fn the_database_lists_exactly_the_kinds_the_app_records(db: PgPool) {
-        let stored = sqlx::query_scalar!("SELECT kind FROM account_event_kinds ORDER BY kind")
+        let mut stored = sqlx::query_scalar!("SELECT kind FROM account_event_kinds ORDER BY kind")
             .fetch_all(&db)
             .await
             .unwrap();
+        stored.sort_unstable();
         let mut known = AccountEventKind::ALL.map(AccountEventKind::as_str).to_vec();
         known.sort_unstable();
 
