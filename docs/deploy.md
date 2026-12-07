@@ -1,7 +1,7 @@
 # Deploying
 
 The app is one binary plus an `assets` folder, built into a container image
-by the `Dockerfile`. It needs Postgres 17 and the settings in `.env.example`.
+by the `Dockerfile`. It needs Postgres 19 and the settings in `.env.example`.
 
 ## Build
 

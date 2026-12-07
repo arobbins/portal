@@ -10,7 +10,7 @@ Stripe billing, background jobs, data export and an admin area.
 ## Run it
 
 You need Rust (rustup installs the pinned version from `rust-toolchain.toml`
-on first use), Postgres 17 and Node 22 (for the browser tests only).
+on first use), Postgres 19 and Node 22 (for the browser tests only).
 
 ```sh
 cargo install sqlx-cli --version 0.9.0 --locked

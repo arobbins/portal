@@ -60,7 +60,7 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:17
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
@@ -90,7 +90,7 @@ jobs:
       BROWSER: ${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && 'chromium' || '' }}
     services:
       postgres:
-        image: postgres:17
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
