@@ -457,6 +457,14 @@ async function noticeState(page: Page): Promise<NoticeState> {
   return "shown";
 }
 
+async function waitForFadeToEnd(page: Page, from: NoticeState) {
+  if (from !== "dismissing") return page.waitForTimeout(2_500);
+  await expect
+    .poll(() => noticeState(page), { timeout: 10_000 })
+    .not.toBe("dismissing")
+    .catch(() => undefined);
+}
+
 async function openStyleguide(page: Page) {
   await page.goto("/styleguide");
   await addStyles(page, SLOW_FADE);
@@ -484,8 +492,7 @@ test("the notice state machine", async ({ page }) => {
     }
     await openStyleguide(page);
     if (from !== "shown") await page.getByText(DISMISSIBLE).click();
-    if (from === "dismissed") await expect.poll(() => noticeState(page)).toBe("dismissed");
-    expect(await noticeState(page)).toBe(from);
+    await expect.poll(() => noticeState(page)).toBe(from);
     switch (event) {
       case "click":
         await page.getByText(DISMISSIBLE).click({ force: true });
@@ -494,7 +501,7 @@ test("the notice state machine", async ({ page }) => {
         await dismissFromKeyboard(page);
         break;
       case "fade_ends":
-        await page.waitForTimeout(2_500);
+        await waitForFadeToEnd(page, from);
         break;
       case "reload":
         await page.reload();

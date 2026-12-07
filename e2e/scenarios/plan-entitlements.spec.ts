@@ -9,7 +9,7 @@ import {
   bearer,
   callMcp,
   createToken,
-  createTokenDialog,
+  closeTokenDialog,
   getMe,
   type Access,
   type UsedBy,
@@ -144,7 +144,7 @@ async function newToken(
   usedBy: UsedBy,
 ) {
   const token = await createToken(page, name, access, usedBy);
-  await createTokenDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
   return token;
 }
 

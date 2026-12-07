@@ -1,6 +1,6 @@
 import type { Browser, Download, Page } from "@playwright/test";
 import { openAdmin } from "../support/admin";
-import { bearer, callMcp, createToken, createTokenDialog } from "../support/api";
+import { bearer, callMcp, closeTokenDialog, createToken } from "../support/api";
 import { ACCOUNT_PASSWORD, createAccount, logIn, logOut } from "../support/flows";
 import { expect, test } from "../support/test";
 import { readZip } from "../support/zip";
@@ -163,9 +163,9 @@ test("S6 the API reads and changes the choices within its scopes", async ({
 }, testInfo) => {
   await createAccount(page, testInfo, "Newsletter Scripter");
   const reader = await createToken(page, "Newsletter reader");
-  await createTokenDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
   const writer = await createToken(page, "Newsletter writer", WRITE);
-  await createTokenDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
 
   const read = await request.get("/api/v1/newsletters", { headers: bearer(reader) });
   expect(read.status()).toBe(200);

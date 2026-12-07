@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { openAdmin } from "../support/admin";
-import { bearer, createToken, createTokenDialog, type Access } from "../support/api";
+import { bearer, closeTokenDialog, createToken, createTokenDialog, type Access } from "../support/api";
 import {
   ACCOUNT_PASSWORD,
   createAccount,
@@ -239,7 +239,7 @@ async function newToken(page: Page, name: string, access: Access) {
   ).toBeAttached();
   await page.keyboard.press("Escape");
   const token = await createToken(page, name, access);
-  await createTokenDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
   return token;
 }
 
@@ -504,7 +504,7 @@ test("S9 the API returns the plan to billing:read tokens only", async ({
   const subscription = await subscribeToPro(page, email);
   const reader = await newToken(page, "Billing reader", BILLING_READ);
   const other = await createToken(page, "Profile reader");
-  await createTokenDialog(page).getByRole("button", { name: "Done" }).click();
+  await closeTokenDialog(page);
 
   const response = await request.get("/api/v1/billing", { headers: bearer(reader) });
 
