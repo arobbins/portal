@@ -103,10 +103,10 @@ impl Zone {
             .to_string()
     }
 
-    fn zoned(&self, at: OffsetDateTime) -> jiff::Zoned {
+    fn zoned(&self, at: OffsetDateTime) -> jiff::ZonedDateTime {
         let timestamp = jiff::Timestamp::from_second(at.unix_timestamp())
             .unwrap_or(jiff::Timestamp::UNIX_EPOCH);
-        timestamp.to_zoned(self.zone.clone())
+        timestamp.to_zoned_datetime(self.zone.clone())
     }
 }
 
