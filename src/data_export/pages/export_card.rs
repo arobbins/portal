@@ -125,9 +125,15 @@ pub async fn export_first_prompt(
         form_group(
             <p>
                 "Want a copy first? "
-                <a href=(AccountSection::ExportData.path()) (opener)>
+                <button
+                    type="button"
+                    class="u-link-button"
+                    command="show-modal"
+                    commandfor=(EXPORT_MODAL)
+                    (opener)
+                >
                     "Export your data"
-                </a>
+                </button>
             </p>
         )
     })

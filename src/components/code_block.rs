@@ -74,7 +74,7 @@ pub async fn code_block(
             </pre>
             <button
                 type="button"
-                class="a-code-block__copy"
+                class="a-code-block__copy u-needs-js"
                 aria-label="Copy code"
                 @click=$(async |_e: Event| {
                     let result = raw!(

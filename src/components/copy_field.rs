@@ -39,6 +39,7 @@ pub async fn copy_field(
                 >
                 button(
                     variant: ButtonVariant::Secondary,
+                    needs_js: true,
                     attrs: attributes! {
                         @click=$(async |_e: Event| {
                             let _copy_value = shown.get();

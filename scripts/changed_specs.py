@@ -10,7 +10,7 @@ FEATURE_SPECS = ROOT / "specs"
 
 AREAS = {
     "src/auth/": ["auth", "register", "verify-email", "reset-password", "change-password",
-                  "change-email", "delete-account", "login-limits", "passkey-setup", "back-button", "autocomplete", "devices", "admin"],
+                  "change-email", "delete-account", "login-limits", "passkey-setup", "back-button", "autocomplete", "devices", "admin", "no-javascript"],
     "src/passkeys/": ["passkeys", "passkey-setup", "change-email", "delete-account"],
     "src/devices/": ["devices", "auth", "change-password", "change-email", "notifications"],
     "src/activity/": ["devices", "admin"],
@@ -24,18 +24,18 @@ AREAS = {
     "src/account/": ["account-tabs", "security", "change-password", "mobile", "settings"],
     "src/user/": ["profile", "change-email", "delete-account", "register"],
     "src/pages/": ["home", "styleguide", "components", "not-found", "webtransport"],
-    "src/components/": ["components", "styleguide", "form-inputs", "toaster", "notice", "state-machines", "pricing", "accessibility"],
+    "src/components/": ["components", "styleguide", "form-inputs", "toaster", "notice", "state-machines", "pricing", "accessibility", "no-javascript"],
     "src/layout": ["mobile", "theme", "home", "accessibility", "performance"],
     "src/assets": ["performance", "security"],
     "src/theme": ["theme", "state-machines"],
     "src/flash": ["flash", "toaster"],
     "src/rate_limit": ["login-limits"],
-    "src/preferences/": ["settings", "notifications"],
+    "src/preferences/": ["settings", "notifications", "no-javascript"],
     "src/two_factor/": ["two-factor", "auth", "reset-password"],
     "src/oauth/": ["connected-apps"],
     "src/billing/": ["pricing", "payment-confirmation"],
     "src/time_zone": ["settings", "devices", "admin"],
-    "assets/css/": ["styleguide", "components", "mobile", "theme", "state-machines", "accessibility", "performance"],
+    "assets/css/": ["styleguide", "components", "mobile", "theme", "state-machines", "accessibility", "performance", "no-javascript"],
     "assets/js/passkeys": ["passkeys", "passkey-setup", "change-email", "delete-account", "connected-apps"],
 }
 AREA_SCENARIOS = {

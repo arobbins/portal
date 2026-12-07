@@ -77,6 +77,20 @@ test("turning two-factor off needs the password and is emailed", async ({ page }
   await expect(page).toHaveURL("/account");
 });
 
+test("the set-up dialog's buttons can be reached on a 720px-high screen", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await createAccount(page, testInfo, "Short Screen");
+  await page.goto("/account/settings/authentication");
+  await page.locator("#two-factor").getByRole("button", { name: "Set up" }).click();
+  const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
+  const turnOn = dialog.getByRole("button", { name: "Turn on two-factor" });
+
+  await turnOn.scrollIntoViewIfNeeded();
+
+  await expect(turnOn).toBeInViewport();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
+});
+
 test("the second step can't be skipped by going to the account", async ({ page }, testInfo) => {
   const email = await createAccount(page, testInfo, "Step Skipper");
   await turnOnTwoFactor(page);

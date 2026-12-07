@@ -5,16 +5,15 @@
   width: min(550px, calc(100vw - 2 * var(--space-4)));
   box-shadow: var(--shadow-modal);
   margin-top: 20vh;
+  max-block-size: calc(80dvh - var(--space-4));
+  overflow-y: auto;
   background-color: var(--color-surface-modal);
   border: 1px solid var(--color-border);
-  overflow: visible;
 }
 
 .a-modal:not(:modal) {
   position: fixed;
   inset-block-start: 0;
-  max-block-size: 80dvh;
-  overflow-y: auto;
   z-index: var(--z-toast);
 }
 

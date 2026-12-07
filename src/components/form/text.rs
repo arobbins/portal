@@ -101,7 +101,7 @@ pub async fn form_field(
                     form_label(for_id: id, (label))
                     <button
                         type="button"
-                        class="a-form-label-row__link"
+                        class="a-form-label-row__link u-needs-js"
                         aria-controls=(id)
                         :aria-pressed=$(if revealed.get() { "true" } else { "false" })
                         @click=$(|_e: Event| revealed.set(!revealed.get()))

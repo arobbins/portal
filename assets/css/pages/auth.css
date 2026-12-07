@@ -26,6 +26,13 @@
   color: var(--color-text-muted);
 }
 
+.p-auth__passkey-note {
+  max-width: var(--width-form);
+  margin: var(--form-gap) auto 0;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
 .p-auth__passkey .a-form-error {
   margin: var(--form-gap) 0 0;
 }

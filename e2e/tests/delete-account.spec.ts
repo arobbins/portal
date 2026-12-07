@@ -91,7 +91,7 @@ test("exporting first from Delete account opens a clean export dialog", async ({
   await exportDialog.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Delete account" }).click();
-  await dialog(page).getByRole("link", { name: "Export your data" }).click();
+  await dialog(page).getByRole("button", { name: "Export your data" }).click();
 
   await expect(exportDialog).toBeVisible();
   await expect(exportDialog.getByLabel("Current password")).toHaveValue("");
@@ -110,6 +110,17 @@ test.describe("without JavaScript", () => {
         form.submit();
       }, { confirmation, password: ACCOUNT_PASSWORD });
   }
+
+  test("the export link opens the Export data dialog", async ({ page }, testInfo) => {
+    await createAccount(page, testInfo, "No Script Copy");
+    await page.goto("/account");
+    await page.getByRole("button", { name: "Delete account" }).click();
+    await expect(dialog(page)).toBeVisible();
+
+    await dialog(page).getByText("Export your data").click();
+
+    await expect(page.getByRole("dialog", { name: "Export data" })).toBeVisible();
+  });
 
   test("the form still deletes the account and shows why on failure", async ({
     page,

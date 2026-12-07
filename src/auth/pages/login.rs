@@ -118,7 +118,7 @@ pub async fn login_page(cx: &Cx) -> Result<impl View> {
 #[component]
 async fn passkey_sign_in(cx: &Cx) -> Result<impl View> {
     Ok(view! {
-        <div class="p-auth__passkey">
+        <div class="p-auth__passkey u-needs-js">
             <p class="p-auth__passkey-divider">"or"</p>
             button(
                 variant: ButtonVariant::Secondary,
@@ -127,6 +127,9 @@ async fn passkey_sign_in(cx: &Cx) -> Result<impl View> {
             )
             form_error(id: Some(PASSKEY_ERROR_ID), hidden: true, "")
         </div>
+        <p class="p-auth__passkey-note u-without-js">
+            "Signing in with a passkey needs JavaScript."
+        </p>
     })
 }
 

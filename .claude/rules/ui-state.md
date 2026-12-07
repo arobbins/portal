@@ -10,6 +10,12 @@ paths:
 
 # Page state, toasts and flashes
 
+- **Without JavaScript nothing does nothing**: a control that only works
+  with JavaScript gets `u-needs-js` (`button(needs_js: true)`), hidden by
+  `@media (scripting: none)`; a note shown only then that a test must see
+  gets `u-without-js` (Playwright's `javaScriptEnabled: false` never renders
+  `<noscript>`, still fine for a no-JS Save button or link). A dialog opener is a button with
+  `command="show-modal"` (`u-link-button` makes one look like a link).
 - **Native platform over JS**: use native HTML/CSS features where they
   exist — `<dialog>` + `command`/`commandfor` for modals, `popover`, CSS
   transitions and animations (the toaster auto-hides via a CSS animation +

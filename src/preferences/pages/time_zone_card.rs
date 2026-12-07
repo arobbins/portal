@@ -143,6 +143,7 @@ pub(super) async fn time_zone_dialog(
                 variant: ButtonVariant::Secondary,
                 size: ButtonSize::Sm,
                 button_type: ButtonType::Button,
+                needs_js: true,
                 attrs: attributes! {
                     @click=$(|_e: Event| {
                         let detected = raw!(

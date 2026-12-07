@@ -69,10 +69,16 @@ pub async fn button(
     #[default(false.into())]
     disabled: Expr<bool>,
     #[default] href: Option<&str>,
+    #[default] needs_js: bool,
     #[default] attrs: Attributes,
     #[default] child: Child<'_>,
 ) -> Result<impl View> {
-    let class = format!("a-button {} {}", variant.modifier(), size.modifier());
+    let needs_js = if needs_js { " u-needs-js" } else { "" };
+    let class = format!(
+        "a-button {} {}{needs_js}",
+        variant.modifier(),
+        size.modifier()
+    );
     let busy_class = format!("{class} a-button--is-busy");
 
     if let Some(href) = href {

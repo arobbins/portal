@@ -61,7 +61,7 @@ before they delete their account, so nobody deletes without the chance to keep a
   attempts" and downloads nothing, sends no email and records nothing (verified by a
   server test; the e2e server relaxes rate limits).
 - R11. The Delete account dialog starts with "Want a copy first?" and an "Export your
-  data" link that closes it and opens the Export data dialog.
+  data" button that closes it and opens the Export data dialog.
 - R12. Exporting works without JavaScript (a plain form post that returns the file).
 - R13. No cell is run as a formula when a CSV is opened in a spreadsheet. Any value
   that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets an apostrophe
@@ -157,3 +157,6 @@ before they delete their account, so nobody deletes without the chance to keep a
   the post-build review).
 - 2026-11-19: Export data moved into a "Your data" card as a row (user's layout choice).
 - 2026-11-19: Profile and Security moved under Settings; the activity list is now at /account/settings/devices.
+- 2026-12-07: the "Export your data" button in Delete account works without
+  JavaScript (R11; found by the exploratory tester, fbk_6H50KwDOjZHDjfYZ9bvo):
+  it opens Export data over the Delete account dialog. Fixed directly.
