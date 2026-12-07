@@ -69,6 +69,8 @@ How to read some rows:
   in `Cargo.lock` that `deny.toml` doesn't ignore. CI runs `cargo deny`, which
   only checks the active dependency graph, so a lockfile-only hit can be green
   in CI. Report the fact; don't call it exploitable.
+- **Product signals** `triage.undecided`: feedback rows with no decision in
+  `docs/feedback-triage.md`; the `triage-feedback` skill decides them.
 - **Coverage** and **state machines** come from the last `./check.sh` run
   (their source shows when); they go stale between checks, and while
   `check_running` is true they are mid-rewrite: mark them "in flux" instead
@@ -77,8 +79,9 @@ How to read some rows:
 ### 2. Risks (judgement, max 5)
 
 Only things a Snapshot row backs: red or flaky CI, advisories not ignored,
-approved specs with no code since, uncommitted work at risk (many files or
-paths in `src/`), commitments with `age_days` over 14. One line each:
+approved specs with no code since, undecided feedback, uncommitted work at
+risk (many files or paths in `src/`), commitments with `age_days` over 14.
+One line each:
 `fact (Snapshot row) → why it matters`. None is a fine answer.
 
 ### 3. Quick wins (judgement, 3–7, fewer if fewer qualify)
@@ -95,9 +98,9 @@ bumps, rule files, state machine models). Don't repeat a Risk unless its fix is 
 
 ### 4. What's next (judgement: one pick + 2 alternatives)
 
-Candidates: approved specs not built, open commitments, top risks, API
-feedback themes, planned ideas in the commitments. Score them in a small
-table: `Candidate | Value H/M/L | Unblocks | Risk reduced H/M/L | Effort
+Candidates: approved specs not built, open commitments, top risks,
+undecided feedback (`triage-feedback`), planned ideas in the commitments.
+Score them in a small table: `Candidate | Value H/M/L | Unblocks | Risk reduced H/M/L | Effort
 S/M/L | Needs a user decision?`. The scores are judgement; label the table so.
 Value is to the goal, a reusable SaaS starter for many kinds of app; read the
 `project_saas_starter_goal` memory for it (the one file this step reads). Then state the pick in

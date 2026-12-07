@@ -11,7 +11,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOTS = ROOT / "target" / "status"
 NEAR_LIMIT = 0.85
-SCRUB = re.compile(r"\S+@\S+|\b[A-Za-z0-9_\-]{24,}\b")
 WORKFLOW = "check.yml"
 RULE_CAP_BYTES_AS_IN_CHECK_CONVENTIONS = 4096
 RULE_WARN_BYTES = RULE_CAP_BYTES_AS_IN_CHECK_CONVENTIONS * 7 // 8
@@ -20,6 +19,8 @@ NOT_COMMITMENT = re.compile(r"ToolSearch|deferred tools?", re.I)
 TIMEOUT = 60
 
 sys.path.insert(0, str(ROOT / "scripts"))
+
+import feedback_triage
 
 
 def run(command, timeout=TIMEOUT, cwd=ROOT):
@@ -325,8 +326,13 @@ def product_signals():
     recent = sql("SELECT public_id, created_at::date AS day, category, left(regexp_replace(message, '\\s+', ' ', 'g'), 140) AS message"
                  " FROM api_feedback ORDER BY created_at DESC LIMIT 5")
     for row in recent:
-        row["message"] = SCRUB.sub("[scrubbed]", row["message"])
-    return fact({"counts": counts, "themes": themes, "recent_untrusted": recent}, source)
+        row["message"] = feedback_triage.scrub(row["message"])
+    try:
+        queue = feedback_triage.queue_from_database()
+        triage = {**queue["counts"], "pending_spec_changes": len(queue["pending_spec_changes"])}
+    except (RuntimeError, ValueError) as error:
+        triage = {"unavailable": str(error)[:200]}
+    return fact({"counts": counts, "triage": triage, "themes": themes, "recent_untrusted": recent}, source)
 
 
 def commitments():

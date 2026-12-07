@@ -34,3 +34,6 @@ paths:
   job. Admins read the last 200, with that id, at `/admin/feedback`.
 - We dogfood it: while building API features, call the dev server's MCP
   tools as an outside agent would and send feedback for anything unclear.
+- Every row gets one decision, recorded in `docs/feedback-triage.md` by the
+  `triage-feedback` skill (`scripts/feedback_triage.py` lists the undecided
+  ones; `status` counts them).
