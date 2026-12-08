@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -148,6 +149,16 @@ class CommandsInAWorktree(GuardTest):
     def test_preparing_query_data_against_the_dev_database_is_blocked(self):
         self.assertBlocked(bash("cargo sqlx prepare", self.tree), "worktree-database.sh")
         self.assertAllowed(bash("scripts/sqlx-prepare.sh", self.tree))
+
+
+class HookFiles(unittest.TestCase):
+    def test_every_hook_in_the_settings_is_executable(self):
+        settings = (HOOK.parent.parent / "settings.json").read_text()
+        hooks = sorted(set(re.findall(r"\.claude/hooks/([\w.-]+\.sh)", settings)))
+        self.assertIn("worktree-ready.sh", hooks)
+        for name in hooks:
+            with self.subTest(hook=name):
+                self.assertTrue(os.access(HOOK.parent / name, os.X_OK))
 
 
 class FileRulesInAWorktree(GuardTest):
