@@ -6,18 +6,8 @@ paths:
 # Behavior tests (Playwright)
 
 `e2e/`, Chromium + Firefox + WebKit: `cd e2e && npm test` (headless),
-`npm run ui` (dashboard), `npm run report`. Playwright runs its own server on
-**:3100**: it builds into `target/e2e` (so a running `topcoat dev` can never
-rebuild or re-bundle under a test run), runs `webserver seed` against
-`<dev DATABASE_URL>_test`, and uses the file mailer (`e2e/.mail`, cleared
-each run), so it never touches the dev server or dev data. A git worktree
-gets its own port, `…_<worktree>_test` database and 25% of the cores (main
-75%; `support/environment.ts`), so parallel agents never collide or overload
-the machine; override with `E2E_PORT` / `TEST_DATABASE_URL` / `E2E_WORKERS`.
-A scratch database is always `<dev db>_<slug>_test` or `_build` (slug: lowercase
-letters, digits, `_`), so `scripts/scratch-databases.sh drop` can remove it;
-two e2e servers never share one test database (emailed links name whichever
-server sent them).
+`npm run ui` (dashboard), `npm run report`. Its own server, test databases
+and worktree isolation: `e2e-server.md`.
 
 Run Playwright plainly (`npx playwright test … --reporter=line`): rtk
 leaves it unfiltered (its filter once hid a server that failed to start). Use the `check` skill
@@ -38,8 +28,9 @@ for the full suite and the `verify` skill for one spec.
   (`waitForEmails`, `expectNoEmails`, `verificationLink`, `resetLink`),
   `support/users.ts` (seeded users — keep in sync with `src/seed.rs`),
   `support/console.ts` (`grantAdmin`, runs `webserver admin grant`),
-  `support/totp.ts` (`totp`, `turnOnTwoFactor`), `support/state-machines.ts` (browser state machines for the report; see
-  `.claude/state-machines.md`).
+  `support/totp.ts` (`totp`, `turnOnTwoFactor`), `support/zip.ts` (`readZip`:
+  a downloaded ZIP's files as text), `support/state-machines.ts` (browser
+  state machines for the report; see `.claude/state-machines.md`).
   Tests that change data use their own `uniqueEmail` user, never the seeded
   ones; `openAdmin`/`signInAsNewAdmin` (`support/admin.ts`) make the admin. New accounts land on the passkey prompt; `createAccount` answers
   "Not now", so later password logins go straight to `/account`.

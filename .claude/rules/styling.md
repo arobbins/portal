@@ -2,14 +2,11 @@
 paths:
   - "assets/css/**"
   - "assets/icons/*.svg"
-  - "assets/js/theme.js"
-  - "src/theme.rs"
   - "src/components/**"
   - "src/pages/styleguide/**"
-  - "e2e/tests/theme.spec.ts"
 ---
 
-# CSS and theming
+# CSS
 
 - **BEM classes are the styling contract**: components emit stable class
   names (e.g. `a-notice--success`); CSS targets only those, never element
@@ -39,15 +36,6 @@ paths:
   `1px` hairlines and dimensions tied to another element (a header offset);
   `em` spacing only where it must scale with the component's own font size
   (button and form padding); relative font sizes use `0.875em`.
-- **Theming**: `color-scheme` on `<html>` picks the `light-dark()` side.
-  `data-theme` is `light`, `dark` (default) or `system` (follows the OS).
-  The server reads the `theme` cookie in `inject_globals` (`src/theme.rs`)
-  and renders `data-theme` + `<meta name="color-scheme">`, so there's no
-  flash of the wrong theme. All theme JS lives in `assets/js/theme.js`
-  (loaded in `<head>`): `theme_switcher` calls `window.setTheme`, and every
-  page load or back/forward restore re-applies the cookie's theme, because
-  browsers can show a cached copy rendered before the switch. Without JS the
-  switcher falls back to `POST /theme`.
 - Typography: Satoshi Bold headings, Diatype for body and all UI text; no
   monospace or all-caps UI text.
 - New components follow the `new-component` skill (Rust + CSS + styleguide
@@ -68,3 +56,4 @@ paths:
   flashes white between pages.
 
 Page and responsive layout: `css-layout.md`.
+Light, dark and system themes: `theming.md`.

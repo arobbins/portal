@@ -4,7 +4,6 @@ paths:
   - "e2e/scenarios/*.spec.ts"
   - "e2e/scenarios.config.ts"
   - "e2e/support/specs.ts"
-  - "e2e/support/zip.ts"
 ---
 
 # Feature specs and acceptance scenarios
@@ -31,19 +30,6 @@ paths:
   removes the line (one that passes turns CI red), except for the spec named
   in `E2E_BUILDING=<capability>` (the builder's runs and its worktree check);
   `-c scenarios.config.ts` runs drafts and unbuilt ones normally.
-- **Roles**: the main session interviews, drafts specs and amendments, and
-  orchestrates, all in one window; `scenario-writer` writes scenarios;
-  `spec-builder` builds an approved spec as a subagent in its own git
-  worktree and can't read or edit scenarios or edit specs
-  (`.claude/hooks/agent-boundary.sh`, which also keeps the builder,
-  scenario writer and explorer out of past sessions); `convention-reviewer` checks its
-  branch against the spec. The main session doesn't build specs, except
-  small display or wording changes to an approved spec (`new-spec`, After
-  approval), which it makes on `main` and checks with `check --changed`. When the
-  scenarios, the full `check` and the review are green, it merges the branch
-  locally with `--no-ff` (revert with `git revert -m 1`). It pushes only
-  `main`, and only as a fast-forward, so builder worktrees start current.
-  Commit messages are one terse line.
 - **The builder never edits scenarios.** `check_conventions.py` fails when
   a scenario changes alongside `src/`, `assets/` or `migrations/` while its
   spec didn't. Commit an approved spec and its scenarios before building,
@@ -59,7 +45,4 @@ paths:
   so the reviewer checks them against the spec rule by rule.
 - Specs are for capabilities with rules, states, limits or security impact,
   not visual tweaks, copy changes or behaviour-preserving refactors.
-- **Done** = scenarios and the full `check` pass, a fresh `convention-reviewer`
-  finds no must-fix, the branch is merged, and the user has seen screenshots
-  and the live result. The user judges the result, not the diff.
-- `e2e/support/zip.ts` (`readZip`) reads a downloaded ZIP's files as text.
+- Who builds a spec, how it merges and when it's done: `spec-builds.md`.

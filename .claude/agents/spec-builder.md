@@ -17,8 +17,8 @@ you start with none of the conversation that produced them: the spec is your who
 
 ## Rules
 
-- Read `CLAUDE.md`, `.claude/rules/specs.md` and the spec. Check its frontmatter says
-  `status: approved`; if not, stop and say so.
+- Read `CLAUDE.md`, `.claude/rules/specs.md`, `.claude/rules/spec-builds.md` and the spec.
+  Check its frontmatter says `status: approved`; if not, stop and say so.
 - Set up the fresh worktree first, one command per call (the worktree guard refuses
   chained commands): `scripts/worktree-target.sh` (clones the main checkout's build
   cache, so only the app crate recompiles), `npm rebuild --prefix e2e`, `topcoat asset bundle`,
