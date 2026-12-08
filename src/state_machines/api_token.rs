@@ -126,20 +126,23 @@ pub fn expect(from: TokenState, event: TokenEvent) -> Expect<TokenState> {
             Refused
         }
 
-        (
-            S::Expired,
-            E::Revoke
-            | E::ChangePassword
-            | E::PasswordReset
-            | E::CleanupAWeekLater
-            | E::AccountDeleted,
-        ) => Moves(S::Deleted),
-        (S::Expired, E::AdminDisables) => Moves(S::ExpiredSuspended),
-        (S::Expired, E::Create | E::Use | E::AdminEnables | E::Expires) => Refused,
-
+        (S::Expired, event) => expect_expired(event),
         (S::ExpiredSuspended, event) => expect_expired_suspended(event),
 
         (S::Deleted, _) => Refused,
+    }
+}
+
+fn expect_expired(event: TokenEvent) -> Expect<TokenState> {
+    use Expect::{Moves, Refused};
+    match event {
+        E::Revoke
+        | E::ChangePassword
+        | E::PasswordReset
+        | E::CleanupAWeekLater
+        | E::AccountDeleted => Moves(S::Deleted),
+        E::AdminDisables => Moves(S::ExpiredSuspended),
+        E::Create | E::Use | E::AdminEnables | E::Expires => Refused,
     }
 }
 

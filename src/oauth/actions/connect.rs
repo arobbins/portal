@@ -85,12 +85,16 @@ pub async fn connect_app(
     record_connected(env, caller, &request, &connection, &granted, &mut tx).await?;
     tx.commit().await?;
 
+    Ok(Ok(redirect_with_code(env, &request, &code.raw)))
+}
+
+fn redirect_with_code(env: &Env<'_>, request: &RequestRow, code: &str) -> String {
     let issuer = issuer(env);
-    let mut params = vec![("code", code.raw.as_str()), ("iss", issuer.as_str())];
+    let mut params = vec![("code", code), ("iss", issuer.as_str())];
     if let Some(state) = request.state.as_deref() {
         params.push(("state", state));
     }
-    Ok(Ok(with_params(&request.redirect_uri, &params)))
+    with_params(&request.redirect_uri, &params)
 }
 
 pub async fn deny_app(
