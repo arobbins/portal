@@ -4,9 +4,10 @@ use topcoat::{
     view::{View, attributes, component, view},
 };
 
-use super::{logo::logo, nav::nav};
+use super::nav::nav;
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::icon::{IconName, icon};
+use crate::components::logo::logo;
 use crate::components::theme_switcher::theme_switcher;
 
 const MENU_ID: &str = "site-menu";

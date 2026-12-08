@@ -1,0 +1,6 @@
+.a-logo {
+  display: block;
+  flex: none;
+  inline-size: var(--logo-size, 2.8125rem);
+  block-size: var(--logo-size, 2.8125rem);
+}

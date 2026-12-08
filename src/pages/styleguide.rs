@@ -10,6 +10,7 @@ mod modal;
 mod modal_forms;
 mod navigation;
 mod notices;
+mod panels;
 mod property_list;
 mod special_fields;
 mod status_marks;
@@ -113,6 +114,7 @@ pub async fn styleguide_page(cx: &Cx) -> Result<impl View> {
                 avatars::avatars_section()
                 forms::forms_section()
                 cards::cards_section()
+                panels::panels_section()
                 tables::tables_section()
                 property_list::property_list_section()
                 code::code_section()

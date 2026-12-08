@@ -11,6 +11,7 @@
 @import "./layout/parts/page-heading.css";
 @import "./components/icon.css";
 @import "./components/label.css";
+@import "./components/logo.css";
 @import "./components/lead.css";
 @import "./components/button.css";
 @import "./components/form.css";
@@ -29,6 +30,7 @@
 @import "./components/empty-state.css";
 @import "./components/menu.css";
 @import "./components/pager.css";
+@import "./components/panel.css";
 @import "./components/table.css";
 @import "./components/tabs.css";
 @import "./components/toggle.css";

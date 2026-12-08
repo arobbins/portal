@@ -194,13 +194,16 @@
   --button-spinner-end: auto;
 }
 
-.a-form--page .a-form-actions > .a-button--is-busy {
+.a-form--page .a-form-actions > .a-button--is-busy,
+.a-form--panel .a-form-actions > .a-button--is-busy {
   --button-busy-padding-end: 0.7em;
 }
 
-.a-form--page .a-form-actions {
+.a-form--page .a-form-actions,
+.a-form--panel .a-form-actions {
   flex-direction: column;
   align-items: stretch;
+  --button-link-width: auto;
 
   .a-button {
     justify-content: center;

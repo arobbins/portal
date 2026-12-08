@@ -21,12 +21,12 @@ paths:
   `invalid` and `attrs` (extra attributes for the control itself). Single
   fields are wrapped in a `<div class="a-form-group">`; only groups use
   `<fieldset>`.
-- **Form layout**: `form(variant: FormVariant::Page, …)` for a stand-alone
-  page form (narrow, centred), the default `Inline` everywhere else; never
-  pass layout classes as strings. Classes all use the `a-form` prefix. Wrap
-  the submit button (and any links beside it) in `form_actions(…)`. Form
-  spacing comes from `--form-gap`, `--form-label-gap`, `--form-choice-gap`
-  and `--form-column-gap` in `variables.css`; don't hard-code spacing in
+- **Form layout**: `FormVariant::Page` for a stand-alone page form (narrow,
+  centred), `Panel` in a `panel`, the default `Inline` elsewhere; never pass
+  layout classes as strings. Classes all use the `a-form` prefix. Wrap the
+  submit button (and any links beside it) in `form_actions(…)`. Form spacing
+  comes from `--form-gap`, `--form-label-gap`, `--form-choice-gap` and
+  `--form-column-gap` in `variables.css`; don't hard-code spacing in
   `form.css`.
 - **Forms submit to actions**: the route's `Form<…>` is the action's input
   struct, and failures are the action's `ActionProblem`; pages never

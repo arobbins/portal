@@ -96,6 +96,32 @@ test.describe("a Free account", () => {
 
     await expect(page.getByText("Your email is confirmed. Welcome!")).toBeHidden();
   });
+
+  test("the upgrade page and the approval screen name the signed-in account", async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    const email = await createAccount(page, testInfo, "Account Namer");
+    const clientId = await registerClient(page.request, "Approval Tester", [loopback.redirectUri]);
+    const start = () =>
+      authorizePath({
+        clientId,
+        redirectUri: loopback.redirectUri,
+        scope: "profile:read",
+        state: randomState(),
+        challenge: pkce().challenge,
+        resource: `${baseURL}/mcp`,
+      });
+
+    await page.goto(start());
+    await expect(page.getByRole("heading", { name: "Connected apps need Pro" })).toBeVisible();
+    await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+
+    await ensurePro(page);
+    await page.goto(start());
+    await expect(page.getByRole("heading", { name: "Connect Approval Tester" })).toBeVisible();
+    await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+  });
 });
 
 test("the password is asked for only while a ticked scope can write", async ({

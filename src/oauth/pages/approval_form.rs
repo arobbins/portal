@@ -7,6 +7,7 @@ use topcoat::{
 };
 
 use super::authorize_page::{DECISION_FIELD, DENY, SCOPE_FIELD, authorize_submit};
+use super::signed_in_as::signed_in_as;
 use crate::action::{ActionProblem, ID_FIELD};
 use crate::api::scope::ApiScope;
 use crate::auth::pages::reauth_field::reauth_field;
@@ -15,8 +16,8 @@ use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::form::{
     Choice, FormVariant, checkbox_group, form, form_actions, form_error,
 };
+use crate::components::panel::{PanelMark, PanelTextVariant, panel, panel_header, panel_text};
 use crate::components::tone::Tone;
-use crate::layout::page_heading::page_heading;
 use crate::oauth::actions::ConnectProblem;
 
 const DENY_FORM: &str = "deny-app";
@@ -27,6 +28,7 @@ pub struct Approval {
     pub name: String,
     pub return_host: String,
     pub scopes: Vec<ApiScope>,
+    pub account: String,
 }
 
 #[component]
@@ -39,30 +41,37 @@ pub async fn approval_form(
     let is_submitting = signal(cx, || false);
 
     Ok(view! {
-        <section class="l-contain l-skinny p-authorize">
-            app_identity(approval: approval)
-            form(
-                submitting: Some(&is_submitting),
-                variant: FormVariant::Page,
-                attrs: attributes! { method="post" action=(action.as_str()) },
-                <input type="hidden" name=(ID_FIELD) value=(approval.request.as_str())>
-                scope_fields(scopes: &approval.scopes)
-                if let Some(problem) = problem {
-                    form_error((problem.message()))
-                }
-                form_actions(
-                    button(
-                        button_type: ButtonType::Submit,
-                        busy: $(is_submitting.get()),
-                        "Allow access"
-                    )
-                    button(
-                        variant: ButtonVariant::Secondary,
-                        button_type: ButtonType::Submit,
-                        attrs: attributes! { form=(DENY_FORM) },
-                        "Deny"
+        <section class="l-contain">
+            panel(
+                app_identity(approval: approval)
+                form(
+                    submitting: Some(&is_submitting),
+                    variant: FormVariant::Panel,
+                    attrs: attributes! { method="post" action=(action.as_str()) },
+                    <input
+                        type="hidden"
+                        name=(ID_FIELD)
+                        value=(approval.request.as_str())
+                    >
+                    scope_fields(scopes: &approval.scopes)
+                    if let Some(problem) = problem {
+                        form_error((problem.message()))
+                    }
+                    form_actions(
+                        button(
+                            button_type: ButtonType::Submit,
+                            busy: $(is_submitting.get()),
+                            "Allow access"
+                        )
+                        button(
+                            variant: ButtonVariant::Secondary,
+                            button_type: ButtonType::Submit,
+                            attrs: attributes! { form=(DENY_FORM) },
+                            "Deny"
+                        )
                     )
                 )
+                signed_in_as(account: &approval.account)
             )
             <form id=(DENY_FORM) method="post" action=(action.as_str()) hidden="">
                 <input type="hidden" name=(ID_FIELD) value=(approval.request.as_str())>
@@ -126,18 +135,23 @@ async fn app_identity(cx: &Cx, approval: &Approval) -> Result<impl View> {
     let heading = format!("Connect {}", approval.name);
 
     Ok(view! {
-        page_heading(text: &heading)
-        <p class="p-authorize__app">
-            <strong>(approval.name.as_str())</strong>
-            badge(tone: Tone::Warning, "Unverified name")
-        </p>
-        <p class="p-authorize__return">
-            "Returns to "
-            <strong>(approval.return_host.as_str())</strong>
-        </p>
-        <p>
-            "Only allow apps you trust. It can use your account within what you allow until you disconnect it on the Developer tab."
-        </p>
+        panel_header(
+            heading: &heading,
+            mark: Some(PanelMark::Connection(&approval.name)),
+            panel_text(
+                <strong>(approval.name.as_str())</strong>
+                " "
+                badge(tone: Tone::Warning, "Unverified name")
+            )
+            panel_text(
+                "Returns to "
+                <strong>(approval.return_host.as_str())</strong>
+            )
+            panel_text(
+                variant: PanelTextVariant::Fine,
+                "Only allow apps you trust. It can use your account within what you allow until you disconnect it on the Developer tab."
+            )
+        )
     })
 }
 

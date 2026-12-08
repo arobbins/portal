@@ -43,6 +43,7 @@ pub enum FormVariant {
     #[default]
     Inline,
     Page,
+    Panel,
 }
 
 impl FormVariant {
@@ -50,6 +51,7 @@ impl FormVariant {
         match self {
             Self::Inline => "a-form",
             Self::Page => "a-form a-form--page",
+            Self::Panel => "a-form a-form--panel",
         }
     }
 }

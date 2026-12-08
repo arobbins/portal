@@ -92,13 +92,14 @@ pub async fn authorize_page(cx: &Cx) -> Result<impl View> {
         return Ok(view! {
             upgrade_needed(
                 request: &request.public_id,
-                client_name: &request.client_name
+                client_name: &request.client_name,
+                account: &caller.user.email
             )
         }
         .boxed());
     }
     let problem = failure::<ConnectProblem>(cx);
-    let approval = approval_of(&request);
+    let approval = approval_of(&request, &caller.user.email);
 
     Ok(view! {
         if let Some(problem) = problem {
@@ -109,12 +110,13 @@ pub async fn authorize_page(cx: &Cx) -> Result<impl View> {
     .boxed())
 }
 
-fn approval_of(request: &RequestRow) -> Approval {
+fn approval_of(request: &RequestRow, account: &str) -> Approval {
     Approval {
         request: request.public_id.clone(),
         name: request.client_name.clone(),
         return_host: return_host(&request.redirect_uri),
         scopes: request.scopes.clone(),
+        account: account.to_owned(),
     }
 }
 

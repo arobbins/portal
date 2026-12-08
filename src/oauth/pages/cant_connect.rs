@@ -5,7 +5,7 @@ use topcoat::{
     view::{View, component, view},
 };
 
-use crate::layout::page_heading::page_heading;
+use crate::components::panel::{PanelMark, panel, panel_header, panel_text};
 use crate::oauth::authorize::CantConnect;
 use crate::routes::AI_ASSISTANTS_PATH;
 
@@ -52,16 +52,21 @@ impl CantConnect {
 pub async fn cant_connect(cx: &Cx, reason: CantConnect) -> Result<impl View> {
     Ok(view! {
         (reason.status())
-        <section class="l-contain l-skinny">
-            page_heading(text: reason.heading())
-            <p class="a-lead">(reason.explanation())</p>
-            if reason.links_to_the_guide() {
-                <p>
-                    <a href=(AI_ASSISTANTS_PATH)>
-                        "See which assistants work and how to connect them"
-                    </a>
-                </p>
-            }
+        <section class="l-contain">
+            panel(
+                panel_header(
+                    heading: reason.heading(),
+                    mark: Some(PanelMark::Site),
+                    panel_text((reason.explanation()))
+                    if reason.links_to_the_guide() {
+                        panel_text(
+                            <a href=(AI_ASSISTANTS_PATH)>
+                                "See which assistants work and how to connect them"
+                            </a>
+                        )
+                    }
+                )
+            )
         </section>
     })
 }

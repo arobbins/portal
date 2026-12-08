@@ -7,7 +7,7 @@ use topcoat::{
 use super::styleguide_section;
 use crate::components::icon::{IconName, icon};
 use crate::components::label::{LabelSize, label};
-use crate::layout::logo::logo;
+use crate::components::logo::logo;
 use crate::layout::page_heading::{PageHeadingVariant, page_heading};
 
 #[component]

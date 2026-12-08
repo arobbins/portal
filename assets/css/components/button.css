@@ -80,7 +80,7 @@
 }
 
 .a-button--link {
-  width: fit-content;
+  width: var(--button-link-width, fit-content);
 }
 
 .a-button--sm {
