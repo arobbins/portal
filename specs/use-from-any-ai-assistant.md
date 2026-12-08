@@ -39,14 +39,17 @@ live checks. Adding a client means adding its profile and checking it live once.
     `2025-03-26`, whichever it asks for, and `2025-11-25` for anything else.
   - A `2026-07-28` client sends no `initialize`: each request carries the
     `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method` headers (`Mcp-Name` too for
-    `tools/call`) and the version in `params._meta["io.modelcontextprotocol/protocolVersion"]`.
+    `tools/call`), the version in `params._meta["io.modelcontextprotocol/protocolVersion"]`
+    and its capabilities in `params._meta["io.modelcontextprotocol/clientCapabilities"]`
+    (an object, `{}` when it has none).
     The server answers `server/discover`, `tools/list` and `tools/call`; every result
     has the field `resultType: "complete"`; `server/discover` has the fields
     `cacheScope: "public"` and `ttlMs: 3600000`, and `tools/list` has
     `cacheScope: "private"` (it depends on the token) and `ttlMs: 300000`.
-  - Checked in this order: a missing or mismatched `Mcp-Method` or `Mcp-Name`, or a
-    header version that differs from the `_meta` one, gets HTTP 400 with JSON-RPC error
-    `-32020`; then an unsupported version gets 400 with `-32022` and
+  - Checked in this order: a missing or mismatched `Mcp-Method` or `Mcp-Name` gets HTTP
+    400 with JSON-RPC error `-32020`; then a missing `_meta`, a missing `_meta` version, or
+    a missing or non-object `clientCapabilities` gets 400 with `-32602`; then a header version that differs from
+    the `_meta` one gets 400 with `-32020`; then an unsupported version gets 400 with `-32022` and
     `error.data.supported` listing the supported versions; an unknown method gets 404
     with `-32601`. A request without `MCP-Protocol-Version` is served as today.
   - A request whose `Origin` header names another site gets 403; requests without
@@ -174,8 +177,9 @@ Accounts that connect are on Pro (plan-entitlements R4).
   without a token shows only `list_plans`; a `tools/call` for `get_profile` without a
   token gets 401 with `resource_metadata`; an `Mcp-Method` header that doesn't match the
   body gets 400 with `-32020`; `MCP-Protocol-Version: 2030-01-01` gets 400 with
-  `-32022` listing `2026-07-28`; and a request with `Origin: https://elsewhere.test`
-  gets 403. (covers R6)
+  `-32022` listing `2026-07-28`; a request with `Origin: https://elsewhere.test`
+  gets 403; a request without `clientCapabilities` in its `_meta` gets 400 with
+  `-32602`. (covers R6)
 - S7 Given a full-scope MCP token, when the client calls `tools/list`, then every tool
   has a `title` and the four annotations as R7 lists them, no `$ref` or `$defs` appears
   anywhere in the response, and every name matches `^[a-z0-9_]{1,64}$`. (covers R7, R8)
@@ -184,6 +188,9 @@ Accounts that connect are on Pro (plan-entitlements R4).
 - R1, R9 and R10 are server-tested or CI; R11 is checked by the reviewer.
 
 ## Changes
+- 2026-12-07: approved the `clientCapabilities` amendment.
+- 2026-12-07: 2026-07-28 requests must carry `clientCapabilities`; a missing `_meta`,
+  version or capabilities gets `-32602` (user's decision, after the conformance suite).
 - 2026-12-07: approved.
 - 2026-12-07: MCP 2026-07-28 served alongside the older versions (user's decision).
 - 2026-12-07: drafted; read-tool hints, headings and link wording filled in after the

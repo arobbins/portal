@@ -30,6 +30,7 @@ const ELSEWHERE = "https://elsewhere.test/mcp";
 const HINTS = ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] as const;
 const STATELESS = "2026-07-28";
 const VERSION_META = "io.modelcontextprotocol/protocolVersion";
+const CAPABILITIES_META = "io.modelcontextprotocol/clientCapabilities";
 const HOUR_MS = 60 * 60 * 1000;
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
@@ -117,6 +118,8 @@ type StatelessCall = {
   metaVersion?: string;
   headers?: Record<string, string>;
   omit?: string[];
+  omitMeta?: string[];
+  withoutMeta?: boolean;
 };
 
 function statelessMcp(request: APIRequestContext, method: string, call: StatelessCall = {}) {
@@ -130,13 +133,18 @@ function statelessMcp(request: APIRequestContext, method: string, call: Stateles
     ...call.headers,
   };
   for (const name of call.omit ?? []) delete headers[name];
+  const meta: Record<string, unknown> = {
+    [VERSION_META]: call.metaVersion ?? version,
+    [CAPABILITIES_META]: {},
+  };
+  for (const key of call.omitMeta ?? []) delete meta[key];
   return request.post("/mcp", {
     headers,
     data: {
       jsonrpc: "2.0",
       id: 1,
       method,
-      params: { ...params, _meta: { [VERSION_META]: call.metaVersion ?? version } },
+      params: call.withoutMeta ? params : { ...params, _meta: meta },
     },
   });
 }
@@ -464,6 +472,42 @@ test("S9 a 2026-07-28 client works without initialize and gets the new errors", 
     400,
     -32020,
     "a tools/call without Mcp-Name",
+  );
+  await expectRpcError(
+    await statelessMcp(request, "tools/list", { omitMeta: [CAPABILITIES_META] }),
+    400,
+    -32602,
+    "a request without clientCapabilities in its _meta",
+  );
+  await expectRpcError(
+    await statelessMcp(request, "tools/list", { omitMeta: [VERSION_META] }),
+    400,
+    -32602,
+    "a request without the _meta version",
+  );
+  await expectRpcError(
+    await statelessMcp(request, "tools/list", { withoutMeta: true }),
+    400,
+    -32602,
+    "a request without _meta",
+  );
+  await expectRpcError(
+    await statelessMcp(request, "tools/list", {
+      omit: ["Mcp-Method"],
+      omitMeta: [CAPABILITIES_META],
+    }),
+    400,
+    -32020,
+    "a missing Mcp-Method header, checked before clientCapabilities",
+  );
+  await expectRpcError(
+    await statelessMcp(request, "tools/list", {
+      metaVersion: "2025-11-25",
+      omitMeta: [CAPABILITIES_META],
+    }),
+    400,
+    -32602,
+    "a missing clientCapabilities, checked before the version comparison",
   );
   await expectRpcError(
     await statelessMcp(request, "tools/list", { metaVersion: "2025-11-25" }),
