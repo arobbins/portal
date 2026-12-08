@@ -20,8 +20,10 @@ paths:
   MCP tools, `api/serve.rs` routes): every API endpoint is an `ApiAction`
   impl next to its action (id, group, method, path, summary, description,
   permission, `EFFECT` (`Reads`/`Sets`/`Creates`: MCP tool annotations),
-  `Input`/`Output`/`Problem` types, examples, problem docs) listed in `server::tools::tools()`. `Endpoint.scope` is `None` for `AnyToken` actions
-  (`send_feedback`): docs use `access_note()` / `scope_name()`. The docs page, `/api/v1/openapi.json`, `/llms.txt` and
+  `Input`/`Output`/`Problem` types, examples, problem docs) listed in
+  `server::tools::tools()`. `Endpoint.scope` is `None` for `AnyToken` actions
+  (`send_feedback`): docs use `access_note()` / `scope_name()`. The docs page,
+  `/api/v1/openapi.json`, `/llms.txt` and
   the MCP tools are generated from it; nothing about an endpoint is
   written twice.
 - Routes live in `api/v1/<feature>.rs` as Topcoat `#[route]`s named

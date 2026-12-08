@@ -39,6 +39,8 @@ paths:
   are always issued).
 - `/docs/ai-assistants` (`routes::AI_ASSISTANTS_PATH`; steps per client in
   `pages/ai_assistants/assistants.rs`) and `/SKILL.md` (`pages/skill_md.rs`,
-  generated from the tool registry, `text/markdown`, cached an hour) are
-  public and never mention tokens. The Connected apps card and the "Can't
-  connect this app" page link to the docs page.
+  generated from the tool registry, `text/markdown`) are public, sent
+  `public, max-age=3600` (the docs page adds `Vary: Cookie` for its theme;
+  `inject_globals` makes both `no-store` for a signed-in user), and never
+  mention tokens. The Connected apps card and the "Can't connect this app"
+  page link to the docs page.

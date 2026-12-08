@@ -6,8 +6,11 @@ use tower::ServiceExt;
 
 use super::tests::test_app_with;
 use crate::api::registry::tools;
+use crate::env::App;
 use crate::pages::skill_md::ASK_FIRST;
 use crate::routes::AI_ASSISTANTS_PATH;
+use crate::state_machines::testing::{Browser, assets};
+use crate::user::testing::{TEST_PASSWORD, active_user};
 
 async fn text(app: &Router, path: &str) -> (HeaderMap, String) {
     let request = Request::get(path)
@@ -63,4 +66,23 @@ async fn the_assistant_guide_is_public_and_listed_in_llms_txt(db: PgPool) {
     assert!(page.contains("Connecting by signing in needs the Pro plan."));
     assert!(llms.contains("[Connect an AI assistant](http://localhost/docs/ai-assistants)"));
     assert!(llms.contains("(http://localhost/SKILL.md)"));
+}
+
+#[sqlx::test]
+async fn a_signed_in_visitor_never_gets_the_assistant_guide_from_a_cache(db: PgPool) {
+    let app = App::for_tests(db);
+    active_user("guide-reader@example.test", &app.db).await;
+    let mut browser = Browser::new(&app, &assets(), [10, 40, 0, 1]);
+    assert!(
+        browser
+            .sign_in("guide-reader@example.test", TEST_PASSWORD)
+            .await
+    );
+
+    for path in [AI_ASSISTANTS_PATH, "/SKILL.md"] {
+        let response = browser.get(path).await;
+
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        assert_eq!(response.headers()["cache-control"], "no-store", "{path}");
+    }
 }

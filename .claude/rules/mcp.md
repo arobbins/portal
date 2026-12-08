@@ -23,8 +23,9 @@ paths:
   `LEGACY_VERSIONS`, newest for anything unknown; `ping`, `tools/list`,
   `tools/call`). `2026-07-28` (or anything newer) → `modern.rs`, checked in
   order: `Mcp-Method` / `Mcp-Name` (`=?base64?…?=` decoded) equal the body,
-  else 400 `-32020`; `_meta` protocol version missing → 400 `-32602`,
-  different from the header → 400 `-32020`; unsupported → 400 `-32022`
+  else 400 `-32020`; `_meta`, its protocol version or an object
+  `clientCapabilities` missing → 400 `-32602`; version different from
+  the header → 400 `-32020`; unsupported → 400 `-32022`
   with `data.supported`; then `server/discover`, `tools/list`, `tools/call`
   only (else 404 `-32601`). Modern results carry `resultType: "complete"`;
   discover and the tool list carry `cacheScope` / `ttlMs`.
