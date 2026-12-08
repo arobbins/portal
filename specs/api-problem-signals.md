@@ -1,6 +1,5 @@
 ---
 status: approved
-unbuilt: S1, S2, S3, S4, S5, S6, S7, S8
 capability: API problem signals
 ---
 
@@ -152,6 +151,11 @@ and the `triage-feedback` skill puts them up for a decision next to written feed
 
 ## Changes
 
+- 2026-12-08: built. Decided during the build: errors in the `/mcp` request itself (bad
+  JSON, too large, wrong content type) aren't counted, having no operation id; Mark
+  fixed sits in an eighth, Actions column; a deleted account's lines are counted per
+  client in Accounts, since its identity is gone; 401, 403 and 429 are left out by
+  status code.
 - 2026-12-08: approved with the filled-in wording.
 - 2026-12-08: filled in after the scenario writer's report: accounts as a list under
   each signal, an empty field shown as "—", the Mark fixed button in the signal's row,

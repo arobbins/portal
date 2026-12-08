@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT action, admin_email, subject, target_email FROM admin_log",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "action",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "admin_log",
+            "name": "action"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "admin_email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "admin_log",
+            "name": "admin_email"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "admin_log",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "target_email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "admin_log",
+            "name": "target_email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "e38b68e6bffd1b5c315320c8a48f82f7a224d6fa429885491e17f1718f2d80fc"
+}

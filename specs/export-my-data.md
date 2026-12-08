@@ -1,6 +1,5 @@
 ---
 status: approved
-unbuilt: S1, S5, S7
 capability: Export my data
 ---
 
@@ -166,3 +165,4 @@ before they delete their account, so nobody deletes without the chance to keep a
   it opens Export data over the Delete account dialog. Fixed directly.
 - 2026-12-08: `api_problems.csv` added to the export (R3, api-problem-signals).
 - 2026-12-08: approved `api_problems.csv` in the export.
+- 2026-12-08: built `api_problems.csv` (api-problem-signals).

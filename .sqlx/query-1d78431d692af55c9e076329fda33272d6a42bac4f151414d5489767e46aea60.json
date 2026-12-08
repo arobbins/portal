@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET time_zone = $1 WHERE email = 'zone-admin@example.test'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1d78431d692af55c9e076329fda33272d6a42bac4f151414d5489767e46aea60"
+}

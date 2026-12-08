@@ -21,6 +21,7 @@ use crate::site::page_title;
 use crate::web::env;
 
 const SERVER_CONSOLE: &str = "Server console";
+const NO_ACCOUNT: &str = "—";
 
 #[page("/admin/log", with(Metadata::new().title(page_title("Admin log"))))]
 pub async fn admin_log_page(cx: &Cx) -> Result<impl View> {
@@ -58,7 +59,15 @@ async fn log_table(cx: &Cx, entries: &[LogEntry], caption: &str) -> Result<impl 
             layout: TableLayout::Stacked,
             for entry in entries {
                 table_row(
-                    table_row_heading(column: action, (entry.action.label()))
+                    table_row_heading(
+                        column: action,
+                        (entry.action.label())
+                        if let Some(subject) = &entry.subject {
+                            <small class="p-admin__log-subject">
+                                (subject.as_str())
+                            </small>
+                        }
+                    )
                     table_cell(column: when, (zone.date_time(entry.created_at)))
                     table_cell(
                         column: admin,
@@ -67,7 +76,7 @@ async fn log_table(cx: &Cx, entries: &[LogEntry], caption: &str) -> Result<impl 
                     )
                     table_cell(
                         column: user,
-                        title: Some(entry.target_email.as_str()),
+                        title: entry.target_email.as_deref(),
                         log_target(entry: entry)
                     )
                 )
@@ -82,15 +91,18 @@ fn admin_of(entry: &LogEntry) -> &str {
 
 #[component]
 async fn log_target(cx: &Cx, entry: &LogEntry) -> Result<impl View> {
+    let email = entry.target_email.as_deref().unwrap_or(NO_ACCOUNT);
     let link = entry
-        .target_exists
-        .then(|| href!(admin_user_page, id: entry.target_public_id.as_str()).resolve(cx));
+        .target_public_id
+        .as_deref()
+        .filter(|_| entry.target_exists)
+        .map(|id| href!(admin_user_page, id: id).resolve(cx));
 
     Ok(view! {
         if let Some(link) = link {
-            <a href=(link)>(entry.target_email.as_str())</a>
+            <a href=(link)>(email)</a>
         } else {
-            (entry.target_email.as_str())
+            (email)
         }
     })
 }

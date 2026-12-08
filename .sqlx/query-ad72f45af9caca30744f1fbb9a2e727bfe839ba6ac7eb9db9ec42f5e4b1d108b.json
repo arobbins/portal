@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO api_problem_counts (endpoint, code, field, user_id, client, count, first_seen_at, last_seen_at)\n         VALUES ($1, $2, '', $3, 'tok_00000000000000000000', 1, $4, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ad72f45af9caca30744f1fbb9a2e727bfe839ba6ac7eb9db9ec42f5e4b1d108b"
+}

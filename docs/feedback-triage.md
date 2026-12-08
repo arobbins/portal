@@ -1,13 +1,19 @@
 # Feedback triage
 
 What we decided to do about each `api_feedback` row (`send_feedback`, from API
-callers and the exploratory tester), one line per row, written by the
-`triage-feedback` skill. Rows are deleted after 90 days; the decision stays
-here; whether the work is done shows in git and the spec. `python3
-scripts/feedback_triage.py` lists the rows not decided yet and refuses a
-malformed line.
+callers and the exploratory tester) and each API problem signal (errors the
+API and MCP returned, counted per endpoint, code and field on
+`/admin/problems`), one line each, written by the `triage-feedback` skill.
+Rows are deleted after 90 days; the decision stays here; whether the work is
+done shows in git and the spec. `python3 scripts/feedback_triage.py` lists
+the rows not decided yet and every open signal, and refuses a malformed line.
 
 Format: `- <fbk id> · <date decided> · <outcome> · <what was wrong, in our words>`
+
+Signals: `- sig <endpoint> <code> <field> · <date decided> · <outcome> · <summary>`,
+with `-` for an empty field. A signal needs a decision while none is dated on
+or after its first seen, so one that comes back after Mark fixed comes up
+again and gets a new line (earlier lines stay).
 
 Outcomes:
 

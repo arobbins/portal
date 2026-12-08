@@ -38,11 +38,18 @@ pub const ADMIN_LOG: Machine<LogState, LogEvent> = Machine {
         NAMES_WHO_DID_IT,
         SHOWN_ON_THE_LOG_PAGE,
     ],
-    writers: &[Writer {
-        caller: "src/admin/log.rs:log_admin_action",
-        query: "query_insert_admin_log",
-        events: &[E::AdminActs, E::ConsoleGrantsAdmin, E::AdminDeletesAccount],
-    }],
+    writers: &[
+        Writer {
+            caller: "src/admin/log.rs:log_admin_action",
+            query: "query_insert_admin_log",
+            events: &[E::AdminActs, E::ConsoleGrantsAdmin, E::AdminDeletesAccount],
+        },
+        Writer {
+            caller: "src/admin/log.rs:log_admin_action_about",
+            query: "query_insert_admin_log",
+            events: &[],
+        },
+    ],
 };
 
 pub const NEVER_EDITED: &str = "An entry never changes after it's written.";

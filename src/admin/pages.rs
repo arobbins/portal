@@ -5,6 +5,7 @@ pub mod admin_unlock_dialog;
 mod admin_unlock_routes;
 pub mod feedback_page;
 pub mod log_page;
+pub mod problems_page;
 mod user_actions;
 pub mod user_page;
 pub mod user_routes;

@@ -346,7 +346,7 @@ for (const look of LOOKS) {
       await page.getByRole("link", { name: verifiedUser.name }).first().click();
       await expect(page).toHaveURL(/\/admin\/users\/usr_/);
       const userPage = new URL(page.url()).pathname;
-      await audit.pages(page, ["/admin/users", userPage, "/admin/log", "/admin/feedback"]);
+      await audit.pages(page, ["/admin/users", userPage, "/admin/log", "/admin/feedback", "/admin/problems"]);
     });
   });
 }

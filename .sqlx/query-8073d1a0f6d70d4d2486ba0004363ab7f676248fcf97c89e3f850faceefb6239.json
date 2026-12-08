@@ -1,0 +1,122 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.endpoint, c.code, c.field, u.public_id AS \"user_public_id?\", u.email AS \"email?\",\n            c.client, c.count, c.first_seen_at, c.last_seen_at\n        FROM api_problem_counts c\n        LEFT JOIN users u ON u.id = c.user_id\n        ORDER BY max(c.last_seen_at) OVER (PARTITION BY c.endpoint, c.code, c.field) DESC,\n            c.endpoint, c.code, c.field, c.count DESC, c.last_seen_at DESC, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "endpoint",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_problem_counts",
+            "name": "endpoint"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_problem_counts",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "field",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_problem_counts",
+            "name": "field"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "user_public_id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "public_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "client",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_problem_counts",
+            "name": "client"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "count",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "api_problem_counts",
+            "name": "count"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "first_seen_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_problem_counts",
+            "name": "first_seen_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "last_seen_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_problem_counts",
+            "name": "last_seen_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8073d1a0f6d70d4d2486ba0004363ab7f676248fcf97c89e3f850faceefb6239"
+}

@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT admin_email, action, target_email FROM admin_log ORDER BY id",
+  "query": "SELECT id, admin_email, action, target_email AS \"target_email!\" FROM admin_log WHERE target_public_id = $1 ORDER BY id",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "admin_log",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "admin_email",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "action",
         "type_info": "Text",
         "origin": {
@@ -26,8 +37,8 @@
         }
       },
       {
-        "ordinal": 2,
-        "name": "target_email",
+        "ordinal": 3,
+        "name": "target_email!",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,13 +49,16 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Text"
+      ]
     },
     "nullable": [
+      false,
       true,
       false,
-      false
+      true
     ]
   },
-  "hash": "0cb433dce3b7eb9160ddbe13047963f8e1ac608a8b9894618e8533a582da31a8"
+  "hash": "7b8d716c921b823998c4beed823cb49c3ba9dfc4b803c5597ed3f074cdaaad73"
 }

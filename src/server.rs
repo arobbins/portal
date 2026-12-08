@@ -5,6 +5,8 @@
     reason = "startup stops with a clear message when the server cannot start"
 )]
 
+#[cfg(test)]
+mod api_problem_tests;
 mod cleanup;
 #[cfg(test)]
 mod mcp_client_tests;

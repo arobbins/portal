@@ -466,13 +466,15 @@ async fn resending_respects_the_per_address_email_limit(db: PgPool) {
 }
 
 async fn logged(db: &PgPool) -> Vec<(Option<String>, String, String)> {
-    sqlx::query!("SELECT admin_email, action, target_email FROM admin_log ORDER BY id")
-        .fetch_all(db)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|row| (row.admin_email, row.action, row.target_email))
-        .collect()
+    sqlx::query!(
+        r#"SELECT admin_email, action, target_email AS "target_email!" FROM admin_log ORDER BY id"#
+    )
+    .fetch_all(db)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|row| (row.admin_email, row.action, row.target_email))
+    .collect()
 }
 
 #[sqlx::test]

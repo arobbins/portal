@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM api_problem_counts WHERE endpoint = $1 AND code = $2 AND field = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4393f251278ab23d841971095d3087f4c00f10230b433d5dc698a960c37bd917"
+}

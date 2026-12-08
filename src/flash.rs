@@ -76,6 +76,8 @@ pub enum Flash {
     VerificationResent,
     #[strum(message = "The account has been deleted.")]
     UserDeleted,
+    #[strum(message = "Marked fixed.")]
+    ApiProblemFixed,
     #[strum(message = "Time zone saved.")]
     TimeZoneSaved,
     #[strum(message = "Notification settings saved.")]

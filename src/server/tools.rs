@@ -1,7 +1,9 @@
 use crate::account::tabs::{AccountPage, AccountSection};
 use crate::api::browser_task::{BrowserTask, register_browser_tasks};
+use crate::api::problem_count::register_problem_counter;
 use crate::api::registry::register_tools;
 use crate::api::tool::{Tool, public_tool, tool};
+use crate::api_problems::count::count_api_problem;
 use crate::billing::api::{GetBillingAction, ListPlansAction, StartCheckoutAction};
 use crate::feedback::api::SendFeedbackAction;
 use crate::permission::Permission;
@@ -11,6 +13,7 @@ use crate::profile::api::{GetProfileAction, UpdateProfileAction};
 pub fn register() {
     register_tools(tools);
     register_browser_tasks(browser_task);
+    register_problem_counter(count_api_problem);
 }
 
 fn tools() -> Vec<Tool> {

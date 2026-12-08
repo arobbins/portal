@@ -96,12 +96,16 @@ pub async fn query_count_user_things(
     .await
 }
 
+pub enum LogTarget<'a> {
+    Account { public_id: &'a str, email: &'a str },
+    Subject(&'a str),
+}
+
 pub struct NewLogEntry<'a> {
     pub admin_public_id: Option<&'a str>,
     pub admin_email: Option<&'a str>,
     pub action: AdminLogAction,
-    pub target_public_id: &'a str,
-    pub target_email: &'a str,
+    pub target: LogTarget<'a>,
     pub ip: Option<String>,
 }
 
@@ -109,13 +113,18 @@ pub async fn query_insert_admin_log(
     entry: &NewLogEntry<'_>,
     db: impl PgExecutor<'_>,
 ) -> Result<(), sqlx::Error> {
+    let (target_public_id, target_email, subject) = match entry.target {
+        LogTarget::Account { public_id, email } => (Some(public_id), Some(email), None),
+        LogTarget::Subject(subject) => (None, None, Some(subject)),
+    };
     sqlx::query!(
-        "INSERT INTO admin_log (admin_public_id, admin_email, action, target_public_id, target_email, ip) VALUES ($1, $2, $3, $4, $5, $6)",
+        "INSERT INTO admin_log (admin_public_id, admin_email, action, target_public_id, target_email, subject, ip) VALUES ($1, $2, $3, $4, $5, $6, $7)",
         entry.admin_public_id,
         entry.admin_email,
         entry.action as AdminLogAction,
-        entry.target_public_id,
-        entry.target_email,
+        target_public_id,
+        target_email,
+        subject,
         entry.ip,
     )
     .execute(db)
@@ -128,8 +137,9 @@ pub async fn query_insert_admin_log(
 pub struct LogEntry {
     pub admin_email: Option<String>,
     pub action: AdminLogAction,
-    pub target_public_id: String,
-    pub target_email: String,
+    pub target_public_id: Option<String>,
+    pub target_email: Option<String>,
+    pub subject: Option<String>,
     pub target_exists: bool,
     pub created_at: OffsetDateTime,
 }
@@ -140,7 +150,7 @@ pub async fn query_list_admin_log(
 ) -> Result<Vec<LogEntry>, sqlx::Error> {
     sqlx::query_as!(
         LogEntry,
-        r#"SELECT l.admin_email, l.action AS "action: AdminLogAction", l.target_public_id, l.target_email,
+        r#"SELECT l.admin_email, l.action AS "action: AdminLogAction", l.target_public_id, l.target_email, l.subject,
             EXISTS (SELECT 1 FROM users u WHERE u.public_id = l.target_public_id) AS "target_exists!",
             l.created_at
         FROM admin_log l

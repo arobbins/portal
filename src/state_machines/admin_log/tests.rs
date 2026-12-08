@@ -193,7 +193,7 @@ impl Bench {
             .unwrap();
         let mine: Vec<_> = shown
             .iter()
-            .filter(|entry| entry.target_email == self.target_email)
+            .filter(|entry| entry.target_email.as_deref() == Some(self.target_email.as_str()))
             .collect();
         mine.len() == entries.len()
             && mine
@@ -204,7 +204,7 @@ impl Bench {
     async fn entries(&self) -> Vec<Entry> {
         sqlx::query_as!(
             Entry,
-            "SELECT id, admin_email, action, target_email FROM admin_log WHERE target_public_id = $1 ORDER BY id",
+            r#"SELECT id, admin_email, action, target_email AS "target_email!" FROM admin_log WHERE target_public_id = $1 ORDER BY id"#,
             self.target.id
         )
         .fetch_all(&self.app.db)
