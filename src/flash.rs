@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use strum::EnumMessage;
 use topcoat::{
     Result,
     context::Cx,
@@ -13,111 +14,89 @@ use crate::web::{mark_toast_open, session};
 
 pub const SESSION_FLASH: &str = "flash";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    strum::IntoStaticStr,
+    strum::EnumMessage,
+)]
+#[cfg_attr(test, derive(strum::EnumIter))]
+#[strum(serialize_all = "kebab-case")]
 pub enum Flash {
+    #[strum(message = "Check your email to confirm your registration.")]
     RegistrationSent,
+    #[strum(message = "Profile saved.")]
     ProfileSaved,
+    #[strum(message = "Your email is confirmed. Welcome!")]
     EmailConfirmed,
+    #[strum(
+        message = "Check your new inbox for a link to confirm the change. Your email stays the same until you do."
+    )]
     EmailChangeSent,
+    #[strum(message = "Your email has been changed.")]
     EmailChanged,
+    #[strum(message = "The other account's email has been changed.")]
     OtherEmailChanged,
+    #[strum(
+        message = "If an account exists for that email, we've sent a link to reset your password."
+    )]
     ResetLinkSent,
+    #[strum(message = "Your password has been reset.")]
     PasswordReset,
+    #[strum(message = "Your password has been changed. Your other devices have been signed out.")]
     PasswordChanged,
+    #[strum(message = "Passkey added. You can now use it to sign in.")]
     PasskeyAdded,
+    #[strum(message = "Passkey renamed.")]
     PasskeyRenamed,
+    #[strum(message = "Passkey removed.")]
     PasskeyRemoved,
+    #[strum(message = "That device has been signed out.")]
     DeviceSignedOut,
+    #[strum(message = "Your other devices have been signed out.")]
     OtherDevicesSignedOut,
+    #[strum(message = "API token revoked. Apps using it can no longer sign in.")]
     ApiTokenRevoked,
+    #[strum(message = "App disconnected. It can no longer use your account.")]
     AppDisconnected,
+    #[strum(message = "Your account has been deleted. You've been signed out everywhere.")]
     AccountDeleted,
+    #[strum(message = "Account disabled. They've been signed out everywhere.")]
     UserDisabled,
+    #[strum(message = "Account enabled. They can sign in again.")]
     UserEnabled,
+    #[strum(message = "They've been signed out of every device.")]
     UserSignedOut,
+    #[strum(message = "A new confirmation email is on its way.")]
     VerificationResent,
+    #[strum(message = "The account has been deleted.")]
     UserDeleted,
+    #[strum(message = "Time zone saved.")]
     TimeZoneSaved,
+    #[strum(message = "Notification settings saved.")]
     NotificationsSaved,
+    #[strum(message = "Newsletter preferences saved.")]
     NewslettersSaved,
+    #[strum(message = "Two-factor authentication is off.")]
     TwoFactorDisabled,
+    #[strum(message = "Checkout cancelled. You haven't been charged.")]
     CheckoutCancelled,
+    #[strum(message = "We'll send to your address again.")]
     EmailReactivated,
 }
 
 impl Flash {
     pub fn name(self) -> &'static str {
-        match self {
-            Self::RegistrationSent => "registration-sent",
-            Self::ProfileSaved => "profile-saved",
-            Self::EmailConfirmed => "email-confirmed",
-            Self::EmailChangeSent => "email-change-sent",
-            Self::EmailChanged => "email-changed",
-            Self::OtherEmailChanged => "other-email-changed",
-            Self::ResetLinkSent => "reset-link-sent",
-            Self::PasswordReset => "password-reset",
-            Self::PasswordChanged => "password-changed",
-            Self::PasskeyAdded => "passkey-added",
-            Self::PasskeyRenamed => "passkey-renamed",
-            Self::PasskeyRemoved => "passkey-removed",
-            Self::DeviceSignedOut => "device-signed-out",
-            Self::OtherDevicesSignedOut => "other-devices-signed-out",
-            Self::ApiTokenRevoked => "api-token-revoked",
-            Self::AppDisconnected => "app-disconnected",
-            Self::AccountDeleted => "account-deleted",
-            Self::UserDisabled => "user-disabled",
-            Self::UserEnabled => "user-enabled",
-            Self::UserSignedOut => "user-signed-out",
-            Self::VerificationResent => "verification-resent",
-            Self::UserDeleted => "user-deleted",
-            Self::TimeZoneSaved => "time-zone-saved",
-            Self::NotificationsSaved => "notifications-saved",
-            Self::NewslettersSaved => "newsletters-saved",
-            Self::TwoFactorDisabled => "two-factor-disabled",
-            Self::CheckoutCancelled => "checkout-cancelled",
-            Self::EmailReactivated => "email-reactivated",
-        }
+        self.into()
     }
 
     pub fn message(self) -> &'static str {
-        match self {
-            Self::RegistrationSent => "Check your email to confirm your registration.",
-            Self::ProfileSaved => "Profile saved.",
-            Self::EmailConfirmed => "Your email is confirmed. Welcome!",
-            Self::EmailChangeSent => {
-                "Check your new inbox for a link to confirm the change. Your email stays the same until you do."
-            }
-            Self::EmailChanged => "Your email has been changed.",
-            Self::OtherEmailChanged => "The other account's email has been changed.",
-            Self::ResetLinkSent => {
-                "If an account exists for that email, we've sent a link to reset your password."
-            }
-            Self::PasswordReset => "Your password has been reset.",
-            Self::PasskeyAdded => "Passkey added. You can now use it to sign in.",
-            Self::PasskeyRenamed => "Passkey renamed.",
-            Self::PasskeyRemoved => "Passkey removed.",
-            Self::DeviceSignedOut => "That device has been signed out.",
-            Self::OtherDevicesSignedOut => "Your other devices have been signed out.",
-            Self::ApiTokenRevoked => "API token revoked. Apps using it can no longer sign in.",
-            Self::AppDisconnected => "App disconnected. It can no longer use your account.",
-            Self::AccountDeleted => {
-                "Your account has been deleted. You've been signed out everywhere."
-            }
-            Self::PasswordChanged => {
-                "Your password has been changed. Your other devices have been signed out."
-            }
-            Self::UserDisabled => "Account disabled. They've been signed out everywhere.",
-            Self::UserEnabled => "Account enabled. They can sign in again.",
-            Self::UserSignedOut => "They've been signed out of every device.",
-            Self::VerificationResent => "A new confirmation email is on its way.",
-            Self::UserDeleted => "The account has been deleted.",
-            Self::TimeZoneSaved => "Time zone saved.",
-            Self::NotificationsSaved => "Notification settings saved.",
-            Self::NewslettersSaved => "Newsletter preferences saved.",
-            Self::TwoFactorDisabled => "Two-factor authentication is off.",
-            Self::CheckoutCancelled => "Checkout cancelled. You haven't been charged.",
-            Self::EmailReactivated => "We'll send to your address again.",
-        }
+        self.get_message().unwrap_or_default()
     }
 }
 
@@ -169,4 +148,25 @@ pub async fn take_flash(cx: &Cx, accepted: &[Flash]) -> Result<Option<Flash>> {
 
     session.remove::<Flash>(SESSION_FLASH).await?;
     Ok(Some(flash))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use strum::IntoEnumIterator;
+
+    use super::*;
+
+    #[test]
+    fn every_flash_has_a_message_and_its_own_kebab_case_name() {
+        let names: HashSet<&str> = Flash::iter().map(Flash::name).collect();
+
+        assert_eq!(names.len(), Flash::iter().count());
+        for flash in Flash::iter() {
+            assert!(!flash.message().is_empty(), "{}", flash.name());
+        }
+        assert_eq!(Flash::TwoFactorDisabled.name(), "two-factor-disabled");
+        assert_eq!(Flash::ProfileSaved.message(), "Profile saved.");
+    }
 }

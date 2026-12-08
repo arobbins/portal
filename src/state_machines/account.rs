@@ -136,25 +136,28 @@ pub fn expect(from: AccountState, event: AccountEvent) -> Expect<AccountState> {
         (S::Active, E::ConfirmEmail) => Unreachable(NO_LINK),
         (S::Active, E::Register | E::Enable | E::Cleanup) => Refused,
 
-        (S::DisabledWithoutPassword, E::Enable) => Moves(S::AwaitingPassword),
-        (S::DisabledWithoutPassword, E::DeleteByAdmin | E::Cleanup) => Moves(S::Deleted),
-        (S::DisabledWithoutPassword, E::DeleteSelf | E::ChangePassword) => {
-            Unreachable(NO_SESSION_DISABLED)
-        }
-        (
-            S::DisabledWithoutPassword,
-            E::Register | E::ConfirmEmail | E::ResetPassword | E::Disable,
-        ) => Refused,
+        (S::DisabledWithoutPassword, _) => disabled_without_password(event),
+        (S::DisabledWithPassword, _) => disabled_with_password(event),
+    }
+}
 
-        (S::DisabledWithPassword, E::Enable) => Moves(S::Active),
-        (S::DisabledWithPassword, E::DeleteByAdmin) => Moves(S::Deleted),
-        (S::DisabledWithPassword, E::DeleteSelf | E::ChangePassword) => {
-            Unreachable(NO_SESSION_DISABLED)
-        }
-        (
-            S::DisabledWithPassword,
-            E::Register | E::ConfirmEmail | E::ResetPassword | E::Disable | E::Cleanup,
-        ) => Refused,
+fn disabled_without_password(event: AccountEvent) -> Expect<AccountState> {
+    use Expect::{Moves, Refused, Unreachable};
+    match event {
+        E::Enable => Moves(S::AwaitingPassword),
+        E::DeleteByAdmin | E::Cleanup => Moves(S::Deleted),
+        E::DeleteSelf | E::ChangePassword => Unreachable(NO_SESSION_DISABLED),
+        E::Register | E::ConfirmEmail | E::ResetPassword | E::Disable => Refused,
+    }
+}
+
+fn disabled_with_password(event: AccountEvent) -> Expect<AccountState> {
+    use Expect::{Moves, Refused, Unreachable};
+    match event {
+        E::Enable => Moves(S::Active),
+        E::DeleteByAdmin => Moves(S::Deleted),
+        E::DeleteSelf | E::ChangePassword => Unreachable(NO_SESSION_DISABLED),
+        E::Register | E::ConfirmEmail | E::ResetPassword | E::Disable | E::Cleanup => Refused,
     }
 }
 

@@ -10,10 +10,17 @@ Never put message flags in the URL.
 
 ## 1. Add the variant — `src/flash.rs`
 
-Add a variant to `enum Flash` and an arm to both matches:
+Add a variant to `enum Flash` with its sentence on it:
 
-- `name()` → a unique kebab-case toast name (`"invoice-sent"`).
-- `message()` → the user-facing sentence.
+```rust
+#[strum(message = "Invoice sent.")]
+InvoiceSent,
+```
+
+- `name()` is the variant in kebab case (`"invoice-sent"`), from
+  `strum::IntoStaticStr`; never write it by hand.
+- `message()` is the user-facing sentence from `#[strum(message = …)]`;
+  the test in `flash.rs` fails if a variant has none.
 
 ## 2. Set it before redirecting (POST route)
 

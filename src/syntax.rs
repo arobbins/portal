@@ -120,14 +120,7 @@ fn json_token(chars: &[char], index: usize) -> (TokenKind, usize) {
         let is_key = collect(chars, end, chars.len())
             .trim_start()
             .starts_with(':');
-        (
-            if is_key {
-                TokenKind::Key
-            } else {
-                TokenKind::String
-            },
-            end,
-        )
+        (pick(is_key, TokenKind::Key, TokenKind::String), end)
     } else if current == '-' || current.is_ascii_digit() {
         let end = scan(chars, index + 1, |c| {
             c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-')
@@ -139,19 +132,16 @@ fn json_token(chars: &[char], index: usize) -> (TokenKind, usize) {
             collect(chars, index, end).as_str(),
             "true" | "false" | "null"
         );
-        (
-            if literal {
-                TokenKind::Literal
-            } else {
-                TokenKind::Plain
-            },
-            end,
-        )
+        (pick(literal, TokenKind::Literal, TokenKind::Plain), end)
     } else if "{}[],:".contains(current) {
         (TokenKind::Punctuation, index + 1)
     } else {
         (TokenKind::Plain, index + 1)
     }
+}
+
+fn pick(condition: bool, yes: TokenKind, no: TokenKind) -> TokenKind {
+    if condition { yes } else { no }
 }
 
 fn scan(chars: &[char], start: usize, keep: impl Fn(char) -> bool) -> usize {

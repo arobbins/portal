@@ -21,7 +21,7 @@ async fn token_caller(user: &Arc<User>, scope: ApiScope, db: &PgPool) -> Caller 
 }
 
 #[sqlx::test]
-async fn checkout_uses_automatic_payment_methods_and_reuses_the_customer(db: PgPool) {
+async fn a_second_checkout_reuses_the_customer(db: PgPool) {
     let stripe = FakeStripe::start().await;
     let app = stripe.app(&db);
     let user = active_user("chooser@example.test", &db).await;
@@ -47,8 +47,22 @@ async fn checkout_uses_automatic_payment_methods_and_reuses_the_customer(db: PgP
         customers[0].field("metadata[app]"),
         Some(app.config.origin())
     );
+    assert_eq!(stripe.seen_at("POST", "/v1/checkout/sessions").len(), 2);
+    assert!(activity_of(&app, &user).await.is_empty());
+}
+
+#[sqlx::test]
+async fn checkout_uses_automatic_payment_methods(db: PgPool) {
+    let stripe = FakeStripe::start().await;
+    let app = stripe.app(&db);
+    let user = active_user("chooser@example.test", &db).await;
+
+    start_checkout(&app.env(None), &Caller::browser(user), &pro())
+        .await
+        .unwrap()
+        .unwrap();
+
     let sessions = stripe.seen_at("POST", "/v1/checkout/sessions");
-    assert_eq!(sessions.len(), 2);
     let session = &sessions[0];
     assert_eq!(session.field("mode"), Some("subscription"));
     assert_eq!(session.field("customer"), Some(CUSTOMER));
@@ -59,7 +73,6 @@ async fn checkout_uses_automatic_payment_methods_and_reuses_the_customer(db: PgP
             .iter()
             .all(|(key, _)| !key.starts_with("payment_method_types"))
     );
-    assert!(activity_of(&app, &user).await.is_empty());
 }
 
 #[sqlx::test]
