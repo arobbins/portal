@@ -34,9 +34,9 @@ pub(super) const ASSISTANTS: [Assistant; 6] = [
         name: "ChatGPT",
         anchor: "chatgpt",
         steps: &[
-            "Open Settings, then Apps, then Advanced settings, and turn on Developer mode.",
-            "Choose Create app, name it, paste the MCP address and pick OAuth as the authentication.",
-            "Choose Create, then sign in when ChatGPT asks.",
+            "On chatgpt.com, open Plugins, choose the plus button, then Add custom MCP server.",
+            "Name it and paste the MCP address.",
+            "Review the warning, choose I understand and want to continue, then Create as a plugin.",
             SIGN_IN,
         ],
         example: None,
