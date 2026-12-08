@@ -20,9 +20,9 @@ use crate::auth::links::TokenPurpose;
 use crate::auth::pages::expired_link::expired_link;
 use crate::auth::pages::new_password_form::new_password_form;
 use crate::auth::session::sign_in;
+use crate::components::panel::{panel, panel_header, panel_text};
 use crate::devices::lifecycle::SignInMethod;
 use crate::flash::{Flash, set_flash};
-use crate::layout::page_heading::page_heading;
 use crate::routes::ACCOUNT_PATH;
 use crate::site::page_title;
 use crate::web::{env, failure, session};
@@ -51,18 +51,22 @@ pub async fn choose_password_page(cx: &Cx) -> Result<impl View> {
     let problem = failure::<LinkPasswordProblem>(cx);
 
     Ok(view! {
-        <section class="l-contain l-skinny">
-            if let Some(problem) = problem {
-                (page_status(problem))
-            }
-            page_heading(text: "Choose a new password")
-            <p class="p-auth__intro">
-                "Choosing a new password signs you out on every other device."
-            </p>
-            new_password_form(
-                submit_label: "Reset password",
-                problem: problem,
-                asks_code: asks_code
+        <section class="l-contain">
+            panel(
+                if let Some(problem) = problem {
+                    (page_status(problem))
+                }
+                panel_header(
+                    heading: "Choose a new password",
+                    panel_text(
+                        "Choosing a new password signs you out on every other device."
+                    )
+                )
+                new_password_form(
+                    submit_label: "Reset password",
+                    problem: problem,
+                    asks_code: asks_code
+                )
             )
         </section>
     }
@@ -73,10 +77,10 @@ pub async fn choose_password_page(cx: &Cx) -> Result<impl View> {
 async fn used_up_link(cx: &Cx, message: &str) -> Result<impl View> {
     Ok(view! {
         expired_link(
-            <p>(message)</p>
-            <p>
+            panel_text((message))
+            panel_text(
                 <a href=(href!(reset_request_page).resolve(cx))>"Request a new link"</a>
-            </p>
+            )
         )
     })
 }

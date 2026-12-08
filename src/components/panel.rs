@@ -4,13 +4,14 @@ use topcoat::{
     view::{Child, View, component, view},
 };
 
-use super::icon::{IconName, icon};
+use super::icon::{IconName, IconSize, icon};
 use super::logo::logo;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelMark<'a> {
     Connection(&'a str),
     Site,
+    Icon(IconName),
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -76,7 +77,11 @@ fn initial_of(name: &str) -> Option<String> {
 async fn panel_marks(cx: &Cx, mark: PanelMark<'_>) -> Result<impl View> {
     let app = match mark {
         PanelMark::Connection(name) => Some(initial_of(name)),
-        PanelMark::Site => None,
+        PanelMark::Site | PanelMark::Icon(_) => None,
+    };
+    let only_icon = match mark {
+        PanelMark::Icon(name) => Some(name),
+        PanelMark::Connection(_) | PanelMark::Site => None,
     };
 
     Ok(view! {
@@ -86,12 +91,16 @@ async fn panel_marks(cx: &Cx, mark: PanelMark<'_>) -> Result<impl View> {
                     if let Some(initial) = initial {
                         (initial.as_str())
                     } else {
-                        icon(name: IconName::Code)
+                        icon(name: IconName::Code, size: IconSize::Lg)
                     }
                 </span>
                 <span class="a-panel__connector"></span>
             }
-            <span class="a-panel__mark">logo()</span>
+            if let Some(name) = only_icon {
+                <span class="a-panel__mark">icon(name: name, size: IconSize::Lg)</span>
+            } else {
+                <span class="a-panel__mark">logo()</span>
+            }
         </div>
     })
 }

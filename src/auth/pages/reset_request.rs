@@ -24,8 +24,8 @@ use crate::components::button::{ButtonType, button};
 use crate::components::form::{
     Autocomplete, FormVariant, InputType, form, form_actions, form_error, form_field,
 };
+use crate::components::panel::{panel, panel_header, panel_text};
 use crate::flash::{Flash, set_flash, take_flash};
-use crate::layout::page_heading::page_heading;
 use crate::site::page_title;
 use crate::web::{env, redisplay, session};
 
@@ -56,29 +56,35 @@ pub async fn reset_request_page(cx: &Cx) -> Result<impl View> {
     let login_href = href!(login_page).resolve(cx);
 
     Ok(view! {
-        <section class="l-contain l-skinny">
-            if let Some(problem) = problem {
-                (page_status(problem))
-            }
-            page_heading(text: "Reset password")
-            if let Some(email) = &sent_to {
-                link_sent_notice(
-                    before: "If an account exists for ",
-                    email: email.as_str(),
-                    after: &sent_after,
-                    again_href: &reset_href
+        <section class="l-contain">
+            panel(
+                if let Some(problem) = problem {
+                    (page_status(problem))
+                }
+                panel_header(
+                    heading: "Reset password",
+                    if sent_to.is_none() {
+                        panel_text(
+                            "Enter your email to receive a link for choosing a fancy new password."
+                        )
+                    }
                 )
-            } else {
-                <p class="p-auth__intro">
-                    "Enter your email to receive a link for choosing a fancy new password."
-                </p>
-                reset_form(email: email.as_deref(), problem: problem)
-                switch_link(
-                    prompt: "Do you remember? ",
-                    href: &login_href,
-                    label: "Sign in instead"
-                )
-            }
+                if let Some(email) = &sent_to {
+                    link_sent_notice(
+                        before: "If an account exists for ",
+                        email: email.as_str(),
+                        after: &sent_after,
+                        again_href: &reset_href
+                    )
+                } else {
+                    reset_form(email: email.as_deref(), problem: problem)
+                    switch_link(
+                        prompt: "Do you remember? ",
+                        href: &login_href,
+                        label: "Sign in instead"
+                    )
+                }
+            )
         </section>
     })
 }
@@ -116,7 +122,7 @@ async fn reset_form(
     Ok(view! {
         form(
             submitting: Some(&is_submitting),
-            variant: FormVariant::Page,
+            variant: FormVariant::Panel,
             attrs: attributes! { method="post" action=(href!(reset_request_submit)) },
             form_field(
                 label: "Email",

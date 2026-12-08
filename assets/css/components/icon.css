@@ -2,3 +2,8 @@
   display: inline-flex;
   align-items: center;
 }
+
+.a-icon--lg > :where(svg) {
+  inline-size: 2rem;
+  block-size: 2rem;
+}

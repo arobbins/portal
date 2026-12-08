@@ -93,7 +93,23 @@ impl NodeViewParts for IconName {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum IconSize {
+    #[default]
+    Md,
+    Lg,
+}
+
+impl IconSize {
+    fn class(self) -> &'static str {
+        match self {
+            Self::Md => "a-icon",
+            Self::Lg => "a-icon a-icon--lg",
+        }
+    }
+}
+
 #[component]
-pub async fn icon(cx: &Cx, name: IconName) -> Result<impl View> {
-    Ok(view! { <span class="a-icon">(name)</span> })
+pub async fn icon(cx: &Cx, name: IconName, #[default] size: IconSize) -> Result<impl View> {
+    Ok(view! { <span class=(size.class())>(name)</span> })
 }

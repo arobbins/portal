@@ -4,6 +4,8 @@ use topcoat::{
     view::{View, component, view},
 };
 
+use crate::components::panel::panel_footer;
+
 #[component]
 pub(super) async fn switch_link(
     cx: &Cx,
@@ -12,9 +14,9 @@ pub(super) async fn switch_link(
     label: &str,
 ) -> Result<impl View> {
     Ok(view! {
-        <p class="p-auth__switch">
+        panel_footer(
             (prompt)
             <a class="p-auth__switch-link" href=(href)>(label)</a>
-        </p>
+        )
     })
 }

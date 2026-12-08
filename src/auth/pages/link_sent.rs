@@ -32,7 +32,7 @@ pub(super) async fn link_sent_notice(
     again_href: &str,
 ) -> Result<impl View> {
     Ok(view! {
-        <div role="status" class="p-auth__sent">
+        <div role="status">
             notice(
                 tone: Tone::Success,
                 <p>

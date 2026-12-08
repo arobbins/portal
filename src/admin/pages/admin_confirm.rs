@@ -21,7 +21,7 @@ use crate::auth::pages::reauth_field::reauth_field;
 use crate::auth::reauth::ReauthProblem;
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
-use crate::layout::page_heading::page_heading;
+use crate::components::panel::{panel, panel_header, panel_text};
 use crate::site::page_title;
 use crate::web::{env, failure, redisplay, session};
 
@@ -37,22 +37,23 @@ pub async fn admin_confirm_page(cx: &Cx) -> Result<impl View> {
     );
 
     Ok(view! {
-        <section class="l-contain l-skinny">
-            page_heading(text: "Admin area")
-            <p>(intro)</p>
-            form(
-                variant: FormVariant::Page,
-                submitting: Some(&is_submitting),
-                attrs: attributes! { method="post" action=(action) },
-                reauth_field(id: "admin-confirm-password")
-                if let Some(problem) = problem {
-                    form_error((problem.message()))
-                }
-                form_actions(
-                    button(
-                        button_type: ButtonType::Submit,
-                        busy: $(is_submitting.get()),
-                        "Continue"
+        <section class="l-contain">
+            panel(
+                panel_header(heading: "Admin area", panel_text((intro)))
+                form(
+                    variant: FormVariant::Panel,
+                    submitting: Some(&is_submitting),
+                    attrs: attributes! { method="post" action=(action) },
+                    reauth_field(id: "admin-confirm-password")
+                    if let Some(problem) = problem {
+                        form_error((problem.message()))
+                    }
+                    form_actions(
+                        button(
+                            button_type: ButtonType::Submit,
+                            busy: $(is_submitting.get()),
+                            "Continue"
+                        )
                     )
                 )
             )

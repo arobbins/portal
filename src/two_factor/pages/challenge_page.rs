@@ -15,12 +15,12 @@ use topcoat::{
 
 use crate::action::{ActionProblem, page_status};
 use crate::auth::session::sign_in;
-use crate::components::button::{ButtonType, button};
+use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::form::{
     Autocomplete, FormVariant, form, form_actions, form_error, form_field,
 };
+use crate::components::panel::{panel, panel_header, panel_text};
 use crate::devices::lifecycle::SignInMethod;
-use crate::layout::page_heading::page_heading;
 use crate::passkeys::pages::passkey_setup::after_password_sign_in;
 use crate::routes::LOGIN_PATH;
 use crate::site::page_title;
@@ -45,12 +45,19 @@ pub async fn two_factor_page(cx: &Cx) -> Result<impl View> {
     }
     let problem = failure::<SecondFactorProblem>(cx);
     Ok(view! {
-        <section class="l-contain l-skinny">
-            if let Some(problem) = problem {
-                (page_status(problem))
-            }
-            page_heading(text: "Enter your code")
-            code_form(problem: problem)
+        <section class="l-contain">
+            panel(
+                if let Some(problem) = problem {
+                    (page_status(problem))
+                }
+                panel_header(
+                    heading: "Enter your code",
+                    panel_text(
+                        "Open your authenticator app and enter the 6-digit code for this account. No phone? Enter one of your recovery codes."
+                    )
+                )
+                code_form(problem: problem)
+            )
         </section>
     })
 }
@@ -62,11 +69,8 @@ async fn code_form(cx: &Cx, problem: Option<SecondFactorProblem>) -> Result<impl
     Ok(view! {
         form(
             submitting: Some(&is_submitting),
-            variant: FormVariant::Page,
+            variant: FormVariant::Panel,
             attrs: attributes! { method="post" action=(href!(two_factor_submit)) },
-            <p>
-                "Open your authenticator app and enter the 6-digit code for this account. No phone? Enter one of your recovery codes."
-            </p>
             form_field(
                 label: "Code",
                 id: "two-factor-code",
@@ -85,7 +89,11 @@ async fn code_form(cx: &Cx, problem: Option<SecondFactorProblem>) -> Result<impl
                     busy: $(is_submitting.get()),
                     "Verify code"
                 )
-                <a href=(LOGIN_PATH)>"Cancel"</a>
+                button(
+                    variant: ButtonVariant::Secondary,
+                    href: Some(LOGIN_PATH),
+                    "Cancel"
+                )
             )
         )
     })

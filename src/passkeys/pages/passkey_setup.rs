@@ -17,10 +17,10 @@ use crate::action::{ForPage, require_browser_caller};
 use crate::auth::handoff::destination_after_sign_in;
 use crate::auth::session::require_user;
 use crate::components::button::{ButtonType, ButtonVariant, button};
-use crate::components::form::{FormVariant, form, form_error};
-use crate::components::icon::{IconName, icon};
+use crate::components::form::{FormVariant, form, form_actions, form_error};
+use crate::components::icon::IconName;
+use crate::components::panel::{PanelMark, panel, panel_footer, panel_header, panel_text};
 use crate::flash::{Flash, flash_toast, flash_toasts, take_flash};
-use crate::layout::page_heading::page_heading;
 use crate::passkeys::actions::passkey_prompt_due;
 use crate::passkeys::actions::{PromptAnswer, answer_passkey_prompt};
 use crate::passkeys::pages::passkeys_card::ADD_ERROR_ID;
@@ -58,54 +58,56 @@ pub async fn passkey_setup_page(cx: &Cx) -> Result<impl View> {
     let passkeys_href = AccountSection::Passkeys.path();
 
     Ok(view! {
-        <section class="l-contain l-skinny p-passkey-setup">
-            <div class="p-passkey-setup__badge">icon(name: IconName::Passkey)</div>
-            page_heading(text: "Sign in faster next time")
-            <p class="p-auth__intro">
-                "Save a passkey and sign in with your fingerprint, face or screen lock instead of typing your password. Passkeys can't be phished or reused on other sites."
-            </p>
-            form(
-                variant: FormVariant::Page,
-                attrs: attributes! {
-                    class="p-passkey-setup__add"
-                    data-passkey-register=""
-                    data-passkey-only=""
-                    data-passkey-done=(passkeys_href.as_str())
-                },
-                form_error(id: Some(ADD_ERROR_ID), hidden: true, "")
-                button(button_type: ButtonType::Submit, "Add passkey")
-            )
-            <noscript>
-                <p class="p-auth__intro">"Adding a passkey needs JavaScript."</p>
-            </noscript>
-            form(
-                submitting: Some(&is_skipping),
-                attrs: attributes! {
-                    class="p-passkey-setup__skip"
-                    method="post"
-                    action=(href!(snooze_passkey_prompt))
-                },
-                button(
-                    variant: ButtonVariant::Secondary,
-                    button_type: ButtonType::Submit,
-                    busy: $(is_skipping.get()),
-                    "Not now"
+        <section class="l-contain">
+            panel(
+                panel_header(
+                    heading: "Sign in faster next time",
+                    mark: Some(PanelMark::Icon(IconName::Passkey)),
+                    panel_text(
+                        "Save a passkey and sign in with your fingerprint, face or screen lock instead of typing your password. Passkeys can't be phished or reused on other sites."
+                    )
                 )
-            )
-            form(
-                submitting: Some(&is_declining),
-                attrs: attributes! {
-                    class="p-passkey-setup__decline"
-                    method="post"
-                    action=(href!(decline_passkey_prompt))
-                },
-                <button
-                    class="p-passkey-setup__decline-button"
-                    type="submit"
-                    :disabled=$(is_declining.get())
-                >
-                    "Don't ask again"
-                </button>
+                form(
+                    variant: FormVariant::Panel,
+                    attrs: attributes! {
+                        data-passkey-register=""
+                        data-passkey-only=""
+                        data-passkey-done=(passkeys_href.as_str())
+                    },
+                    form_error(id: Some(ADD_ERROR_ID), hidden: true, "")
+                    form_actions(button(button_type: ButtonType::Submit, "Add passkey"))
+                )
+                <noscript>panel_text("Adding a passkey needs JavaScript.")</noscript>
+                form(
+                    submitting: Some(&is_skipping),
+                    variant: FormVariant::Panel,
+                    attrs: attributes! {
+                        class="p-passkey-setup__skip"
+                        method="post"
+                        action=(href!(snooze_passkey_prompt))
+                    },
+                    form_actions(
+                        button(
+                            variant: ButtonVariant::Secondary,
+                            button_type: ButtonType::Submit,
+                            busy: $(is_skipping.get()),
+                            "Not now"
+                        )
+                    )
+                )
+                panel_footer(
+                    form(
+                        submitting: Some(&is_declining),
+                        attrs: attributes! { method="post" action=(href!(decline_passkey_prompt)) },
+                        <button
+                            class="p-passkey-setup__decline-button"
+                            type="submit"
+                            :disabled=$(is_declining.get())
+                        >
+                            "Don't ask again"
+                        </button>
+                    )
+                )
             )
             flash_toasts(toast: &toast, flashes: FLASHES)
         </section>

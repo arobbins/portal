@@ -5,7 +5,7 @@ use topcoat::{
 };
 
 use super::styleguide_section;
-use crate::components::icon::{IconName, icon};
+use crate::components::icon::{IconName, IconSize, icon};
 use crate::components::label::{LabelSize, label};
 use crate::components::logo::logo;
 use crate::layout::page_heading::{PageHeadingVariant, page_heading};
@@ -23,6 +23,11 @@ pub async fn icons_section(cx: &Cx) -> Result<impl View> {
                         (name.label())
                     </div>
                 }
+            </div>
+            label(size: LabelSize::Sm, "Large, for a panel mark")
+            <div class="p-styleguide__row">
+                icon(name: IconName::Passkey, size: IconSize::Lg)
+                icon(name: IconName::Code, size: IconSize::Lg)
             </div>
             label(size: LabelSize::Sm, "Logo")
             <div class="p-styleguide__row">logo()</div>

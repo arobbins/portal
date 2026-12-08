@@ -19,9 +19,9 @@ use crate::auth::session::{current_device, current_user, stay_signed_in};
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
 use crate::components::notice::notice;
+use crate::components::panel::{panel, panel_header, panel_text};
 use crate::components::tone::Tone;
 use crate::flash::{Flash, set_flash};
-use crate::layout::page_heading::page_heading;
 use crate::site::page_title;
 use crate::web::{app, env, failure, redisplay, session};
 
@@ -54,12 +54,12 @@ pub async fn confirm_email_page(cx: &Cx) -> Result<impl View> {
 async fn spent_link(cx: &Cx) -> Result<impl View> {
     Ok(view! {
         expired_link(
-            <p>
+            panel_text(
                 "This confirmation link is invalid or has already been used. Links work once and expire after "
                 (TokenPurpose::EmailChange.lifetime_text())
                 "."
-            </p>
-            <p>"To get a new one, change your email again from your profile."</p>
+            )
+            panel_text("To get a new one, change your email again from your profile.")
         )
     })
 }
@@ -75,38 +75,42 @@ async fn confirm_email_form(
     let action = request::uri(cx).path().to_string();
 
     Ok(view! {
-        <section class="l-contain l-skinny">
-            if let Some(problem) = problem {
-                (page_status(problem))
-            }
-            page_heading(text: "Confirm your new email")
-            <p class="p-auth__intro">
-                "From now on you'll sign in with "
-                <strong>(new_email)</strong>
-                "."
-            </p>
-            if let Some(other) = signed_in_as {
-                notice(
-                    tone: Tone::Info,
-                    <p>
-                        "You're signed in as "
-                        <strong>(other)</strong>
-                        ". This link changes the email of a different account; you'll stay signed in."
-                    </p>
-                )
-            }
-            form(
-                submitting: Some(&is_submitting),
-                variant: FormVariant::Page,
-                attrs: attributes! { method="post" action=(&action) },
+        <section class="l-contain">
+            panel(
                 if let Some(problem) = problem {
-                    form_error((problem.message()))
+                    (page_status(problem))
                 }
-                form_actions(
-                    button(
-                        button_type: ButtonType::Submit,
-                        busy: $(is_submitting.get()),
-                        "Confirm email"
+                panel_header(
+                    heading: "Confirm your new email",
+                    panel_text(
+                        "From now on you'll sign in with "
+                        <strong>(new_email)</strong>
+                        "."
+                    )
+                )
+                if let Some(other) = signed_in_as {
+                    notice(
+                        tone: Tone::Info,
+                        <p>
+                            "You're signed in as "
+                            <strong>(other)</strong>
+                            ". This link changes the email of a different account; you'll stay signed in."
+                        </p>
+                    )
+                }
+                form(
+                    submitting: Some(&is_submitting),
+                    variant: FormVariant::Panel,
+                    attrs: attributes! { method="post" action=(&action) },
+                    if let Some(problem) = problem {
+                        form_error((problem.message()))
+                    }
+                    form_actions(
+                        button(
+                            button_type: ButtonType::Submit,
+                            busy: $(is_submitting.get()),
+                            "Confirm email"
+                        )
                     )
                 )
             )

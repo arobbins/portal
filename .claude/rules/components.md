@@ -47,11 +47,13 @@ paths:
   its own dark-panel button, as `button` variants suit light surfaces),
   `toaster` (`persistent: true` keeps it open until its own buttons close it), `modal` (`locked: $(…)` sets `closedby="none"`; `heading: ""` + `labelled_by` for a heading of your own; `open_modal_button(modal_id, about)` is the small button that opens one), `status_mark` (spinner, then a check: `done`), `confirm_dialog`
   (destructive confirmations), `notice`, `notice_body` (a message and its
-  buttons inside a notice), `icon`, `logo` (the site's mark; `--logo-size`),
+  buttons inside a notice), `icon` (`IconSize::Lg`: 2rem), `logo` (the
+  site's mark; `--logo-size`),
   `theme_switcher`,
-  `panel` + `panel_header` + `panel_text` + `panel_footer` (one decision on
-  a page of its own, such as connecting an app and its outcomes: a centred
+  `panel` + `panel_header` + `panel_text` + `panel_footer` (every page that
+  is one task: sign-in, links, connecting an app and its outcomes; a centred
   card with an `h1`; `mark: PanelMark::Connection(name)` shows the app's
-  initial joined to the site's mark, `PanelMark::Site` the mark alone;
-  forms inside use `FormVariant::Panel`). Use these before writing
+  initial joined to the site's mark, `PanelMark::Site` the mark alone,
+  `PanelMark::Icon` one icon, none on sign-in pages; forms inside use
+  `FormVariant::Panel`). Use these before writing
   page-specific markup.

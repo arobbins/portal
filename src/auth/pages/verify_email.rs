@@ -19,9 +19,9 @@ use crate::auth::pages::link_password_failure::link_password_failed;
 use crate::auth::pages::new_password_form::new_password_form;
 use crate::auth::pages::register::register_page;
 use crate::auth::session::sign_in;
+use crate::components::panel::{panel, panel_header, panel_text};
 use crate::devices::lifecycle::SignInMethod;
 use crate::flash::{Flash, set_flash};
-use crate::layout::page_heading::page_heading;
 use crate::passkeys::pages::passkey_setup::after_password_sign_in;
 use crate::site::page_title;
 use crate::web::{env, failure, session};
@@ -38,16 +38,16 @@ pub async fn verify_email_page(cx: &Cx) -> Result<impl View> {
     if !link_is_valid(&env(cx), PURPOSE, token(cx)).await? {
         return Ok(view! {
             expired_link(
-                <p>
+                panel_text(
                     "This confirmation link is invalid or has already been used. Links work once and expire after "
                     (PURPOSE.lifetime_text())
                     "."
-                </p>
-                <p>
+                )
+                panel_text(
                     "To get a new one, "
                     <a href=(href!(register_page).resolve(cx))>"register again"</a>
                     " with the same email."
-                </p>
+                )
             )
         }
         .boxed());
@@ -57,12 +57,16 @@ pub async fn verify_email_page(cx: &Cx) -> Result<impl View> {
     let problem = failure::<LinkPasswordProblem>(cx);
 
     Ok(view! {
-        <section class="l-contain l-skinny">
-            page_heading(text: "Set your password")
-            <p class="p-auth__intro">
-                "Your email is almost confirmed. Choose a password to finish setting up your account."
-            </p>
-            new_password_form(submit_label: "Set password", problem: problem)
+        <section class="l-contain">
+            panel(
+                panel_header(
+                    heading: "Set your password",
+                    panel_text(
+                        "Your email is almost confirmed. Choose a password to finish setting up your account."
+                    )
+                )
+                new_password_form(submit_label: "Set password", problem: problem)
+            )
         </section>
     }
     .boxed())

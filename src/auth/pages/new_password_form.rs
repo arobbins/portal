@@ -70,7 +70,7 @@ pub async fn new_password_form(
     Ok(view! {
         form(
             submitting: Some(&is_submitting),
-            variant: FormVariant::Page,
+            variant: FormVariant::Panel,
             attrs: attributes! { method="post" },
             new_password_fields(problem: password_problem)
             if asks_code {

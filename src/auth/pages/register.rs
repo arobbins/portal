@@ -24,8 +24,8 @@ use crate::components::button::{ButtonType, button};
 use crate::components::form::{
     Autocomplete, FormVariant, InputType, form, form_actions, form_error, form_field,
 };
+use crate::components::panel::{panel, panel_header};
 use crate::flash::{Flash, set_flash, take_flash};
-use crate::layout::page_heading::page_heading;
 use crate::site::page_title;
 use crate::terms::pages::terms_pages::{privacy_page, terms_page};
 use crate::user::name::NAME_FIELD;
@@ -79,31 +79,33 @@ pub async fn register_page(cx: &Cx) -> Result<impl View> {
     let login_href = with_handoff(&href!(login_page).resolve(cx), handoff.as_ref());
 
     Ok(view! {
-        <section class="l-contain l-skinny">
-            if let Some(problem) = problem {
-                (page_status(problem))
-            }
-            page_heading(text: "Register")
-            if let Some(email) = &sent_to {
-                link_sent_notice(
-                    before: "We sent a link to ",
-                    email: email.as_str(),
-                    after: &sent_after,
-                    again_href: &register_href
-                )
-            } else {
-                register_form(
-                    name: name.as_deref(),
-                    email: email.as_deref(),
-                    handoff: handoff.as_ref(),
-                    problem: problem
-                )
-                switch_link(
-                    prompt: "Already have an account? ",
-                    href: &login_href,
-                    label: "Sign in"
-                )
-            }
+        <section class="l-contain">
+            panel(
+                if let Some(problem) = problem {
+                    (page_status(problem))
+                }
+                panel_header(heading: "Register")
+                if let Some(email) = &sent_to {
+                    link_sent_notice(
+                        before: "We sent a link to ",
+                        email: email.as_str(),
+                        after: &sent_after,
+                        again_href: &register_href
+                    )
+                } else {
+                    register_form(
+                        name: name.as_deref(),
+                        email: email.as_deref(),
+                        handoff: handoff.as_ref(),
+                        problem: problem
+                    )
+                    switch_link(
+                        prompt: "Already have an account? ",
+                        href: &login_href,
+                        label: "Sign in"
+                    )
+                }
+            )
         </section>
     })
 }
@@ -176,7 +178,7 @@ async fn register_form(
     Ok(view! {
         form(
             submitting: Some(&is_submitting),
-            variant: FormVariant::Page,
+            variant: FormVariant::Panel,
             attrs: attributes! {
                 method="post"
                 action=(href!(register_submit))

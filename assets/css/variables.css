@@ -296,19 +296,6 @@
     color-mix(in srgb, var(--palette-green-450) 22%, transparent)
   );
 
-  --color-passkey-badge-icon: light-dark(
-    var(--palette-rust-500),
-    var(--palette-rust-300)
-  );
-  --color-passkey-badge-bg: light-dark(
-    var(--palette-rust-50),
-    var(--palette-rust-950)
-  );
-  --color-passkey-badge-ring: light-dark(
-    color-mix(in srgb, var(--palette-rust-500) 8%, transparent),
-    color-mix(in srgb, var(--palette-rust-300) 8%, transparent)
-  );
-
   --color-code-bg: light-dark(var(--palette-ink-775), var(--palette-ink-975));
   --color-code-header-bg: light-dark(
     var(--palette-ink-750),

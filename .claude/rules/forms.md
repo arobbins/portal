@@ -21,8 +21,8 @@ paths:
   `invalid` and `attrs` (extra attributes for the control itself). Single
   fields are wrapped in a `<div class="a-form-group">`; only groups use
   `<fieldset>`.
-- **Form layout**: `FormVariant::Page` for a stand-alone page form (narrow,
-  centred), `Panel` in a `panel`, the default `Inline` elsewhere; never pass
+- **Form layout**: `FormVariant::Panel` for a form in a `panel` (every
+  stand-alone page form), the default `Inline` elsewhere; never pass
   layout classes as strings. Classes all use the `a-form` prefix. Wrap the
   submit button (and any links beside it) in `form_actions(…)`. Form spacing
   comes from `--form-gap`, `--form-label-gap`, `--form-choice-gap` and

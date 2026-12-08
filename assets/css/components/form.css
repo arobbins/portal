@@ -2,11 +2,6 @@
   width: 100%;
 }
 
-.a-form--page {
-  max-width: var(--width-form);
-  margin: var(--space-8) auto 0;
-}
-
 .a-form-group {
   display: flex;
   flex-direction: column;
@@ -194,12 +189,10 @@
   --button-spinner-end: auto;
 }
 
-.a-form--page .a-form-actions > .a-button--is-busy,
 .a-form--panel .a-form-actions > .a-button--is-busy {
   --button-busy-padding-end: 0.7em;
 }
 
-.a-form--page .a-form-actions,
 .a-form--panel .a-form-actions {
   flex-direction: column;
   align-items: stretch;

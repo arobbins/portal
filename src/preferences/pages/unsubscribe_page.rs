@@ -16,7 +16,7 @@ use topcoat::{
 use crate::action::ActionProblem;
 use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::form::{FormVariant, form, form_actions};
-use crate::layout::page_heading::page_heading;
+use crate::components::panel::{panel, panel_header, panel_text};
 use crate::preferences::actions::{
     TopicChoice, UnsubscribeProblem, check_unsubscribe_link, set_topic_from_link,
 };
@@ -81,11 +81,15 @@ pub async fn unsubscribe_page(cx: &Cx) -> Result<impl View> {
 async fn invalid_link(cx: &Cx, problem: UnsubscribeProblem) -> Result<impl View> {
     Ok(view! {
         (StatusCode::BAD_REQUEST)
-        <section class="l-contain l-skinny">
-            page_heading(text: problem.message())
-            <p class="a-lead">
-                "Use the link from your most recent email, or change your notification settings after signing in."
-            </p>
+        <section class="l-contain">
+            panel(
+                panel_header(
+                    heading: problem.message(),
+                    panel_text(
+                        "Use the link from your most recent email, or change your notification settings after signing in."
+                    )
+                )
+            )
         </section>
     })
 }
@@ -103,20 +107,21 @@ async fn choice_form(
     let action = request::uri(cx).path().to_string();
 
     Ok(view! {
-        <section class="l-contain l-skinny">
-            page_heading(text: heading)
-            <p class="a-lead">(lead)</p>
-            form(
-                submitting: Some(&is_submitting),
-                variant: FormVariant::Page,
-                attrs: attributes! { method="post" action=(&action) },
-                <input type="hidden" name=(CHOICE_FIELD) value=(choice) />
-                form_actions(
-                    button(
-                        variant: variant,
-                        button_type: ButtonType::Submit,
-                        busy: $(is_submitting.get()),
-                        (label)
+        <section class="l-contain">
+            panel(
+                panel_header(heading: heading, panel_text((lead)))
+                form(
+                    submitting: Some(&is_submitting),
+                    variant: FormVariant::Panel,
+                    attrs: attributes! { method="post" action=(&action) },
+                    <input type="hidden" name=(CHOICE_FIELD) value=(choice) />
+                    form_actions(
+                        button(
+                            variant: variant,
+                            button_type: ButtonType::Submit,
+                            busy: $(is_submitting.get()),
+                            (label)
+                        )
                     )
                 )
             )
