@@ -116,14 +116,7 @@ pub async fn start_checkout(
         Ok(Key::Fresh(key)) => key,
         Err(problem) => return fail(problem),
     };
-    if !env
-        .limits()
-        .allow_billing_session(caller.owner_id())
-        .await?
-    {
-        return fail(CheckoutProblem::TooManyAttempts);
-    }
-    let price = match check_price(stripe, input).await? {
+    let price = match check_limit_and_price(env, stripe, caller, input).await? {
         Ok(price) => price,
         Err(problem) => return fail(problem),
     };
@@ -144,10 +137,19 @@ async fn is_subscribed(env: &Env<'_>, caller: &Caller) -> Result<bool, sqlx::Err
     Ok(current.is_some())
 }
 
-async fn check_price(
+async fn check_limit_and_price(
+    env: &Env<'_>,
     stripe: &Stripe,
+    caller: &Caller,
     input: &StartCheckout,
 ) -> Outcome<PaidPrice, CheckoutProblem> {
+    if !env
+        .limits()
+        .allow_billing_session(caller.owner_id())
+        .await?
+    {
+        return fail(CheckoutProblem::TooManyAttempts);
+    }
     if !is_price_id(&input.price) {
         return fail(CheckoutProblem::UnknownPrice);
     }
