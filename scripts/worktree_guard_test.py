@@ -83,6 +83,18 @@ class CommandsInTheMainCheckout(GuardTest):
             with self.subTest(command=command):
                 self.assertBlocked(bash(command, self.main), "EnterWorktree")
 
+    def test_git_with_global_options_or_inside_other_commands_is_blocked(self):
+        for command in ["git -c core.editor=true commit -m x", "git --no-pager add README.md",
+                        "if true; then git commit -m x; fi", "bash -c 'git commit -m x'"]:
+            with self.subTest(command=command):
+                self.assertBlocked(bash(command, self.main), "EnterWorktree")
+
+    def test_git_aimed_at_the_main_checkout_from_anywhere_is_blocked(self):
+        for cwd in [self.tree, self.repos.root]:
+            with self.subTest(cwd=cwd):
+                self.assertBlocked(bash(f"git -C {self.main} commit -m x", cwd), "EnterWorktree")
+        self.assertBlocked(bash("git -C ../.. add README.md", self.tree), "EnterWorktree")
+
     def test_reading_git_is_allowed(self):
         for command in ["git status --short", "git log --oneline -5", "git diff --stat", "rtk git show HEAD"]:
             with self.subTest(command=command):
@@ -110,9 +122,13 @@ class CommandsInAWorktree(GuardTest):
                 self.assertAllowed(bash(command, self.tree))
 
     def test_pushing_to_main_by_hand_is_blocked(self):
-        for command in ["git push origin HEAD:main", "git push origin main"]:
+        for command in ["git push origin HEAD:main", "git push origin main", "git push origin HEAD:refs/heads/main",
+                        "git push origin +HEAD:main", "git -C . push origin main:main"]:
             with self.subTest(command=command):
                 self.assertBlocked(bash(command, self.tree), "land.py")
+
+    def test_pushing_a_branch_named_like_main_is_allowed(self):
+        self.assertAllowed(bash("git push -u origin worktree-main-fix", self.tree))
 
     def test_the_dev_server_is_blocked(self):
         self.assertBlocked(bash("topcoat dev", self.tree), "verify")
@@ -121,7 +137,17 @@ class CommandsInAWorktree(GuardTest):
         self.assertBlocked(bash("sqlx migrate run", self.tree), "worktree-database.sh")
 
     def test_migrating_a_named_database_is_allowed(self):
-        self.assertAllowed(bash("DATABASE_URL=postgres://localhost/app_task_build sqlx migrate run", self.tree))
+        for command in ["DATABASE_URL=postgres://localhost/app_task_build sqlx migrate run",
+                        "sqlx migrate run --database-url postgres://localhost/app_task_build"]:
+            with self.subTest(command=command):
+                self.assertAllowed(bash(command, self.tree))
+
+    def test_mentioning_database_url_elsewhere_does_not_unlock_sqlx(self):
+        self.assertBlocked(bash("echo DATABASE_URL=x; sqlx migrate run", self.tree), "worktree-database.sh")
+
+    def test_preparing_query_data_against_the_dev_database_is_blocked(self):
+        self.assertBlocked(bash("cargo sqlx prepare", self.tree), "worktree-database.sh")
+        self.assertAllowed(bash("scripts/sqlx-prepare.sh", self.tree))
 
 
 class FileRulesInAWorktree(GuardTest):

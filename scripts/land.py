@@ -4,9 +4,11 @@ import fcntl
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 CHECK = ["scripts/check-summary.sh", "--changed"]
+WAIT = 30 * 60
 
 
 class LandError(Exception):
@@ -33,14 +35,26 @@ def worktree_root(path):
     return root, common_dir
 
 
-def take_lock(lock, name, say):
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        lock.seek(0)
-        holder = lock.read().strip() or "another session"
-        say(f"Waiting for {holder} to finish landing...")
-        fcntl.flock(lock, fcntl.LOCK_EX)
+def holder(lock):
+    lock.seek(0)
+    return lock.read().strip() or "another session"
+
+
+def take_lock(lock, name, say, wait):
+    deadline = time.monotonic() + wait
+    waiting = False
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                raise LandError(f"Gave up after waiting {wait:g} s for {holder(lock)} to finish landing. "
+                                "If that session is stuck, stop it; nothing landed.")
+            if not waiting:
+                say(f"Waiting for {holder(lock)} to finish landing...")
+                waiting = True
+            time.sleep(min(1, wait))
     lock.seek(0)
     lock.truncate()
     lock.write(name)
@@ -48,6 +62,7 @@ def take_lock(lock, name, say):
 
 
 def rebase(root, behind, check, say):
+    before = out(root, "rev-parse", "HEAD")
     say(f"Rebasing onto {behind} commit(s) landed meanwhile...")
     result = git(root, "rebase", "--rebase-merges", "origin/main", check=False)
     if result.returncode != 0:
@@ -59,8 +74,10 @@ def rebase(root, behind, check, say):
                         "resolve, commit, then land again.")
     say(f"Checking the rebased branch: {' '.join(check)}")
     if subprocess.run(check, cwd=root, env={**os.environ, "CHANGED_SINCE": "origin/main"}).returncode != 0:
-        raise LandError("The check failed after rebasing onto newly landed work. Nothing landed; "
-                        "fix it in this worktree, commit, then land again.")
+        git(root, "reset", "--quiet", "--keep", before)
+        raise LandError("The check failed after rebasing onto newly landed work. Nothing landed and the "
+                        "branch is as it was. Run `git rebase origin/main`, fix it, check, commit, "
+                        "then land again.")
 
 
 def update_main_checkout(main_checkout, sha, say):
@@ -73,13 +90,13 @@ def update_main_checkout(main_checkout, sha, say):
         say("The main checkout is up to date; topcoat dev on :3000 rebuilds with it.")
 
 
-def land(path, check=CHECK, say=print):
+def land(path, check=CHECK, say=print, wait=WAIT):
     root, common_dir = worktree_root(Path(path))
     dirty = out(root, "status", "--porcelain")
     if dirty:
         raise LandError(f"Commit or discard these first:\n{dirty}")
     with open(common_dir / "land.lock", "a+") as lock:
-        take_lock(lock, root.name, say)
+        take_lock(lock, root.name, say, wait)
         git(root, "fetch", "--quiet", "origin", "main")
         ahead = int(out(root, "rev-list", "--count", "origin/main..HEAD"))
         if ahead == 0:
@@ -92,8 +109,8 @@ def land(path, check=CHECK, say=print):
         sha = out(root, "rev-parse", "HEAD")
         pushed = git(root, "push", "--quiet", "origin", "HEAD:main", check=False)
         if pushed.returncode != 0:
-            raise LandError("origin/main moved during the landing (pushed outside land.py). "
-                            f"Nothing landed; run land again.\n{pushed.stderr.strip()}")
+            raise LandError(f"The push failed, so nothing landed:\n{pushed.stderr.strip()}\n"
+                            "If origin/main moved (a push outside land.py), run land again.")
         say(f"Landed on main at {sha[:7]}:\n{subjects}")
         update_main_checkout(common_dir.parent, sha, say)
 

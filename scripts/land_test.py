@@ -102,6 +102,18 @@ class AfterOthersLanded(LandTest):
 
         self.assertEqual(self.repos.remote_main(), theirs)
 
+    def test_a_failed_check_leaves_the_branch_as_it_was_so_the_next_landing_checks_again(self):
+        self.land_elsewhere("theirs.txt", "theirs\n")
+        write(self.tree / "mine.txt", "mine\n")
+        mine = commit(self.tree, "Add mine")
+        with self.assertRaises(land.LandError):
+            self.land(check=FAIL)
+
+        self.assertEqual(git(self.tree, "rev-parse", "HEAD"), mine)
+        marker = self.repos.root / "checked"
+        self.land(check=["touch", str(marker)])
+        self.assertTrue(marker.exists())
+
     def test_a_conflict_lands_nothing_and_leaves_the_branch_as_it_was(self):
         theirs = self.land_elsewhere("README.md", "theirs\n")
         write(self.tree / "README.md", "mine\n")
@@ -141,7 +153,30 @@ class TheMainCheckout(LandTest):
         self.assertIn("git merge --ff-only origin/main", "\n".join(self.said))
 
 
+class PushFailures(LandTest):
+    def test_shows_why_the_push_failed(self):
+        hook = self.repos.remote / "hooks" / "pre-receive"
+        write(hook, "#!/bin/sh\necho denied by the test >&2\nexit 1\n")
+        hook.chmod(0o755)
+        write(self.tree / "feature.txt", "done\n")
+        commit(self.tree, "Add the feature")
+
+        with self.assertRaisesRegex(land.LandError, "denied by the test"):
+            self.land()
+
+
 class OneAtATime(LandTest):
+    def test_gives_up_waiting_for_a_stuck_landing(self):
+        write(self.tree / "feature.txt", "done\n")
+        commit(self.tree, "Add the feature")
+        lock_path = Path(git(self.main, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "land.lock"
+        with open(lock_path, "a+") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            lock.write("stuck-task")
+            lock.flush()
+            with self.assertRaisesRegex(land.LandError, "stuck-task"):
+                land.land(self.tree, check=PASS, say=self.said.append, wait=0.3)
+
     def test_waits_while_another_session_is_landing(self):
         write(self.tree / "feature.txt", "done\n")
         sha = commit(self.tree, "Add the feature")

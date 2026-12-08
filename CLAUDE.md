@@ -12,8 +12,8 @@ rather than grow one (`check_conventions.py` enforces it).
 
 ## How to work
 
-Claude never changes the main checkout (a hook blocks it), so parallel
-sessions can't collide: read and answer anywhere, but call `EnterWorktree`
+Claude never changes the main checkout (a hook blocks edits and git writes
+there), so parallel sessions can't collide: read and answer anywhere, but call `EnterWorktree`
 with a short task name before the first change. Setup is automatic
 (`worktrees.md`); `:3000` serves only landed work.
 

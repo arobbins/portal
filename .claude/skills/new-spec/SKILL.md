@@ -95,6 +95,9 @@ don't record it until the user resolves it.
 
 ## 4. Write the spec
 
+In a worktree: call `EnterWorktree` (named after the capability) before the
+first file; the `scenario-writer` then works in the same worktree.
+
 `specs/<capability>.md`, one or two pages, plain words, no implementation detail:
 
 ```markdown
