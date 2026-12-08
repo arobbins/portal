@@ -175,3 +175,24 @@ pub async fn table_cell(
         </td>
     })
 }
+
+#[component]
+pub async fn table_detail_row(
+    cx: &Cx,
+    columns: &[Column],
+    #[default] child: Child<'_>,
+) -> Result<impl View> {
+    let span = columns.len().to_string();
+
+    Ok(view! {
+        <tr class="a-table__row a-table__row--detail" role="row">
+            <td
+                class="a-table__cell a-table__cell--detail"
+                role="cell"
+                colspan=(span.as_str())
+            >
+                (child)
+            </td>
+        </tr>
+    })
+}

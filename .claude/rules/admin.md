@@ -41,4 +41,6 @@ paths:
   their own admin with `grantAdmin(email)` (`support/console.ts`), or sign
   in as the seed admin and unlock with `openAdmin(page)`
   (`support/admin.ts`). `/admin/feedback` lists API feedback
-  (`api-feedback.md`).
+  (`api-feedback.md`), `/admin/problems` API problem signals
+  (`api-problems.md`); a log row about something other than an account
+  (Mark fixed) has a `subject` and no target.

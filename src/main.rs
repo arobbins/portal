@@ -3,6 +3,7 @@ mod action;
 mod activity;
 mod admin;
 mod api;
+mod api_problems;
 mod api_tokens;
 mod app;
 mod assets;

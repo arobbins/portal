@@ -132,5 +132,78 @@ class BuildingTheQueue(unittest.TestCase):
         self.assertIn("tok_1kHiTXXaE5SdfZjxIz59", cleaned)
 
 
+def signal(endpoint="update-profile", code="name_too_long", field="name", first_seen="2026-12-05"):
+    return {
+        "endpoint": endpoint,
+        "code": code,
+        "field": field,
+        "errors": 3,
+        "accounts": 2,
+        "first_seen": first_seen,
+        "last_seen": "2026-12-08",
+    }
+
+
+class ListingSignals(unittest.TestCase):
+    def test_signal_decisions_are_read_with_a_dash_for_an_empty_field(self):
+        text = (
+            "- sig update-profile name_too_long name · 2026-12-06 · fix · Say the limit in the docs.\n"
+            "- sig send-feedback invalid_json - · 2026-12-07 · declined · Callers sending broken JSON.\n"
+        )
+
+        decisions, problems = feedback_triage.parse_signal_decisions(text, specs=set())
+
+        self.assertEqual(problems, [])
+        self.assertEqual(decisions[("update-profile", "name_too_long", "name")][0]["outcome"], "fix")
+        self.assertEqual(decisions[("send-feedback", "invalid_json", "")][0]["outcome"], "declined")
+
+    def test_a_malformed_or_unknown_signal_decision_is_a_problem(self):
+        text = (
+            "- sig update-profile name_too_long · 2026-12-06 · fix · No field.\n"
+            "- sig update-profile name_too_long name · 2026-12-06 · ignored · Meh.\n"
+            "- sig update-profile name_too_long name · 2026-12-06 · spec nowhere · Gone.\n"
+        )
+
+        _, problems = feedback_triage.parse_signal_decisions(text, specs=set())
+
+        self.assertEqual([problem.split(":")[0] for problem in problems], ["line 1", "line 2", "line 3"])
+
+    def test_fbk_and_signal_lines_never_read_each_other(self):
+        text = LEDGER + "- sig update-profile name_too_long name · 2026-12-06 · fix · Docs.\n"
+
+        entries, problems = feedback_triage.parse_ledger(text, specs={"change-email"})
+        decisions, signal_problems = feedback_triage.parse_signal_decisions(text, specs={"change-email"})
+
+        self.assertEqual((problems, signal_problems), ([], []))
+        self.assertEqual(set(entries), {FIRST, SECOND})
+        self.assertEqual(list(decisions), [("update-profile", "name_too_long", "name")])
+
+    def test_every_open_signal_is_listed_and_needs_a_decision_until_one_is_dated_on_or_after_its_first_seen(self):
+        text = (
+            "- sig update-profile name_too_long name · 2026-12-05 · fix · Say the limit in the docs.\n"
+            "- sig send-feedback invalid_json - · 2026-12-01 · declined · Before it came back.\n"
+        )
+        decisions, _ = feedback_triage.parse_signal_decisions(text, specs=set())
+        signals = [
+            signal(),
+            signal("send-feedback", "invalid_json", "", first_seen="2026-12-02"),
+            signal("unknown", "unknown_tool", "", first_seen="2026-12-08"),
+        ]
+
+        listed = feedback_triage.open_signals(signals, decisions)
+
+        self.assertEqual(
+            [(item["ledger_key"], item["needs_decision"]) for item in listed],
+            [
+                ("sig update-profile name_too_long name", False),
+                ("sig send-feedback invalid_json -", True),
+                ("sig unknown unknown_tool -", True),
+            ],
+        )
+        self.assertEqual(listed[1]["latest_decision"]["outcome"], "declined")
+        self.assertIsNone(listed[2]["latest_decision"])
+        self.assertEqual(listed[0]["errors"], 3)
+
+
 if __name__ == "__main__":
     unittest.main()

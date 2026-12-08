@@ -38,3 +38,23 @@
   display: block;
   margin-top: var(--space-1);
 }
+
+.p-admin__problem-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.p-admin__problem-account {
+  overflow-wrap: anywhere;
+}
+
+.p-admin__log-subject {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}

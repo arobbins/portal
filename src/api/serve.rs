@@ -11,20 +11,20 @@ use crate::api::problem::{ApiResponse, respond};
 use crate::web::env;
 
 pub async fn serve<A: ApiAction<Input = NoInput>>(cx: &Cx) -> Result<ApiResponse> {
-    api_call(cx, async |caller| {
+    api_call(cx, A::ID, async |caller| {
         let env = env(cx);
-        Ok(respond(A::run(&env, &caller, &NoInput {}).await?, &env))
+        Ok(respond(A::run(&env, caller, &NoInput {}).await?, &env))
     })
     .await
 }
 
 pub async fn serve_with_body<A: ApiAction>(cx: &Cx, body: Body) -> Result<ApiResponse> {
     let key = idempotency_key(cx);
-    api_call_with_body(cx, body, async |caller, input: A::Input| {
+    api_call_with_body(cx, A::ID, body, async |caller, input: A::Input| {
         let env = env(cx).with_idempotency_key(key.as_deref());
         Ok(with_success_status(
             A::SUCCESS,
-            respond(A::run(&env, &caller, &input).await?, &env),
+            respond(A::run(&env, caller, &input).await?, &env),
         ))
     })
     .await

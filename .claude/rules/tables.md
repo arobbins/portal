@@ -17,6 +17,8 @@ paths:
   it `href` to make the whole cell the row's one link; never make the
   whole row clickable, so other cells stay selectable) + `table_cell`, each
   given its `Column`, so alignment and phone visibility follow the column.
+  `table_detail_row(columns, …)` after a row spans every column with
+  details that belong to it (a list under the row; plain text on phones).
 - Props: required `caption` (`caption_hidden` to hide it visually),
   `sorting`, `empty`, `density`, `layout: TableLayout::Stacked` for rows
   that become cards on phones, `sticky_header`.

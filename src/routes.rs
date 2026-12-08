@@ -14,6 +14,7 @@ pub const UNSUBSCRIBE_PATH: &str = "/unsubscribe";
 pub const ADMIN_USERS_PATH: &str = "/admin/users";
 pub const ADMIN_LOG_PATH: &str = "/admin/log";
 pub const ADMIN_FEEDBACK_PATH: &str = "/admin/feedback";
+pub const ADMIN_PROBLEMS_PATH: &str = "/admin/problems";
 pub const ADMIN_CONFIRM_PATH: &str = "/admin/confirm";
 pub const MCP_PATH: &str = "/mcp";
 pub const OAUTH_AUTHORIZE_PATH: &str = "/oauth/authorize";

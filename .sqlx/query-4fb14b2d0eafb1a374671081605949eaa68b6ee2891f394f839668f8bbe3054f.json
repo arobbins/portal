@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.admin_email, l.action AS \"action: AdminLogAction\", l.target_public_id, l.target_email,\n            EXISTS (SELECT 1 FROM users u WHERE u.public_id = l.target_public_id) AS \"target_exists!\",\n            l.created_at\n        FROM admin_log l\n        ORDER BY l.created_at DESC, l.id DESC\n        LIMIT $1",
+  "query": "SELECT l.admin_email, l.action AS \"action: AdminLogAction\", l.target_public_id, l.target_email, l.subject,\n            EXISTS (SELECT 1 FROM users u WHERE u.public_id = l.target_public_id) AS \"target_exists!\",\n            l.created_at\n        FROM admin_log l\n        ORDER BY l.created_at DESC, l.id DESC\n        LIMIT $1",
   "describe": {
     "columns": [
       {
@@ -49,12 +49,23 @@
       },
       {
         "ordinal": 4,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "admin_log",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "target_exists!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -73,11 +84,12 @@
     "nullable": [
       true,
       false,
-      false,
-      false,
+      true,
+      true,
+      true,
       null,
       false
     ]
   },
-  "hash": "6d898885e64e7ba3a78314a8e3d1efba9b3ecbacc06709877deaa6162f63ea96"
+  "hash": "4fb14b2d0eafb1a374671081605949eaa68b6ee2891f394f839668f8bbe3054f"
 }

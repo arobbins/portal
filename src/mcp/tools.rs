@@ -5,6 +5,7 @@ use super::rpc::{Answer, RpcError};
 use super::schema::self_contained;
 use crate::action::{Caller, Denied};
 use crate::api::action::Effect;
+use crate::api::problem_count::{ProblemSignal, count_problem};
 use crate::api::registry::tools;
 use crate::api::tool::{Tool, ToolOutcome};
 use crate::env::Env;
@@ -71,6 +72,9 @@ pub(super) async fn call_tool(
     };
     let all = tools();
     let Some(tool) = all.iter().find(|tool| tool.name() == name) else {
+        if let Some(caller) = caller {
+            count_problem(env, caller, Some(ProblemSignal::unknown_tool())).await;
+        }
         return Ok(Answer::Error(
             RpcError::InvalidParams,
             format!("Unknown tool `{name}`. Call tools/list to see what this token can use."),
@@ -82,11 +86,31 @@ pub(super) async fn call_tool(
         .unwrap_or_else(|| json!({}));
 
     let outcome = match (caller, tool.run_public) {
-        (Some(caller), _) => (tool.run)(env, caller, arguments).await?,
+        (Some(caller), _) => run_counted(env, caller, tool, arguments).await?,
         (None, Some(run_public)) => run_public(env, arguments).await?,
         (None, None) => return Ok(Answer::SignIn),
     };
     Ok(tool_answer(outcome))
+}
+
+async fn run_counted(
+    env: &Env<'_>,
+    caller: &Caller,
+    tool: &Tool,
+    arguments: Value,
+) -> Result<ToolOutcome> {
+    let outcome = (tool.run)(env, caller, arguments).await;
+    count_problem(env, caller, signal_of(tool.endpoint.id, &outcome)).await;
+    outcome
+}
+
+fn signal_of(endpoint: &'static str, outcome: &Result<ToolOutcome>) -> Option<ProblemSignal> {
+    match outcome {
+        Err(_) => Some(ProblemSignal::internal_error(endpoint)),
+        Ok(ToolOutcome::InvalidArguments(_)) => Some(ProblemSignal::invalid_arguments(endpoint)),
+        Ok(ToolOutcome::Failed(problem)) => ProblemSignal::of_tool_problem(endpoint, problem),
+        Ok(ToolOutcome::Success(_)) => None,
+    }
 }
 
 pub(super) fn tool_answer(outcome: ToolOutcome) -> Answer {

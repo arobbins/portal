@@ -131,6 +131,29 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn api_problem_counts_are_never_cleaned_up(db: PgPool) {
+        session_store(&db).await;
+        let user = crate::user::testing::active_user("counted@example.test", &db).await;
+        sqlx::query!(
+            "INSERT INTO api_problem_counts (endpoint, code, field, user_id, client, count, first_seen_at, last_seen_at)
+             VALUES ('update-profile', 'name_too_long', 'name', $1, 'tok_00000000000000000000', 3, now() - interval '5 years', now() - interval '5 years'),
+                    ('update-profile', 'name_too_long', 'name', NULL, 'Claude (claude.ai)', 2, now() - interval '5 years', now() - interval '5 years')",
+            user.id.get()
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+
+        run(&App::for_tests(db.clone())).await.unwrap();
+
+        let left: i64 = sqlx::query_scalar("SELECT sum(count)::bigint FROM api_problem_counts")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(left, 5);
+    }
+
+    #[sqlx::test]
     async fn a_failing_step_does_not_skip_the_later_ones(db: PgPool) {
         let store = session_store(&db).await;
         save_session(&store, time::Duration::hours(-1)).await;

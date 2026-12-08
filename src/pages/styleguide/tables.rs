@@ -8,7 +8,8 @@ use super::styleguide_section;
 use crate::components::badge::badge;
 use crate::components::pager::pager;
 use crate::components::table::{
-    Column, TableDensity, TableLayout, table, table_cell, table_row, table_row_heading,
+    Column, TableDensity, TableLayout, table, table_cell, table_detail_row, table_row,
+    table_row_heading,
 };
 use crate::components::tone::Tone;
 use crate::listing::{SortDirection, TableSorting};
@@ -20,14 +21,27 @@ const INVOICE_COLUMNS: [Column; 4] = [
     Column::new("Amount").sortable("amount").number(),
 ];
 
-const INVOICES: [(&str, &str, &str, &str); 3] = [
-    ("#invoice-2026-11-01", "Nov 1, 2026", "Pro plan", "$29.00"),
-    ("#invoice-2026-10-01", "Oct 1, 2026", "Pro plan", "$29.00"),
+const INVOICES: [(&str, &str, &str, &str, Option<&str>); 3] = [
+    (
+        "#invoice-2026-11-01",
+        "Nov 1, 2026",
+        "Pro plan",
+        "$29.00",
+        Some("Includes a $5.00 credit for October's outage."),
+    ),
+    (
+        "#invoice-2026-10-01",
+        "Oct 1, 2026",
+        "Pro plan",
+        "$29.00",
+        None,
+    ),
     (
         "#invoice-2026-09-01",
         "Sep 1, 2026",
         "Starter plan",
         "$9.00",
+        None,
     ),
 ];
 
@@ -60,13 +74,16 @@ pub async fn tables_section(cx: &Cx) -> Result<impl View> {
                 sorting: Some(&sorting),
                 layout: TableLayout::Stacked,
                 #[key(day)]
-                for (link, day, name, total) in INVOICES {
+                for (link, day, name, total, note) in INVOICES {
                     table_row(
                         table_row_heading(column: date, href: Some(link), (day))
                         table_cell(column: plan, (name))
                         table_cell(column: status, badge(tone: Tone::Success, "Paid"))
                         table_cell(column: amount, (total))
                     )
+                    if let Some(note) = note {
+                        table_detail_row(columns: &INVOICE_COLUMNS, (note))
+                    }
                 }
             )
             pager(previous: Some("#tables"), next: Some("#tables"))
