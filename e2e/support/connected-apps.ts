@@ -17,7 +17,7 @@ export type ConnectedApp = { name: string; returnHost: string; scope: string; to
 export async function connectApp(
   page: Page,
   request: APIRequestContext,
-  options: { scope: string; name?: string },
+  options: { scope: string; name?: string; password?: string },
 ): Promise<ConnectedApp> {
   await ensurePro(page);
   const name = options.name ?? `App ${randomBytes(3).toString("hex")}`;
@@ -38,7 +38,13 @@ export async function connectApp(
       }),
     );
     await expect(page.getByRole("heading", { name: `Connect ${name}` })).toBeVisible();
-    await page.getByRole("button", { name: "Allow access" }).click();
+    if (options.password === undefined) {
+      await page.getByRole("button", { name: "Allow access" }).click();
+    } else {
+      const password = page.getByLabel("Current password");
+      await password.fill(options.password);
+      await password.press("Enter");
+    }
     const params = await loopback.nextCallback(page);
     expect(params.get("state"), "the state comes back unchanged").toBe(state);
     const code = params.get("code");

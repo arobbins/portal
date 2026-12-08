@@ -60,8 +60,8 @@ function mcpUrl(testInfo: TestInfo): string {
   return `${origin(testInfo)}/mcp`;
 }
 
-async function listen(): Promise<Loopback> {
-  const loopback = await startLoopback();
+async function listen(path?: string): Promise<Loopback> {
+  const loopback = await startLoopback(path);
   loopbacks.push(loopback);
   return loopback;
 }
@@ -602,7 +602,7 @@ test.describe("with an unregistered redirect", () => {
     const email = await createAccount(page, testInfo, "Strict Owner");
     await subscribeToPro(page, email);
     const client = await newClient(request);
-    const stranger = await listen();
+    const stranger = await listen("/elsewhere");
 
     await openApproval(page, client, "profile:read", testInfo);
     await expect(approvalHeading(page, client)).toBeVisible();

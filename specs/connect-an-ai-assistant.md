@@ -29,11 +29,13 @@ on. They can see and disconnect connected assistants at any time.
   starts sign-in and then continues.
 - R3 Any MCP client may register itself, by Dynamic Client Registration (`POST
   /oauth/register`, JSON `client_name` and `redirect_uris`, answered 201 with
-  `client_id`; public clients only, `token_endpoint_auth_method: "none"`) or by an
+  `client_id`; public clients only, `"none"` offered as a token endpoint auth method,
+  use-from-any-ai-assistant R2) or by an
   `https` client id URL pointing at its Client ID Metadata Document (server-tested). Redirect URIs must be `https`, or `http` on a loopback host; they're matched
-  exactly. Registered clients that never get approved are deleted after 24 hours.
+  exactly, except a loopback one on any port (use-from-any-ai-assistant R3). Registered clients that never get approved are deleted after 24 hours.
 - R4 Authorization uses the authorization code flow with PKCE (`S256` only) and the
-  `resource` parameter, which must be this app's MCP URL. A wrong or unregistered
+  `resource` parameter, which must be this app's MCP URL (taken as that when missing,
+  use-from-any-ai-assistant R4). A wrong or unregistered
   redirect URI shows a 400 page headed "Can't connect this app" ("This app asked to
   return to an address it didn't register.") and never redirects. A wrong PKCE verifier,
   reused or expired code (10 minutes), wrong resource, or a refresh token that's unknown,
@@ -154,7 +156,8 @@ unless a scenario says otherwise.
 - S11 Given a signed-out person with an account, when a client sends them to authorize,
   then they're sent to Sign in and, after signing in, land on the approval screen and
   connecting works. (covers R8)
-- S12 Given a client, when it authorizes with an unregistered redirect URI, then an
+- S12 Given a client, when it authorizes with an unregistered redirect URI (another
+  path, since a loopback one matches on any port), then an
   error page is shown and no redirect happens; when it exchanges a code with the wrong
   PKCE verifier or a used code, then it gets `invalid_grant`. (covers R4)
 - S13 Given the same client connects twice, then Connected apps lists one connection
@@ -164,6 +167,10 @@ unless a scenario says otherwise.
   then that connection ends. (covers R10)
 
 ## Changes
+- 2026-12-07: approved the registration, loopback and resource changes; S12 uses
+  another path.
+- 2026-12-07: registration accepts clients that offer `"none"`, loopback redirects match
+  any port, a missing `resource` means this app's MCP URL (use-from-any-ai-assistant).
 - 2026-11-29: approved the Pro scenario setup.
 - 2026-11-29: scenarios run on Pro accounts; S7 ends at the upgrade page for a new
   account (plan-entitlements).

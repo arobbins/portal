@@ -21,24 +21,29 @@ export function randomState(): string {
   return randomBytes(16).toString("base64url");
 }
 
-export async function registerClient(
+export async function registerClientWithMetadata(
+  request: APIRequestContext,
+  metadata: Record<string, unknown>,
+): Promise<string> {
+  const response = await request.post("/oauth/register", { data: metadata });
+  expect(response.status(), `dynamic client registration succeeds: ${await response.text()}`).toBe(201);
+  const body = await response.json();
+  expect(typeof body.client_id, "registration returns a client_id").toBe("string");
+  return body.client_id;
+}
+
+export function registerClient(
   request: APIRequestContext,
   clientName: string,
   redirectUris: string[],
 ): Promise<string> {
-  const response = await request.post("/oauth/register", {
-    data: {
-      client_name: clientName,
-      redirect_uris: redirectUris,
-      grant_types: ["authorization_code", "refresh_token"],
-      response_types: ["code"],
-      token_endpoint_auth_method: "none",
-    },
+  return registerClientWithMetadata(request, {
+    client_name: clientName,
+    redirect_uris: redirectUris,
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
   });
-  expect(response.status(), "dynamic client registration succeeds").toBe(201);
-  const body = await response.json();
-  expect(typeof body.client_id, "registration returns a client_id").toBe("string");
-  return body.client_id;
 }
 
 export function authorizePath(params: {
@@ -47,7 +52,7 @@ export function authorizePath(params: {
   scope: string;
   state: string;
   challenge: string;
-  resource: string;
+  resource?: string;
 }): string {
   const query = new URLSearchParams({
     response_type: "code",
@@ -57,14 +62,14 @@ export function authorizePath(params: {
     state: params.state,
     code_challenge: params.challenge,
     code_challenge_method: "S256",
-    resource: params.resource,
   });
+  if (params.resource !== undefined) query.set("resource", params.resource);
   return `/oauth/authorize?${query}`;
 }
 
 export function exchangeCode(
   request: APIRequestContext,
-  params: { clientId: string; redirectUri: string; code: string; verifier: string; resource: string },
+  params: { clientId: string; redirectUri: string; code: string; verifier: string; resource?: string },
 ): Promise<APIResponse> {
   return request.post("/oauth/token", {
     form: {
@@ -73,7 +78,7 @@ export function exchangeCode(
       redirect_uri: params.redirectUri,
       client_id: params.clientId,
       code_verifier: params.verifier,
-      resource: params.resource,
+      ...(params.resource !== undefined ? { resource: params.resource } : {}),
     },
   });
 }
