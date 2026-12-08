@@ -3,7 +3,7 @@ use std::convert::Infallible;
 use topcoat::router::StatusCode;
 
 use crate::action::{ActionError, ActionResult, Caller, Outcome};
-use crate::api::action::{ApiAction, NoInput, PublicApiAction};
+use crate::api::action::{ApiAction, Effect, NoInput, PublicApiAction};
 use crate::api::catalog::HttpMethod;
 use crate::billing::actions::{
     Billing, BillingStatus, CheckoutLink, CheckoutProblem, PlanList, PlansProblem, StartCheckout,
@@ -27,6 +27,7 @@ impl ApiAction for ListPlansAction {
     const SUMMARY: &'static str = "List the plans";
     const DESCRIPTION: &'static str = "Lists every paid plan's prices, cheapest first. Every account starts on Free, which isn't listed. Pass a price id to start-checkout to put the account on that plan.";
     const PERMISSION: Permission = Permission::ViewPlans;
+    const EFFECT: Effect = Effect::Reads;
 
     type Input = NoInput;
     type Output = PlanList;
@@ -76,6 +77,7 @@ impl ApiAction for GetBillingAction {
     const SUMMARY: &'static str = "Get your plan";
     const DESCRIPTION: &'static str = "Returns the account's plan and its status: free, active, cancelling (paid until ends_on, then Free) or past_due (the last renewal failed; the plan stays until Stripe ends it). Dates are in the account's time zone. `features` lists what the account's plan includes, such as `connected_apps`.";
     const PERMISSION: Permission = Permission::ViewBilling;
+    const EFFECT: Effect = Effect::Reads;
 
     type Input = NoInput;
     type Output = Billing;
@@ -119,6 +121,7 @@ impl ApiAction for StartCheckoutAction {
     const SUMMARY: &'static str = "Start a checkout";
     const DESCRIPTION: &'static str = "Creates a Stripe Checkout link for the token's account and one offered price. Give the link to the person (or their wallet) to pay; nothing is bought until they do, and the plan changes once Stripe confirms the payment. Refused while the account already has a subscription. Send an Idempotency-Key header to get the same link back when you retry. Records \"Checkout started\" in the account's activity.";
     const PERMISSION: Permission = Permission::StartCheckout;
+    const EFFECT: Effect = Effect::Creates;
     const SUCCESS: StatusCode = StatusCode::CREATED;
 
     type Input = StartCheckout;

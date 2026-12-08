@@ -9,7 +9,7 @@ use crate::api::scope::scope_names;
 use crate::env::Env;
 use crate::ids::ConnectionId;
 use crate::oauth::access::active_owner;
-use crate::oauth::authorize::mcp_resource;
+use crate::oauth::authorize::is_this_resource;
 use crate::oauth::queries::{
     NewToken, query_consume_code, query_delete_access_tokens, query_get_connection_scopes,
     query_get_refresh_token, query_insert_token, query_replace_refresh_token,
@@ -31,7 +31,7 @@ impl ActionProblem for TokenProblem {
         match self {
             Self::InvalidRequest => ProblemSpec::new(
                 "invalid_request",
-                "Send client_id, resource and either code, redirect_uri and code_verifier or refresh_token.",
+                "Send client_id and either code, redirect_uri and code_verifier or refresh_token.",
             )
             .with_status(bad),
             Self::InvalidGrant => ProblemSpec::new(
@@ -77,14 +77,13 @@ pub async fn issue_tokens(
     env: &Env<'_>,
     input: &TokenRequest,
 ) -> Outcome<TokenResponse, TokenProblem> {
-    let (Some(client_id), Some(resource)) = (input.client_id.as_deref(), input.resource.as_deref())
-    else {
+    let Some(client_id) = input.client_id.as_deref() else {
         return fail(TokenProblem::InvalidRequest);
     };
     if !env.limits().allow_token_request(client_id, env.ip).await? {
         return fail(TokenProblem::TooManyRequests);
     }
-    if resource != mcp_resource(env) {
+    if !is_this_resource(env, input.resource.as_deref()) {
         return fail(TokenProblem::InvalidGrant);
     }
     let grant_type = match input.grant_type.as_deref() {

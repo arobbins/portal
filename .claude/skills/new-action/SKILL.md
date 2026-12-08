@@ -142,6 +142,7 @@ impl ApiAction for CreateThingAction {
     const SUMMARY: &'static str = "Create a thing";
     const DESCRIPTION: &'static str = "What it does, what it returns, what it records.";
     const PERMISSION: Permission = Permission::EditThings;
+    const EFFECT: Effect = Effect::Creates; // `Reads` for GET, `Sets` for idempotent writes
 
     type Input = DoThing;          // `NoInput` for GET
     type Output = ThingView;

@@ -24,6 +24,7 @@ use crate::site::SITE_NAME;
 use crate::web::{config, env};
 
 const MAX_FORM_BODY: usize = 16 * 1024;
+const OFFLINE_ACCESS: &str = "offline_access";
 
 fn scopes_supported() -> Vec<&'static str> {
     ApiScope::ALL
@@ -31,6 +32,11 @@ fn scopes_supported() -> Vec<&'static str> {
         .filter(|scope| scope.offered_by_sign_in())
         .map(ApiScope::as_str)
         .collect()
+}
+
+fn with_offline_access(mut scopes: Vec<&'static str>) -> Vec<&'static str> {
+    scopes.push(OFFLINE_ACCESS);
+    scopes
 }
 
 fn protected_resource(cx: &Cx) -> ApiResponse {
@@ -68,7 +74,7 @@ pub async fn authorization_server_metadata(cx: &Cx) -> Result<ApiResponse> {
         "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": ["none"],
         "revocation_endpoint_auth_methods_supported": ["none"],
-        "scopes_supported": scopes_supported(),
+        "scopes_supported": with_offline_access(scopes_supported()),
         "client_id_metadata_document_supported": true,
         "authorization_response_iss_parameter_supported": true,
     })))

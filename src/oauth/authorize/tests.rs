@@ -87,6 +87,97 @@ async fn pkce_s256_and_this_resource_are_required(db: PgPool) {
     assert!(matches!(start(valid).await, Started::Request(_)));
 }
 
+#[sqlx::test]
+async fn without_a_resource_the_request_is_for_this_apps_mcp_url(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let client = test_client(&db).await;
+    let no_resource = AuthorizeParams {
+        resource: None,
+        ..authorize_params(&env, &client, "profile:read")
+    };
+
+    assert!(matches!(
+        start_authorization(&env, &no_resource).await.unwrap(),
+        Started::Request(_)
+    ));
+}
+
+#[test]
+fn offline_access_is_accepted_and_never_shown() {
+    assert_eq!(
+        requested_scopes("profile:read offline_access"),
+        vec![ApiScope::ProfileRead]
+    );
+}
+
+async fn loopback_client(db: &PgPool, redirect_uris: &[&str]) -> String {
+    let client_id = PublicIdKind::OAuthClient.generate();
+    let uris: Vec<String> = redirect_uris.iter().map(|uri| uri.to_string()).collect();
+    let client = crate::oauth::queries::NewClient {
+        client_id: &client_id,
+        name: "Agent",
+        redirect_uris: &uris,
+        fetched_at: None,
+    };
+    crate::oauth::queries::query_insert_client(&client, db)
+        .await
+        .unwrap();
+    client_id
+}
+
+#[sqlx::test]
+async fn a_loopback_redirect_matches_on_any_port(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let client = loopback_client(
+        &db,
+        &[
+            "http://127.0.0.1/callback",
+            "http://localhost:33418/cb?x=1",
+            "http://[::1]/cb",
+            "https://claude.ai/cb",
+        ],
+    )
+    .await;
+    let start = async |uri: &str| {
+        let params = AuthorizeParams {
+            redirect_uri: Some(uri.to_string()),
+            ..authorize_params(&env, &client, "profile:read")
+        };
+        start_authorization(&env, &params).await.unwrap()
+    };
+
+    for accepted in [
+        "http://127.0.0.1:53124/callback",
+        "http://127.0.0.1/callback",
+        "http://localhost:9000/cb?x=1",
+        "http://[::1]:8080/cb",
+        "https://claude.ai/cb",
+    ] {
+        let Started::Request(request) = start(accepted).await else {
+            panic!("{accepted} should match");
+        };
+        let stored = live_request(&env, &request).await.unwrap().unwrap();
+        assert_eq!(stored.redirect_uri, accepted);
+    }
+    for refused in [
+        "http://127.0.0.1:53124/other",
+        "http://localhost:53124/callback",
+        "https://127.0.0.1:53124/callback",
+        "http://127.0.0.1:53124/callback?x=1",
+        "http://localhost:9000/cb?x=2",
+        "http://localhost:9000/cb?x=1#fragment",
+        "https://claude.ai:8443/cb",
+    ] {
+        assert_eq!(
+            start(refused).await,
+            Started::Refused(CantConnect::UnregisteredRedirect),
+            "{refused}"
+        );
+    }
+}
+
 async fn stored_requests(db: &PgPool) -> i64 {
     sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM oauth_requests"#)
         .fetch_one(db)

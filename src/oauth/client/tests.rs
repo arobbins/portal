@@ -2,6 +2,7 @@ use sqlx::PgPool;
 
 use super::*;
 use crate::env::App;
+use crate::oauth::testing::chatgpt_metadata_document;
 use crate::rate_limit::CLIENT_REGISTRATIONS_PER_IP_PER_HOUR;
 
 fn metadata(uris: &[&str]) -> ClientMetadata {
@@ -32,14 +33,6 @@ fn only_public_clients_with_safe_redirects_may_register() {
         check_metadata(&confidential).err(),
         Some(RegistrationProblem::InvalidMetadata)
     );
-    let implicit = ClientMetadata {
-        response_types: Some(vec!["token".to_string()]),
-        ..metadata(&["https://claude.ai/cb"])
-    };
-    assert_eq!(
-        check_metadata(&implicit).err(),
-        Some(RegistrationProblem::InvalidMetadata)
-    );
     let multiline = ClientMetadata {
         client_name: Some("Claude\r\nBcc: someone".to_string()),
         ..metadata(&["https://claude.ai/cb"])
@@ -48,6 +41,85 @@ fn only_public_clients_with_safe_redirects_may_register() {
         check_metadata(&multiline).err(),
         Some(RegistrationProblem::InvalidMetadata)
     );
+}
+
+fn parsed(document: serde_json::Value) -> ClientMetadata {
+    serde_json::from_value(document).unwrap()
+}
+
+#[test]
+fn a_client_that_also_offers_none_registers_as_a_public_client() {
+    let chatgpt = parsed(chatgpt_metadata_document());
+
+    let client = check_metadata(&chatgpt).unwrap();
+
+    assert_eq!(client.name, "ChatGPT");
+    assert_eq!(
+        client.redirect_uris,
+        vec!["https://chatgpt.com/connector_platform_oauth_redirect"]
+    );
+    let listed_only = parsed(serde_json::json!({
+        "redirect_uris": ["https://claude.ai/cb"],
+        "token_endpoint_auth_methods_supported": ["none", "private_key_jwt"],
+    }));
+    assert!(check_metadata(&listed_only).is_ok());
+}
+
+#[test]
+fn a_client_offering_only_secrets_or_signed_jwts_is_refused() {
+    for document in [
+        serde_json::json!({ "token_endpoint_auth_method": "private_key_jwt" }),
+        serde_json::json!({ "token_endpoint_auth_method": "client_secret_post" }),
+        serde_json::json!({
+            "token_endpoint_auth_method": "private_key_jwt",
+            "token_endpoint_auth_methods_supported": ["client_secret_basic", "private_key_jwt"],
+        }),
+        serde_json::json!({ "token_endpoint_auth_methods_supported": ["private_key_jwt"] }),
+    ] {
+        let mut client = parsed(document.clone());
+        client.redirect_uris = vec!["https://claude.ai/cb".to_string()];
+        assert_eq!(
+            check_metadata(&client).err(),
+            Some(RegistrationProblem::InvalidMetadata),
+            "{document}"
+        );
+    }
+}
+
+#[test]
+fn grant_and_response_types_the_app_does_not_offer_are_ignored() {
+    let extra = parsed(serde_json::json!({
+        "redirect_uris": ["http://127.0.0.1/callback"],
+        "grant_types": [
+            "authorization_code",
+            "refresh_token",
+            "urn:ietf:params:oauth:grant-type:device_code",
+        ],
+        "response_types": ["code", "token"],
+    }));
+
+    assert!(check_metadata(&extra).is_ok());
+}
+
+#[sqlx::test]
+async fn a_registered_client_only_ever_gets_the_code_flow_as_a_public_client(db: PgPool) {
+    let app = App::for_tests(db);
+    let env = app.env(Some("203.0.113.10".parse().unwrap()));
+    let extra = parsed(serde_json::json!({
+        "client_name": "Agent",
+        "redirect_uris": ["http://127.0.0.1/callback"],
+        "token_endpoint_auth_methods_supported": ["none", "private_key_jwt"],
+        "grant_types": ["authorization_code", "refresh_token", "client_credentials"],
+    }));
+
+    let registered = register_client(&env, &extra).await.unwrap().unwrap();
+
+    assert_eq!(registered.token_endpoint_auth_method, "none");
+    assert_eq!(
+        registered.grant_types,
+        ["authorization_code", "refresh_token"]
+    );
+    assert_eq!(registered.response_types, ["code"]);
 }
 
 #[test]

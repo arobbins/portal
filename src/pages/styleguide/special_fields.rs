@@ -4,7 +4,7 @@ use topcoat::{
     view::{View, attributes, component, view},
 };
 
-use crate::components::copy_field::copy_field;
+use crate::components::copy_field::{CopyFieldVariant, copy_field};
 use crate::components::form::{InputType, LabelLink, form, form_field};
 
 #[component]
@@ -64,6 +64,14 @@ pub(super) async fn special_fields_demo(cx: &Cx) -> Result<impl View> {
                 id: "styleguide-token",
                 value: "wsk_live_4f9a2c7e1b8d3f60"
             )
+        )
+        <h3 class="p-styleguide__subheading">"Copy field as text"</h3>
+        copy_field(
+            label: "MCP address",
+            id: "styleguide-mcp-address",
+            value: "https://example.com/mcp",
+            variant: CopyFieldVariant::Text,
+            button_label: Some("Copy address")
         )
     })
 }

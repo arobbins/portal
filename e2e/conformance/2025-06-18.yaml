@@ -1,0 +1,30 @@
+# Known MCP conformance failures for protocol 2025-06-18, run by
+# e2e/tests/mcp-conformance.spec.ts with @modelcontextprotocol/conformance
+# (the exact version pinned in e2e/package.json) and --suite all.
+# Most scenarios call fixture tools (test_*), prompts, resources, completion
+# or logging that only the suite's reference server has; this server offers
+# tools only. A new failure, or an entry that starts passing, fails the run.
+server:
+  - completion-complete:completion-complete
+  - logging-set-level:logging-set-level
+  - prompts-get-embedded-resource:prompts-get-embedded-resource
+  - prompts-get-simple:prompts-get-simple
+  - prompts-get-with-args:prompts-get-with-args
+  - prompts-get-with-image:prompts-get-with-image
+  - prompts-list:prompts-list
+  - resources-list:resources-list
+  - resources-read-binary:resources-read-binary
+  - resources-read-text:resources-read-text
+  - resources-subscribe:resources-subscribe
+  - resources-templates-read:resources-templates-read
+  - resources-unsubscribe:resources-unsubscribe
+  - tools-call-audio:tools-call-audio
+  - tools-call-elicitation:tools-call-elicitation
+  - tools-call-embedded-resource:tools-call-embedded-resource
+  - tools-call-error:tools-call-error
+  - tools-call-image:tools-call-image
+  - tools-call-mixed-content:tools-call-mixed-content
+  - tools-call-sampling:tools-call-sampling
+  - tools-call-simple-text:tools-call-simple-text
+  - tools-call-with-logging:tools-call-with-logging
+  - tools-call-with-progress:tools-call-with-progress

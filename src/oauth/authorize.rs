@@ -8,7 +8,7 @@ use crate::oauth::queries::{
     NewRequest, RequestRow, RequestStatus, query_get_request, query_insert_request,
     query_touch_request,
 };
-use crate::oauth::redirect::with_params;
+use crate::oauth::redirect::{matches_registered, with_params};
 use crate::oauth::secrets::REQUEST_IDLE_LIMIT;
 use crate::routes::{MCP_PATH, OAUTH_AUTHORIZE_PATH};
 use crate::secret::PublicIdKind;
@@ -60,6 +60,10 @@ fn requested_scopes(scope: &str) -> Vec<ApiScope> {
 
 pub fn mcp_resource(env: &Env<'_>) -> String {
     env.app.url(MCP_PATH)
+}
+
+pub fn is_this_resource(env: &Env<'_>, resource: Option<&str>) -> bool {
+    resource.is_none_or(|resource| resource == mcp_resource(env))
 }
 
 pub fn issuer(env: &Env<'_>) -> String {
@@ -114,16 +118,18 @@ async fn store_request(
     Ok(public_id)
 }
 
-fn registered_redirect<'a>(registered: &'a [String], params: &AuthorizeParams) -> Option<&'a str> {
-    let wanted = match params.redirect_uri.as_deref() {
-        Some(uri) => uri,
-        None if registered.len() == 1 => registered[0].as_str(),
-        None => return None,
-    };
-    registered
-        .iter()
-        .find(|known| known.as_str() == wanted)
-        .map(String::as_str)
+fn registered_redirect<'a>(
+    registered: &'a [String],
+    params: &'a AuthorizeParams,
+) -> Option<&'a str> {
+    match params.redirect_uri.as_deref() {
+        Some(wanted) => registered
+            .iter()
+            .any(|known| matches_registered(known, wanted))
+            .then_some(wanted),
+        None if registered.len() == 1 => Some(registered[0].as_str()),
+        None => None,
+    }
 }
 
 fn request_error(env: &Env<'_>, params: &AuthorizeParams) -> Option<&'static str> {
@@ -143,7 +149,7 @@ fn request_error(env: &Env<'_>, params: &AuthorizeParams) -> Option<&'static str
     if !pkce || !state_fits {
         return Some("invalid_request");
     }
-    if params.resource.as_deref() != Some(mcp_resource(env).as_str()) {
+    if !is_this_resource(env, params.resource.as_deref()) {
         return Some("invalid_target");
     }
     None

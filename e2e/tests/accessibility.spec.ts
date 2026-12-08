@@ -208,6 +208,7 @@ for (const look of LOOKS) {
           "/pricing",
           "/pricing?billing=monthly",
           "/docs/api",
+          "/docs/ai-assistants",
           "/styleguide",
           "/webtransport",
           "/no-such-page",

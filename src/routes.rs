@@ -3,6 +3,7 @@ pub const LOGOUT_PATH: &str = "/logout";
 pub const REGISTER_PATH: &str = "/register";
 pub const ACCOUNT_PATH: &str = "/account";
 pub const API_DOCS_PATH: &str = "/docs/api";
+pub const AI_ASSISTANTS_PATH: &str = "/docs/ai-assistants";
 pub const RESET_PASSWORD_PATH: &str = "/reset-password";
 pub const PRICING_PATH: &str = "/pricing";
 pub const PRICE_PARAM: &str = "price";
@@ -18,10 +19,11 @@ pub const OAUTH_AUTHORIZE_PATH: &str = "/oauth/authorize";
 pub const PROTECTED_RESOURCE_METADATA_PATH: &str = "/.well-known/oauth-protected-resource/mcp";
 
 #[cfg(test)]
-pub const PAGE_PATHS: [&str; 5] = [
+pub const PAGE_PATHS: [&str; 6] = [
     LOGIN_PATH,
     REGISTER_PATH,
     ACCOUNT_PATH,
     API_DOCS_PATH,
+    AI_ASSISTANTS_PATH,
     PRICING_PATH,
 ];

@@ -21,10 +21,10 @@ paths:
   cached an hour in `oauth_clients.fetched_at`). Unapproved clients are
   deleted by cleanup after 24 hours.
 - `/oauth/authorize` (30 starts per hour per IP, else the 429 "Too many
-  sign-in requests" page) validates the client and exact redirect URI first
+  sign-in requests" page) validates the client and redirect URI first
   (else the 400 "Can't connect this app" page, never a redirect), then
-  `response_type=code`, PKCE `S256` and `resource` = `app.url("/mcp")`
-  (else an error redirect), stores an `oauth_requests` row (`oar_…`) and
+  `response_type=code`, PKCE `S256` and `resource` (rules for any client:
+  `any-ai-assistant.md`; else an error redirect), stores an `oauth_requests` row (`oar_…`) and
   redirects to `?request=oar_…`. Signed out → `/login?authorize=oar_…`;
   the shared sign-in hand-off (`auth/handoff.rs`, also Checkout's `price`)
   carries it through sign-in, registration (the verification link's

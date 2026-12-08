@@ -101,6 +101,25 @@ async fn both_metadata_documents_use_the_standard_fields(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn offline_access_is_offered_by_the_authorization_server_only(db: PgPool) {
+    let app = test_app_with(db);
+    let listed = |scopes: &Value, scope: &str| {
+        scopes
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|listed| listed == scope)
+    };
+
+    let (_, _, server) = send(&app, get("/.well-known/oauth-authorization-server")).await;
+    let (_, _, resource) = send(&app, get("/.well-known/oauth-protected-resource/mcp")).await;
+
+    assert!(listed(&server["scopes_supported"], "offline_access"));
+    assert!(listed(&server["scopes_supported"], "profile:read"));
+    assert!(!listed(&resource["scopes_supported"], "offline_access"));
+}
+
+#[sqlx::test]
 async fn without_a_token_only_public_tools_work(db: PgPool) {
     let app = test_app_with(db);
 

@@ -17,6 +17,7 @@ use crate::layout::page_heading::{PageHeadingVariant, page_heading};
 use crate::rate_limit::{
     API_CALLS_PER_MINUTE, BAD_API_TOKEN_WINDOW_MINUTES, BAD_API_TOKENS_PER_WINDOW,
 };
+use crate::routes::AI_ASSISTANTS_PATH;
 use crate::syntax::CodeLanguage;
 
 use super::endpoints::error_list;
@@ -44,6 +45,11 @@ pub(super) async fn overview_section(
                         variant: ButtonVariant::Secondary,
                         href: Some(openapi_url),
                         "OpenAPI spec (JSON)"
+                    )
+                    button(
+                        variant: ButtonVariant::Secondary,
+                        href: Some(AI_ASSISTANTS_PATH),
+                        "Connect an AI assistant"
                     )
                 </div>
             </div>

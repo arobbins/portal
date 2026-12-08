@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 
 use crate::action::{ActionResult, Caller};
-use crate::api::action::{ApiAction, NoInput};
+use crate::api::action::{ApiAction, Effect, NoInput};
 use crate::api::catalog::HttpMethod;
 use crate::env::Env;
 use crate::permission::Permission;
@@ -19,6 +19,7 @@ impl ApiAction for GetNewslettersAction {
     const SUMMARY: &'static str = "Get your newsletter choices";
     const DESCRIPTION: &'static str = "Returns whether the account is subscribed to the General newsletter and to Product updates.";
     const PERMISSION: Permission = Permission::ViewProfile;
+    const EFFECT: Effect = Effect::Reads;
 
     type Input = NoInput;
     type Output = NewsletterSettings;
@@ -54,6 +55,7 @@ impl ApiAction for UpdateNewslettersAction {
     const SUMMARY: &'static str = "Change your newsletter choices";
     const DESCRIPTION: &'static str = "Subscribes to or unsubscribes from either newsletter or both; a field left out keeps its choice. Returns both choices. Each real change appears in the app straight away and is recorded in the account's activity log; saving a choice that didn't change records nothing.";
     const PERMISSION: Permission = Permission::EditProfile;
+    const EFFECT: Effect = Effect::Sets;
 
     type Input = UpdateNewsletters;
     type Output = NewsletterSettings;

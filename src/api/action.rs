@@ -13,6 +13,23 @@ use crate::permission::Permission;
 #[serde(deny_unknown_fields)]
 pub struct NoInput {}
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effect {
+    Reads,
+    Sets,
+    Creates,
+}
+
+impl Effect {
+    pub fn read_only(self) -> bool {
+        self == Self::Reads
+    }
+
+    pub fn idempotent(self) -> bool {
+        self != Self::Creates
+    }
+}
+
 pub trait ApiAction {
     const ID: &'static str;
     const GROUP: &'static str;
@@ -21,6 +38,7 @@ pub trait ApiAction {
     const SUMMARY: &'static str;
     const DESCRIPTION: &'static str;
     const PERMISSION: Permission;
+    const EFFECT: Effect;
     const SUCCESS: StatusCode = StatusCode::OK;
 
     type Input: DeserializeOwned + Serialize + JsonSchema + Send + Sync;

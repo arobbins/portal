@@ -1,0 +1,16 @@
+.p-ai-assistants__heading {
+  margin: 0 0 var(--space-4);
+}
+
+.p-ai-assistants__steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.p-ai-assistants__prompt {
+  margin: var(--space-4) 0;
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
