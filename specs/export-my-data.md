@@ -1,5 +1,6 @@
 ---
 status: approved
+unbuilt: S1, S5, S7
 capability: Export my data
 ---
 
@@ -42,6 +43,9 @@ before they delete their account, so nobody deletes without the chance to keep a
   - `subscriptions.csv` (`stripe_subscription_id`, `plan`, `plan_name`, `status`,
     `current_period_end`, `ends_at`, `started_at`): every subscription the account has
     had, ended ones included (server-tested).
+  - `api_problems.csv` (`endpoint`, `code`, `field`, `client`, `count`, `first_seen`,
+    `last_seen`): the errors the account's API and MCP clients ran into
+    (api-problem-signals R9).
 - R4. A file is always present, with its header row, even when the user has no rows
   of that kind.
 - R5. CSVs are UTF-8 with a header row. Every date and time is UTC in ISO 8601
@@ -160,3 +164,5 @@ before they delete their account, so nobody deletes without the chance to keep a
 - 2026-12-07: the "Export your data" button in Delete account works without
   JavaScript (R11; found by the exploratory tester, fbk_6H50KwDOjZHDjfYZ9bvo):
   it opens Export data over the Delete account dialog. Fixed directly.
+- 2026-12-08: `api_problems.csv` added to the export (R3, api-problem-signals).
+- 2026-12-08: approved `api_problems.csv` in the export.
