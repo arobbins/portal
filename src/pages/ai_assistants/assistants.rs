@@ -62,6 +62,7 @@ pub(super) const ASSISTANTS: [Assistant; 6] = [
             "Add the server with the first command below.",
             "Sign in with the second one.",
             SIGN_IN,
+            "Start a new Codex chat. One that was already open doesn't see the server.",
         ],
         example: Some(Example {
             title: "Terminal",

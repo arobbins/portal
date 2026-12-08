@@ -18,5 +18,5 @@
   "scopes": "protected_resource_metadata",
   "adds_offline_access": false,
   "protocol_version": "2025-06-18",
-  "unconfirmed": ["client_name", "sends_resource", "scopes", "adds_offline_access", "protocol_version"]
+  "unconfirmed": ["sends_resource", "scopes", "adds_offline_access", "protocol_version"]
 }
