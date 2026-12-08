@@ -6,6 +6,7 @@ mod follow_ups;
 mod limits;
 mod not_configured;
 mod plans_and_portal;
+mod renewals;
 mod rereads;
 mod webhooks;
 

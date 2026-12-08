@@ -1,6 +1,7 @@
 use serde_json::json;
 use sqlx::PgPool;
 
+use super::summary::joined;
 use super::*;
 use crate::action::{ActionError, ConnectedApp, Denied};
 use crate::api::scope::ApiScope;
@@ -10,7 +11,7 @@ use crate::ids::{ApiTokenId, ConnectionId};
 use crate::oauth::actions::{Connection, list_connected_apps};
 use crate::oauth::app_label;
 use crate::oauth::testing::{approve, named_client, start_request};
-use crate::user::events::{EventSource, record_event};
+use crate::user::events::{EventSource, TermsEventKind, record_event};
 use crate::user::model::User;
 use crate::user::testing::active_user;
 use std::sync::Arc;

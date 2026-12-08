@@ -6,6 +6,7 @@ paths:
   - "src/oauth/grant.rs"
   - "src/oauth/routes.rs"
   - "src/server/mcp_client_tests.rs"
+  - "src/server/mcp_client_tests/**"
   - "src/pages/ai_assistants.rs"
   - "src/pages/ai_assistants/**"
   - "src/pages/skill_md.rs"

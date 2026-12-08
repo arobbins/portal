@@ -16,6 +16,9 @@ use crate::oauth::grant::challenge_of;
 use crate::oauth::testing::{VERIFIER, approve_redirect, register_by_document};
 use crate::user::model::User;
 use crate::user::testing::active_user;
+use requests::{form, get, rpc};
+
+mod requests;
 
 const PROFILES: [&str; 7] = [
     include_str!("../../docs/mcp-clients/claude.json"),
@@ -50,33 +53,6 @@ struct Replay<'a> {
     app: &'a App,
     router: &'a Router,
     profile: &'a Profile,
-}
-
-fn get(path: &str) -> Request<Body> {
-    Request::get(path)
-        .header("host", "localhost")
-        .body(Body::empty())
-        .unwrap()
-}
-
-fn form(path: &str, fields: &[(&str, &str)]) -> Request<Body> {
-    Request::post(path)
-        .header("host", "localhost")
-        .header("content-type", "application/x-www-form-urlencoded")
-        .body(Body::from(serde_urlencoded::to_string(fields).unwrap()))
-        .unwrap()
-}
-
-fn rpc(token: &str, version: &str, method: &str, params: Value) -> Request<Body> {
-    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
-    let mut request = Request::post("/mcp")
-        .header("host", "localhost")
-        .header("content-type", "application/json")
-        .header("authorization", format!("Bearer {token}"));
-    if method != "initialize" {
-        request = request.header("mcp-protocol-version", version);
-    }
-    request.body(Body::from(body.to_string())).unwrap()
 }
 
 impl Replay<'_> {
