@@ -42,6 +42,35 @@ pub async fn query_list_recent_account_events(
         .collect())
 }
 
+pub async fn query_list_recent_account_events_of_connection(
+    user_id: UserId,
+    connection: &str,
+    limit: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<PastEvent>, sqlx::Error> {
+    let rows = sqlx::query!(
+        "SELECT kind, detail, ip, channel, api_token_id AS \"api_token_id: ApiTokenId\", created_at FROM account_events WHERE user_id = $1 AND detail ->> 'connection' = $2 ORDER BY created_at DESC, id DESC LIMIT $3",
+        user_id.get(),
+        connection,
+        limit,
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| {
+            Some(PastEvent {
+                kind: AccountEventKind::parse(&row.kind)?,
+                detail: row.detail,
+                ip: row.ip,
+                via: EventChannel::parse(&row.channel, row.api_token_id)?,
+                at: row.created_at,
+            })
+        })
+        .collect())
+}
+
 pub async fn query_last_account_event_at(
     user_id: UserId,
     kinds: &[AccountEventKind],

@@ -74,6 +74,7 @@ fn a_paused_app_still_lists_the_tools_its_scopes_allow() {
     use crate::ids::ConnectionId;
     let connected = ConnectedApp {
         connection_id: ConnectionId::new(1),
+        public_id: "app_test".to_string(),
         scopes: vec![ApiScope::ProfileRead],
         label: "Claude (claude.ai)".to_string(),
     };

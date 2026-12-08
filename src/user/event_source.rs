@@ -45,6 +45,7 @@ pub struct EventSource {
     pub user_id: UserId,
     pub channel: EventChannel,
     pub app: Option<String>,
+    pub connection: Option<String>,
 }
 
 impl EventSource {
@@ -58,6 +59,7 @@ impl EventSource {
             user_id: caller.user.id,
             channel,
             app: caller.app().map(|app| app.label.clone()),
+            connection: caller.app().map(|app| app.public_id.clone()),
         }
     }
 
@@ -66,6 +68,7 @@ impl EventSource {
             user_id,
             channel,
             app: None,
+            connection: None,
         }
     }
 

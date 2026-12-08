@@ -7,6 +7,7 @@ pub const AI_ASSISTANTS_PATH: &str = "/docs/ai-assistants";
 pub const RESET_PASSWORD_PATH: &str = "/reset-password";
 pub const PRICING_PATH: &str = "/pricing";
 pub const PRICE_PARAM: &str = "price";
+pub const APP_PARAM: &str = "app";
 pub const CHECKOUT_PAID_PATH: &str = "/account/checkout/paid";
 pub const CHECKOUT_CANCELLED_PATH: &str = "/account/checkout/cancelled";
 pub const UNSUBSCRIBE_PATH: &str = "/unsubscribe";

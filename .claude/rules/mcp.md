@@ -32,8 +32,13 @@ paths:
 - Every registered `ApiAction` is a tool named after its id
   (`get_profile`, at most 64 `a-z0-9_`), `title` = its summary,
   annotations from its required `const EFFECT: Effect` (`Reads`, `Sets`,
-  `Creates`; never destructive or open-world), and self-contained schemas
+  `Creates`; the first tool that deletes adds `Deletes` with
+  `destructiveHint: true`; never open-world), and self-contained schemas
   (`schema::self_contained` inlines `$ref`, drops `$defs`; MCP only).
+- `instructions` (in `initialize` and `server/discover`) end with the
+  browser tasks (`api/browser_task.rs`, `in_the_browser`): what only the
+  person can do, each with its account card's link; `/SKILL.md` has the
+  same list under "In the browser".
 - Only tokens issued for `TokenAudience::Mcp` and sign-in tokens from
   connected apps work here. `tools/list` shows only what the token's
   permissions allow; without a token only public tools, and other calls get

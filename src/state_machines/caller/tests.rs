@@ -98,6 +98,7 @@ async fn kind(from: CallerState, users: &Users<'_>, db: &PgPool) -> Option<Kind>
     let app = async |user: &Arc<User>| {
         let connected = ConnectedApp {
             connection_id: ConnectionId::new(1),
+            public_id: "app_test".to_string(),
             scopes: vec![ApiScope::ProfileRead],
             label: "Claude (claude.ai)".to_string(),
         };

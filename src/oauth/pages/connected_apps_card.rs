@@ -6,7 +6,7 @@ use topcoat::{
 };
 
 use super::disconnect_route::disconnect_app_submit;
-use crate::account::tabs::AccountSection;
+use crate::account::tabs::{AccountPage, AccountSection};
 use crate::action::{ForPage, ID_FIELD, require_entitled_browser_caller};
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
@@ -21,7 +21,7 @@ use crate::oauth::actions::{Connection, list_connected_apps};
 use crate::oauth::app_label;
 use crate::oauth::authorize::mcp_resource;
 use crate::permission::Permission;
-use crate::routes::{AI_ASSISTANTS_PATH, PRICING_PATH};
+use crate::routes::{AI_ASSISTANTS_PATH, APP_PARAM, PRICING_PATH};
 use crate::time_zone::Zone;
 use crate::web::env;
 
@@ -136,15 +136,33 @@ async fn upgrade_notice(cx: &Cx) -> Result<impl View> {
     })
 }
 
+fn app_activity_path(connection: &str) -> String {
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair(APP_PARAM, connection)
+        .finish();
+    format!(
+        "{}?{query}#{}",
+        AccountPage::Devices.path(),
+        AccountSection::Activity.anchor()
+    )
+}
+
 #[component]
 async fn app_item(cx: &Cx, row: &AppRow) -> Result<impl View> {
     let modal = format!("{DISCONNECT_MODAL}-{}", row.id);
+    let activity = app_activity_path(&row.id);
 
     Ok(view! {
         property(
             name: row.name.as_str(),
             tags: &row.tags,
             detail: Some(row.detail.as_str()),
+            button(
+                variant: ButtonVariant::Secondary,
+                size: ButtonSize::Sm,
+                href: Some(activity.as_str()),
+                "View activity"
+            )
             open_modal_button(modal_id: modal.as_str(), "Disconnect app")
         )
     })

@@ -15,6 +15,7 @@ pub struct NewToken<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppGrant {
     pub connection_id: ConnectionId,
+    pub public_id: String,
     pub user_id: UserId,
     pub scopes: Vec<ApiScope>,
     pub name: String,
@@ -60,7 +61,7 @@ pub async fn query_get_access_grant(
 ) -> Result<Option<AppGrant>, sqlx::Error> {
     sqlx::query_as!(
         AppGrant,
-        r#"SELECT o.id AS "connection_id: ConnectionId", o.user_id AS "user_id: UserId", o.scopes AS "scopes: Vec<ApiScope>", c.name, o.return_host FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > $2"#,
+        r#"SELECT o.id AS "connection_id: ConnectionId", o.public_id, o.user_id AS "user_id: UserId", o.scopes AS "scopes: Vec<ApiScope>", c.name, o.return_host FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > $2"#,
         token_hash,
         now,
     )

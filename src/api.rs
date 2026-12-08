@@ -1,6 +1,7 @@
 pub mod action;
 pub mod auth;
 pub mod body;
+pub mod browser_task;
 pub mod catalog;
 pub mod handler;
 pub mod openapi;

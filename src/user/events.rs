@@ -118,6 +118,7 @@ impl AccountEventKind {
 }
 
 pub const APP_DETAIL: &str = "app";
+pub const CONNECTION_DETAIL: &str = "connection";
 
 pub struct NewAccountEvent<'a> {
     pub source: &'a EventSource,
@@ -133,8 +134,16 @@ pub async fn record_event(
     mut detail: Value,
     db: impl PgExecutor<'_>,
 ) -> Result<()> {
-    if let (Some(app), Some(fields)) = (&source.app, detail.as_object_mut()) {
-        fields.insert(APP_DETAIL.to_string(), Value::String(app.clone()));
+    if let Some(fields) = detail.as_object_mut() {
+        if let Some(app) = &source.app {
+            fields.insert(APP_DETAIL.to_string(), Value::String(app.clone()));
+        }
+        if let Some(connection) = &source.connection {
+            fields.insert(
+                CONNECTION_DETAIL.to_string(),
+                Value::String(connection.clone()),
+            );
+        }
     }
     query_insert_account_event(
         &NewAccountEvent {
@@ -213,6 +222,7 @@ mod tests {
                         user_id,
                         channel,
                         app: None,
+                        connection: None,
                     },
                     kind: AccountEventKind::ProfileUpdated,
                     detail: &json!({ "fields": ["name"] }),

@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 use topcoat::router::StatusCode;
 
+use crate::api::browser_task::browser_tasks;
 use crate::mcp::handle;
 use crate::mcp::rpc::McpResponse;
 use crate::mcp::version::{MODERN_VERSION, McpHeaders};
@@ -220,5 +221,16 @@ async fn methods_this_era_doesnt_have_are_not_found() {
         let (status, body) = modern(method, None, json!({})).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{method}");
         assert_eq!(body["error"]["code"], -32601, "{method}");
+    }
+}
+
+#[tokio::test]
+async fn discovery_instructions_link_what_only_the_person_can_do_in_their_browser() {
+    let (_, discover) = modern("server/discover", None, json!({})).await;
+
+    let instructions = discover["result"]["instructions"].as_str().unwrap();
+    for task in browser_tasks() {
+        let line = format!("- {}: {}", task.what, app().url(&task.path));
+        assert!(instructions.contains(&line), "{line}");
     }
 }

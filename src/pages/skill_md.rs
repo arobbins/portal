@@ -5,6 +5,7 @@ use topcoat::{
 };
 
 use crate::api::action::Effect;
+use crate::api::browser_task::in_the_browser;
 use crate::api::registry::{FEEDBACK_TOOL_ID, tools};
 use crate::api::tool::{Tool, tool_name};
 use crate::mcp::mcp_endpoint;
@@ -39,8 +40,9 @@ fn tool_line(tool: &Tool) -> String {
     )
 }
 
-pub fn skill_text(address: &str, guide: &str) -> String {
+pub fn skill_text(address: &str, guide: &str, url: impl Fn(&str) -> String) -> String {
     let name = SITE_NAME.to_lowercase();
+    let browser = in_the_browser(url);
     let tools: Vec<String> = tools().iter().map(tool_line).collect();
     let feedback = tool_name(FEEDBACK_TOOL_ID);
     format!(
@@ -57,6 +59,8 @@ pub fn skill_text(address: &str, guide: &str) -> String {
          ## Tools\n\n\
          {}\n\n\
          {ASK_FIRST}\n\n\
+         ## In the browser\n\n\
+         {browser}\n\n\
          ## Errors\n\n\
          A failed call returns a `code` that never changes and a `detail` that says how to fix \
          the call. If a tool, its schema or an error gets in your way, report it with \
@@ -73,6 +77,6 @@ pub async fn skill_md(cx: &Cx) -> Result<Markdown> {
             (header::CONTENT_TYPE, "text/markdown; charset=utf-8"),
             (header::CACHE_CONTROL, CACHED_FOR_AN_HOUR),
         ],
-        skill_text(&mcp_address(cx), &guide),
+        skill_text(&mcp_address(cx), &guide, |path| app(cx).url(path)),
     ))
 }

@@ -41,11 +41,20 @@ Admins see the same list for a user, and the data export includes all of it.
 - R9. The summaries in R6–R8 are built only from what the event already
   records; nothing new is stored, and old or new values (like the name
   itself) never appear.
+- R10. Each app on the Developer tab's Connected apps card has a **View
+  activity** link to Devices and activity narrowed to that connection
+  (`?app=app_…#activity`): the latest 20 events it made, plus connecting and
+  disconnecting it, under "What <app> did with your account, newest first."
+  and a **Show all activity** link. Events an app makes store its public id
+  (`detail.connection`). An `app` value that isn't one of the account's live
+  connections shows the whole list.
 
 ## Placement
 
 Account › Settings › Devices and activity, "Recent activity" card; the admin
-user page's "Recent activity" card; the data export. Viewing is browser only (`ViewActivity`), so no API or MCP tool.
+user page's "Recent activity" card; the data export; one app's activity at
+`/account/settings/devices?app=app_…`. Viewing is browser only (`ViewActivity`), so no
+API or MCP tool.
 
 ## Security and abuse
 
@@ -56,7 +65,7 @@ user page's "Recent activity" card; the data export. Viewing is browser only (`V
 ## Not in this version
 
 - Paging past the latest 20 on the page (the export has everything).
-- Filtering or searching the list.
+- Filtering by anything but one connected app (R10), or searching.
 
 ## Open questions
 
@@ -67,7 +76,9 @@ None.
 R1–R5 are covered by the activity and settings tests (`e2e/tests/`), the
 email-deliverability scenarios and the Rust tests next to the activity
 actions. Server-tested: the fallbacks in R6–R8 (events with no or unknown
-details) and R9.
+details) and R9. R10 is covered by `e2e/tests/connected-apps.spec.ts` ("View
+activity lists only what one connected app did", and an unknown `app`) and
+`activity/actions/tests.rs` (other apps, other accounts, tokens denied).
 
 - S1. Given a signed-in user, when they change their name on Profile, then
   Recent activity on Devices and activity shows "Name changed" and no "Profile
@@ -90,3 +101,6 @@ details) and R9.
 - 2026-12-02: summaries say what changed (R6–R9); email-deliverability S6 and S8
   amended to match.
 - 2026-12-02: change approved (R6–R9, S1–S5).
+- 2026-12-08: R10, one connected app's activity, linked from Connected apps
+  (user's decision after reviewing "users want their agent with your stuff");
+  a contained change made directly.

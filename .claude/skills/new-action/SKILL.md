@@ -24,7 +24,12 @@ only the `User` model, its queries, `name.rs` and the event log.
   migration extending the `api_tokens.scopes` CHECK). No wildcard scopes.
 - Security-sensitive (password, email, passkeys, tokens, deleting the account, billing
   ownership)? Its permission's `token_access()` is `BrowserOnly`: tokens are denied and it gets
-  **no** API route or MCP tool.
+  **no** API route or MCP tool. Give it an arm in `server::tools::browser_task` (what the
+  person does, its card's `AccountSection::path()`) so assistants can send them there; the
+  compiler asks, since the match is exhaustive.
+- Anything else a page reads or changes in the user's own data is exposed: step 6 in the
+  same change, never "later". `server/tools.rs` tests that every permission is a tool, a
+  browser task or on its short list of neither.
 - Decide which `WorkspaceRole`s grant it (`WorkspaceRole::grants`).
 - Runs before anyone is signed in (sign-in, sign-up, reset)? It's a public action: no
   `Caller`, returns `Outcome<T, Problem>`, does its own rate limiting.

@@ -19,6 +19,7 @@ pub enum Channel {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectedApp {
     pub connection_id: ConnectionId,
+    pub public_id: String,
     pub scopes: Vec<ApiScope>,
     pub label: String,
 }
@@ -247,6 +248,7 @@ mod tests {
     fn app(scopes: Vec<ApiScope>) -> Channel {
         Channel::App(ConnectedApp {
             connection_id: ConnectionId::new(1),
+            public_id: "app_test".to_string(),
             scopes,
             label: "Claude (claude.ai)".to_string(),
         })

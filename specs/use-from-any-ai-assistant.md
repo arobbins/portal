@@ -112,6 +112,15 @@ live checks. Adding a client means adding its profile and checking it live once.
   It never mentions API tokens.
 - R15 The "Can't connect this app" page links to `/docs/ai-assistants` ("See which
   assistants work and how to connect them").
+- R16 What only the person can do, signed in in their browser, is listed with a link to
+  its account card in the MCP `instructions` (both eras) and in `/SKILL.md` under "In the
+  browser", so an assistant asked for one sends the person there: change the email
+  address or the password, add or remove passkeys, turn two-factor on or off, see or
+  sign out devices, see recent activity, see or disconnect connected apps, delete the
+  account, export the data, change the payment method or cancel the plan. Every
+  browser-only permission has a task except confirming identity, connecting an app,
+  administering users, agreeing to the Terms and API tokens (R14). Server-tested
+  (`mcp/tests.rs`, `server/skill_tests.rs`, `server/tools.rs`).
 
 ## Placement
 - `/docs/ai-assistants` (public docs page, next to the API reference), `/SKILL.md`, the
@@ -187,6 +196,9 @@ Accounts that connect are on Pro (plan-entitlements R4).
 - R1, R9 and R10 are server-tested or CI; R11 is checked by the reviewer.
 
 ## Changes
+- 2026-12-08: R16, links for what only the person can do in the browser (user's
+  decision after reviewing "users want their agent with your stuff"); a contained
+  change made directly, server-tested.
 - 2026-12-07: approved the `clientCapabilities` amendment.
 - 2026-12-07: 2026-07-28 requests must carry `clientCapabilities`; a missing `_meta`,
   version or capabilities gets `-32602` (user's decision, after the conformance suite).

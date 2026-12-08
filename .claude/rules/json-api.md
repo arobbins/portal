@@ -40,6 +40,12 @@ paths:
   `with(BodyLimit::max(MAX_JSON_BODY))`), unknown `/api/*` paths → 404
   `not_found`. A wrong method gets Topcoat's 405 with an `Allow` header.
   Write `detail` so a model knows how to fix the request.
+- **Expose by default**: whatever a page reads or changes in the user's own
+  data is an `ApiAction` in the same change. `BrowserOnly` is for security
+  settings, account deletion, billing on Stripe's pages and admin work; each
+  such permission is a browser task (its arm in `server::tools::browser_task`,
+  an exhaustive match: what the person does and the card's link) or is in
+  the test's short list of neither (`server/tools.rs`).
 - Every response is `Cache-Control: no-store`.
 - Conventions for when they're first needed: lists use cursor pagination
   (`?cursor=&limit=`, response `{ "data": [...], "next_cursor": … }`);

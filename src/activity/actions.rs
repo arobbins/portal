@@ -12,6 +12,10 @@ use crate::user::events::{
     APP_DETAIL, AccountEventKind, BillingEventKind, DeliveryEventKind, EventChannel, TermsEventKind,
 };
 
+pub use app::list_app_activity;
+
+mod app;
+
 pub const RECENT_ACTIVITY_LIMIT: i64 = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

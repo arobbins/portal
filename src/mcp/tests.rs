@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::api::browser_task::browser_tasks;
 use crate::api::scope::ApiScope;
 use crate::ids::ApiTokenId;
 use crate::user::model::User;
@@ -139,4 +140,29 @@ async fn a_legacy_version_header_is_served_as_before() {
 
     assert_eq!(ping.0, StatusCode::OK);
     assert_eq!(body(&ping)["result"], json!({}));
+}
+
+#[tokio::test]
+async fn the_instructions_link_what_only_the_person_can_do_in_their_browser() {
+    let app = app_without_a_database();
+    let env = app.env(None);
+
+    let answer = handle(
+        &env,
+        None,
+        &legacy(),
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+    )
+    .await;
+
+    let instructions = body(&answer)["result"]["instructions"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(instructions.contains("in their browser"));
+    assert!(!browser_tasks().is_empty());
+    for task in browser_tasks() {
+        let line = format!("- {}: {}", task.what, app.url(&task.path));
+        assert!(instructions.contains(&line), "{line}");
+    }
 }

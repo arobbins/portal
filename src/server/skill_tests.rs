@@ -5,6 +5,7 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 
 use super::tests::test_app_with;
+use crate::api::browser_task::browser_tasks;
 use crate::api::registry::tools;
 use crate::env::App;
 use crate::pages::skill_md::ASK_FIRST;
@@ -50,6 +51,11 @@ async fn skill_md_sets_an_agent_up_with_every_tool_and_never_a_token(db: PgPool)
     }
     assert!(skill.contains("`code`") && skill.contains("`detail`"));
     assert!(skill.contains("`send_feedback`"));
+    assert!(skill.contains("## In the browser"));
+    for task in browser_tasks() {
+        let line = format!("- {}: http://localhost{}", task.what, task.path);
+        assert!(skill.contains(&line), "{line}");
+    }
     assert!(!skill.to_lowercase().contains("token"));
 }
 

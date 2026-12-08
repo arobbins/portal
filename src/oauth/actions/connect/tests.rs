@@ -41,6 +41,7 @@ async fn only_a_browser_can_connect_apps(db: PgPool) {
     let request = start_request(&env, &client, "profile:read").await;
     let connected = ConnectedApp {
         connection_id: ConnectionId::new(1),
+        public_id: "app_test".to_string(),
         scopes: ApiScope::ALL.to_vec(),
         label: "Claude (claude.ai)".to_string(),
     };

@@ -3,6 +3,8 @@ import { ACCOUNT_PASSWORD, createAccount, setPassword, uniqueEmail } from "../su
 import { verificationLink, waitForEmails } from "../support/mail";
 import { submitForm } from "../support/navigation";
 import { type Loopback, startLoopback } from "../support/loopback";
+import { callMcp } from "../support/api";
+import { connectApp } from "../support/connected-apps";
 import {
   authorizePath,
   exchangeCode,
@@ -208,4 +210,60 @@ test.describe("with a passkey", () => {
     expect(await connected()).toBe("profile:read");
     expect(prompts).toEqual([]);
   });
+});
+
+test("View activity lists only what one connected app did", async ({ page }, testInfo) => {
+  await createAccount(page, testInfo, "Activity Watcher");
+  const app = await connectApp(page, page.request, {
+    scope: "profile:write",
+    password: ACCOUNT_PASSWORD,
+  });
+  const label = `${app.name} (${app.returnHost})`;
+  const call = await callMcp(page.request, app.tokens.access_token, "tools/call", {
+    name: "update_profile",
+    arguments: { name: "Renamed By App" },
+  });
+  expect(call.ok()).toBe(true);
+
+  await page.goto("/account/developer");
+  const appRow = page.locator("#connected-apps li").filter({ hasText: app.name });
+  await appRow.getByRole("link", { name: "View activity" }).click();
+
+  await expect(page).toHaveURL(/\/account\/settings\/devices\?app=app_[A-Za-z0-9]+#activity$/);
+  const activity = page.locator("#activity");
+  await expect(
+    activity.getByText(`What ${label} did with your account, newest first.`),
+  ).toBeVisible();
+  const entries = activity.locator("li");
+  await expect(entries).toHaveCount(2);
+  await expect(entries.nth(0)).toContainText("Name changed");
+  await expect(entries.nth(0)).toContainText(`By ${label}`);
+  await expect(entries.nth(1)).toContainText(`Connected ${label}`);
+
+  await activity.getByRole("link", { name: "Show all activity" }).click();
+  await expect(page).toHaveURL(/\/account\/settings\/devices#activity$/);
+  await expect(
+    page.locator("#activity").getByText("Sign-ins and changes to your account, newest first."),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator("#activity")
+      .getByText(/^Signed in/)
+      .first(),
+  ).toBeVisible();
+});
+
+test("an app link that isn't one of the account's connections shows all activity", async ({
+  page,
+}, testInfo) => {
+  await createAccount(page, testInfo, "Stray Link Follower");
+
+  await page.goto("/account/settings/devices?app=app_notmine#activity");
+
+  await expect(
+    page.locator("#activity").getByText("Sign-ins and changes to your account, newest first."),
+  ).toBeVisible();
+  await expect(
+    page.locator("#activity").getByRole("link", { name: "Show all activity" }),
+  ).toHaveCount(0);
 });

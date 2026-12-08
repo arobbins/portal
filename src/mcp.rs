@@ -12,6 +12,7 @@ use topcoat::{
 use crate::action::Caller;
 use crate::api::auth::{ApiAuthProblem, authenticate};
 use crate::api::body::{MAX_JSON_BODY, read_json};
+use crate::api::browser_task::in_the_browser;
 use crate::api::problem::{no_store, or_internal_error};
 use crate::api::registry::FEEDBACK_TOOL_ID;
 use crate::api::scope::TokenAudience;
@@ -145,10 +146,11 @@ fn server_info() -> Value {
     json!({ "name": SITE_NAME, "version": env!("CARGO_PKG_VERSION") })
 }
 
-fn instructions() -> String {
+fn instructions(env: &Env<'_>) -> String {
     format!(
-        "Tools act on the account that owns the token, within the token's scopes. Errors come back as problem JSON with a stable `code` and a `detail` that says how to fix the call. If a tool, its schema or an error got in your way, call `{}` to tell the people who run this API; they use it to fix the API and its docs.",
-        tool_name(FEEDBACK_TOOL_ID)
+        "Tools act on the account that owns the token, within the token's scopes. Errors come back as problem JSON with a stable `code` and a `detail` that says how to fix the call. If a tool, its schema or an error got in your way, call `{}` to tell the people who run this API; they use it to fix the API and its docs.\n\n{}",
+        tool_name(FEEDBACK_TOOL_ID),
+        in_the_browser(|path| env.app.url(path))
     )
 }
 

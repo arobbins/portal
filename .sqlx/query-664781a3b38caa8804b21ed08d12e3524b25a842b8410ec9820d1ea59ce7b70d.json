@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT o.id AS \"connection_id: ConnectionId\", o.user_id AS \"user_id: UserId\", o.scopes AS \"scopes: Vec<ApiScope>\", c.name, o.return_host FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > $2",
+  "query": "SELECT o.id AS \"connection_id: ConnectionId\", o.public_id, o.user_id AS \"user_id: UserId\", o.scopes AS \"scopes: Vec<ApiScope>\", c.name, o.return_host FROM oauth_tokens t JOIN oauth_connections o ON o.id = t.connection_id JOIN oauth_clients c ON c.id = o.client_id WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > $2",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "public_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_connections",
+            "name": "public_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "user_id: UserId",
         "type_info": "Int4",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "scopes: Vec<ApiScope>",
         "type_info": "TextArray",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "name",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "return_host",
         "type_info": "Text",
         "origin": {
@@ -70,8 +81,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "a877ab42678acf4893bf5909ada1b25b1ddd92053ab8282be1d29c729d977296"
+  "hash": "664781a3b38caa8804b21ed08d12e3524b25a842b8410ec9820d1ea59ce7b70d"
 }

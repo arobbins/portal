@@ -38,6 +38,7 @@ pub async fn app_caller(
         .collect();
     let app = ConnectedApp {
         connection_id: grant.connection_id,
+        public_id: grant.public_id,
         scopes,
         label: app_label(&grant.name, &grant.return_host),
     };

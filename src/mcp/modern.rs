@@ -107,7 +107,7 @@ pub(super) async fn answer(
     request: &Request,
 ) -> topcoat::Result<Answer> {
     let answer = match request.method.as_str() {
-        "server/discover" => Answer::Result(cacheable(discover(), CacheScope::Public)),
+        "server/discover" => Answer::Result(cacheable(discover(env), CacheScope::Public)),
         "tools/list" => Answer::Result(cacheable(list_tools(caller), CacheScope::Private)),
         _ => call_tool(env, caller, &request.params).await?,
     };
@@ -117,11 +117,11 @@ pub(super) async fn answer(
     })
 }
 
-fn discover() -> Value {
+fn discover(env: &Env<'_>) -> Value {
     json!({
         "supportedVersions": supported_versions(),
         "capabilities": { "tools": {} },
-        "instructions": instructions(),
+        "instructions": instructions(env),
     })
 }
 

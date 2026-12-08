@@ -65,6 +65,7 @@ async fn every_permission_is_decided_for_every_caller_as_declared(db: PgPool) {
 fn app_of(user: &Arc<User>) -> Caller {
     let connected = ConnectedApp {
         connection_id: ConnectionId::new(1),
+        public_id: "app_test".to_string(),
         scopes: vec![ApiScope::ProfileRead],
         label: "Claude (claude.ai)".to_string(),
     };

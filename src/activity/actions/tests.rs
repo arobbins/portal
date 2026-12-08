@@ -2,13 +2,18 @@ use serde_json::json;
 use sqlx::PgPool;
 
 use super::*;
-use crate::action::{ActionError, Denied};
+use crate::action::{ActionError, ConnectedApp, Denied};
 use crate::api::scope::ApiScope;
 use crate::devices::lifecycle::{SignInMethod, start_device};
-use crate::env::App;
-use crate::ids::ApiTokenId;
+use crate::env::{App, Env};
+use crate::ids::{ApiTokenId, ConnectionId};
+use crate::oauth::actions::{Connection, list_connected_apps};
+use crate::oauth::app_label;
+use crate::oauth::testing::{approve, named_client, start_request};
 use crate::user::events::{EventSource, record_event};
+use crate::user::model::User;
 use crate::user::testing::active_user;
+use std::sync::Arc;
 
 const SAFARI: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 
@@ -173,4 +178,112 @@ async fn api_tokens_cannot_read_the_activity_log(db: PgPool) {
     let outcome = list_recent_activity(&app.env(None), &token).await.unwrap();
 
     assert_eq!(outcome, Err(ActionError::Denied(Denied::BrowserOnly)));
+}
+
+async fn connected(env: &Env<'_>, user: &Arc<User>, name: &str) -> Connection {
+    let client = named_client(name, env.db()).await;
+    let request = start_request(env, &client, "profile:read").await;
+    approve(env, user, &request, &[ApiScope::ProfileRead]).await;
+    let apps = list_connected_apps(env, &Caller::browser(user.clone()))
+        .await
+        .unwrap()
+        .unwrap();
+    apps.into_iter().find(|app| app.name == name).unwrap()
+}
+
+fn acting_as(user: &Arc<User>, app: &Connection) -> Caller {
+    Caller::connected_app(
+        user.clone(),
+        ConnectedApp {
+            connection_id: ConnectionId::new(1),
+            public_id: app.id.clone(),
+            scopes: ApiScope::ALL.to_vec(),
+            label: app_label(&app.name, &app.return_host),
+        },
+    )
+}
+
+#[sqlx::test]
+async fn an_app_s_activity_is_only_what_that_connection_did(db: PgPool) {
+    let user = active_user("watched@example.test", &db).await;
+    let other = active_user("elsewhere@example.test", &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let claude = connected(&env, &user, "Claude").await;
+    let cursor = connected(&env, &user, "Cursor").await;
+    let events = [
+        (
+            EventSource::of(&acting_as(&user, &claude)),
+            AccountEventKind::ProfileUpdated,
+            json!({ "fields": ["name"] }),
+        ),
+        (
+            EventSource::of(&acting_as(&user, &cursor)),
+            AccountEventKind::TimeZoneChanged,
+            json!({ "zone": "Europe/Paris" }),
+        ),
+        (
+            EventSource::browser(user.id),
+            AccountEventKind::PasswordChanged,
+            json!({}),
+        ),
+        (
+            EventSource::of(&acting_as(&other, &claude)),
+            AccountEventKind::PasswordChanged,
+            json!({}),
+        ),
+    ];
+    for (source, kind, detail) in events {
+        record_event(&env, &source, kind, detail, &db)
+            .await
+            .unwrap();
+    }
+
+    let activity = list_app_activity(&env, &Caller::browser(user.clone()), &claude.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+
+    let label = app_label(&claude.name, &claude.return_host);
+    assert_eq!(activity.label, label);
+    let summaries: Vec<&str> = activity
+        .entries
+        .iter()
+        .map(|item| item.summary.as_str())
+        .collect();
+    assert_eq!(
+        summaries,
+        ["Name changed".to_string(), format!("Connected {label}")]
+    );
+    assert_eq!(activity.entries[0].by, Some(format!("By {label}")));
+}
+
+#[sqlx::test]
+async fn an_unknown_or_another_account_s_app_has_no_activity_to_show(db: PgPool) {
+    let user = active_user("looker@example.test", &db).await;
+    let other = active_user("owner@example.test", &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let theirs = connected(&env, &other, "Theirs").await;
+    let browser = Caller::browser(user.clone());
+
+    for id in [theirs.id.as_str(), "app_unknown"] {
+        let outcome = list_app_activity(&env, &browser, id).await.unwrap();
+        assert_eq!(outcome, Ok(None), "{id}");
+    }
+}
+
+#[sqlx::test]
+async fn tokens_and_apps_cannot_read_an_app_s_activity(db: PgPool) {
+    let user = active_user("app-private@example.test", &db).await;
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let claude = connected(&env, &user, "Claude").await;
+    let token = Caller::api_token(user.clone(), ApiTokenId::new(1), ApiScope::ALL.to_vec());
+
+    for caller in [token, acting_as(&user, &claude)] {
+        let outcome = list_app_activity(&env, &caller, &claude.id).await.unwrap();
+        assert_eq!(outcome, Err(ActionError::Denied(Denied::BrowserOnly)));
+    }
 }

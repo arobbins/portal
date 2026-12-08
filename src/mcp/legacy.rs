@@ -13,7 +13,7 @@ pub(super) async fn answer(
     request: &Request,
 ) -> topcoat::Result<Answer> {
     Ok(match request.method.as_str() {
-        "initialize" => Answer::Result(initialize(&request.params)),
+        "initialize" => Answer::Result(initialize(env, &request.params)),
         "ping" => Answer::Result(json!({})),
         "tools/list" => Answer::Result(list_tools(caller)),
         "tools/call" => call_tool(env, caller, &request.params).await?,
@@ -26,7 +26,7 @@ pub(super) async fn answer(
     })
 }
 
-pub(super) fn initialize(params: &Value) -> Value {
+pub(super) fn initialize(env: &Env<'_>, params: &Value) -> Value {
     let latest = LEGACY_VERSIONS[0];
     let requested = params["protocolVersion"].as_str().unwrap_or(latest);
     let version = if LEGACY_VERSIONS.contains(&requested) {
@@ -39,7 +39,7 @@ pub(super) fn initialize(params: &Value) -> Value {
         "protocolVersion": version,
         "capabilities": { "tools": { "listChanged": false } },
         "serverInfo": server_info(),
-        "instructions": instructions(),
+        "instructions": instructions(env),
     })
 }
 
@@ -47,9 +47,14 @@ pub(super) fn initialize(params: &Value) -> Value {
 mod tests {
     use super::*;
 
-    #[test]
-    fn initialize_agrees_on_a_supported_version_and_offers_the_latest_otherwise() {
-        let agreed = |requested: Value| initialize(&json!({ "protocolVersion": requested }));
+    #[tokio::test]
+    async fn initialize_agrees_on_a_supported_version_and_offers_the_latest_otherwise() {
+        let db = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/unused")
+            .unwrap();
+        let app = crate::env::App::for_tests(db);
+        let env = app.env(None);
+        let agreed = |requested: Value| initialize(&env, &json!({ "protocolVersion": requested }));
 
         for version in LEGACY_VERSIONS {
             assert_eq!(agreed(json!(version))["protocolVersion"], version);

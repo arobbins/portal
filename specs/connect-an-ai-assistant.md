@@ -69,7 +69,8 @@ on. They can see and disconnect connected assistants at any time.
   never shown on any page, and work only on `/mcp` (never `/api/v1`) with the granted
   scopes (server-tested for expiry).
 - R10 The Developer tab has a **Connected apps** card (`#connected-apps`) listing each
-  connection: name, return host, granted scopes (labels), connected date and last used;
+  connection: name, return host, granted scopes (labels), connected date and last used,
+  and a **View activity** link to what it did (recent-activity R10);
   with none, "No apps connected." Each row's **Disconnect app** opens a modal "Disconnect
   app" whose **Disconnect app** button ends it at once. `/oauth/revoke` (200, with either the access or the refresh token) ends it too. Connecting the same client again updates that connection's
   scopes rather than adding a second, and revokes every token from earlier approvals (using one then is like an unknown
@@ -167,6 +168,8 @@ unless a scenario says otherwise.
   then that connection ends. (covers R10)
 
 ## Changes
+- 2026-12-08: each connection's row links **View activity** (recent-activity R10); its
+  events carry the connection's public id. User's decision; made directly.
 - 2026-12-07: approved the registration, loopback and resource changes; S12 uses
   another path.
 - 2026-12-07: registration accepts clients that offer `"none"`, loopback redirects match
