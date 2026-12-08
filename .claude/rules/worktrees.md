@@ -1,0 +1,45 @@
+---
+paths:
+  - "scripts/land.py"
+  - "scripts/land_test.py"
+  - "scripts/worktree-setup.sh"
+  - "scripts/worktree_fixture.py"
+  - "scripts/worktree_guard_test.py"
+  - ".claude/hooks/worktree-guard.sh"
+  - ".claude/hooks/worktree-ready.sh"
+  - ".claude/hooks/session-context.sh"
+---
+
+# Parallel sessions and worktrees
+
+- Every change happens in a git worktree under `.claude/worktrees/`. The main
+  checkout only receives landed work and runs `topcoat dev` on :3000.
+  `worktree-guard.sh` (PreToolUse) blocks Claude's Write/Edit there (ignored
+  files excepted), git writes, formatters and `sqlx-prepare`. In a worktree
+  it blocks `topcoat dev`, sqlx against `.env`'s dev database and pushing to
+  `main` by hand. `CLAUDE_ALLOW_MAIN_EDITS=1 claude` turns it off for a
+  session (the user's call, never Claude's).
+- A session starts anywhere (`claude` in a new tab) and calls `EnterWorktree`
+  before its first change. `worktree-ready.sh` (PostToolUse) then runs
+  `scripts/worktree-setup.sh`: it clones the main checkout's build cache
+  (APFS, about 40 s), relinks `e2e/node_modules`, creates the compile
+  database and prints the worktree's database and e2e port. `claude -w
+  <name>` sessions get the same from `session-context.sh`.
+- Hooks find the session's checkout from their input's `cwd`:
+  `CLAUDE_PROJECT_DIR` stays the main checkout after `EnterWorktree`.
+- `scripts/land.py` (the `commit` skill) lands one session at a time: it
+  takes `<git common dir>/land.lock` (a waiting session says who holds it),
+  fetches, and if `origin/main` moved, rebases with `--rebase-merges` (a
+  conflict aborts and lands nothing) and reruns `check-summary.sh
+  --changed` with `CHANGED_SINCE=origin/main`, so the branch's committed
+  files count. Then it pushes `HEAD:main` and fast-forwards the main
+  checkout, or says why it couldn't. `--skip-check` is for docs or config only.
+- After landing, the worktree can take the next task (land rebases again) or
+  go: `ExitWorktree` with `remove`, or the prompt at session exit.
+  `scripts/scratch-databases.sh drop` removes databases whose worktree is gone.
+- Claude Code refuses git commands aimed outside the session's worktree,
+  subagents included. Review uncommitted main-checkout changes from a
+  session that hasn't entered a worktree.
+- CPU: each worktree compiles in its own `target/`, and its e2e run uses 25%
+  of the cores. Two or three worktrees building at once is comfortable;
+  spec builders stay at two.

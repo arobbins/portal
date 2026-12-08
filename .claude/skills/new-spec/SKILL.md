@@ -35,11 +35,11 @@ those go straight to the usual skills.
 
 ## UI-only path
 
-Built on `main` by the main session, with no worktree, builder or `unbuilt:` line; the
+Built by the main session in its own worktree, with no builder or `unbuilt:` line; the
 spec is brought up to date once the UI works, so it stays the record.
 
 1. Interview as in steps 2–3, scaled to the change; the user's answers are the decisions.
-2. Build on `main` with the matching skills, test first where a server rule changes, and
+2. Build in the session's worktree with the matching skills, test first where a server rule changes, and
    `verify` each unit. If it turns out to need anything the UI-only definition excludes,
    stop and switch to the full path (spec first).
 3. Update the spec to match what was built: rules, every fixed label and state (step 4's
@@ -179,7 +179,7 @@ Options: build with them (recommended), or change some (the user says which).
 **Small change** (wording or display of an approved spec: labels, formats, layout of
 something already built; no new rule, state, limit, channel or security impact): the
 interview, spec edit, scenarios and approval stay the same, but skip the builder and
-reviewer. The main session makes the change on `main` itself, test first, with the
+reviewer. The main session makes the change in its own worktree, test first, with the
 matching skills, runs `verify` and `check --changed` plus the spec's scenarios, then
 reports with screenshots and commits only when asked. If it grows past that, stop and
 use the full steps below.
@@ -188,9 +188,8 @@ use the full steps below.
 
 All in this window; give the user a one-line milestone as each step finishes.
 
-1. Worktrees start from `origin/main`, not the local branch. Fast-forward `main` to the
-   current branch and push it (`git push origin main`); the user authorised this, but
-   only as a fast-forward: if `origin/main` has commits the branch lacks, stop and ask. Then spawn the `spec-builder` agent with
+1. Worktrees start from `origin/main`, not the local branch. Land the approval commit
+   first (`scripts/land.py`; the user authorised this). Then spawn the `spec-builder` agent with
    `isolation: "worktree"` and the spec path; it first checks the approval commit is there. It works
    in its own git worktree (own e2e port, test database and compile database from
    `scripts/worktree-database.sh`, so its migrations never reach the shared dev
@@ -210,7 +209,7 @@ All in this window; give the user a one-line milestone as each step finishes.
    Must-fix findings or a red check go back to the builder (`SendMessage`); then review
    and check again.
 4. Merge when everything is green: scenarios and full `check` pass and the review has no
-   must-fix. The user authorised this. Merge locally into their current branch with
+   must-fix. The user authorised this. Merge into this session's worktree branch with
    `git merge --no-ff --no-commit <branch>`, delete the spec's `unbuilt:` line, then
    `git commit -m "Merge <capability>"` (one merge commit, so `git revert -m 1 <sha>`
    backs out the build and its scenarios stop running again), then remove the worktree (`git worktree
@@ -218,9 +217,10 @@ All in this window; give the user a one-line milestone as each step finishes.
    first, never `--force` blindly: uncommitted `.sqlx/` files go back to the builder) and
    branch, drop its databases (`scripts/scratch-databases.sh drop`: every scratch
    database whose worktree is gone)
-   and run `sqlx migrate run` if it added a migration. If the branch isn't based on the current
-   HEAD, rerun `check` on the merged result and revert if it's red. Never push.
+   If the branch isn't based on the current HEAD, rerun `check` on the merged result and
+   revert if it's red. Then land it (`scripts/land.py`; `--rebase-merges` keeps the merge
+   commit); the dev server applies a new migration when it restarts with the landed code.
    Should-fix findings become a follow-up the user decides on; they don't block.
-5. Take screenshots from the main checkout (`cd e2e && npm run screenshot`) and report:
+5. Take screenshots from this worktree (`cd e2e && npm run screenshot`) and report:
    the merge commit, how to revert it, the screenshots, should-fix follow-ups, and any
    wording you filled in. The user judges the live result on the dev server.

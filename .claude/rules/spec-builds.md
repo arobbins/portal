@@ -16,10 +16,11 @@ paths:
   scenario writer and explorer out of past sessions); `convention-reviewer` checks its
   branch against the spec. The main session doesn't build specs, except
   small display or wording changes to an approved spec (`new-spec`, After
-  approval), which it makes on `main` and checks with `check --changed`. When the
-  scenarios, the full `check` and the review are green, it merges the branch
-  locally with `--no-ff` (revert with `git revert -m 1`). It pushes only
-  `main`, and only as a fast-forward, so builder worktrees start current.
+  approval), which it makes in its own worktree and checks with `check --changed`.
+  When the scenarios, the full `check` and the review are green, it merges the
+  branch into its worktree branch with `--no-ff` (revert with `git revert -m
+  1`) and lands it with `scripts/land.py`, which pushes `main` only as a
+  fast-forward, so builder worktrees start current.
   Commit messages are one terse line.
 - **Done** = scenarios and the full `check` pass, a fresh `convention-reviewer`
   finds no must-fix, the branch is merged, and the user has seen screenshots

@@ -2,7 +2,9 @@
 set -uo pipefail
 
 input=$(cat)
+cwd=$(jq -r '.cwd // empty' <<<"$input")
 root="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+root=$(git -C "${cwd:-$root}" rev-parse --show-toplevel 2>/dev/null || printf '%s' "$root")
 tool=$(jq -r '.tool_name // empty' <<<"$input")
 
 block() {

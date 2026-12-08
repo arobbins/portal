@@ -91,9 +91,31 @@
             "onFailure": "block"
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/worktree-guard.sh",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
       }
     ],
     "PostToolUse": [
+      {
+        "matcher": "EnterWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/worktree-ready.sh",
+            "timeout": 180,
+            "statusMessage": "Setting up the worktree (build cache, databases)"
+          }
+        ]
+      },
       {
         "matcher": "Write|Edit",
         "hooks": [

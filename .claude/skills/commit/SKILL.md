@@ -5,9 +5,10 @@ description: Commit a change that is green, push it, and watch CI until it finis
 
 # Commit, push, watch CI
 
-The user works alone, straight on `main`. Saying "commit" (or yes to "commit
-this?") authorizes every step below for this change, push included. Ask
-before committing only when something in step 1 or 2 is off.
+Each session works in its own worktree (`worktrees.md`); this skill lands
+its commits on `main`. Saying "commit" (or yes to "commit this?") authorizes
+every step below for this change, landing included. Ask before committing
+only when something in step 1 or 2 is off.
 
 ## 1. Confirm it's green
 
@@ -41,15 +42,18 @@ before committing only when something in step 1 or 2 is off.
   never `--no-verify`, never `--amend` something already pushed.
 - One logical change per commit; split unrelated work into two.
 
-## 4. Push
+## 4. Land
 
-- On `main`: `git push origin main`.
-- On a feature branch: `git push -u origin <branch>`. When the user says the
-  feature is done: `git switch main && git merge --ff-only <branch> && git
-  push origin main && git branch -d <branch> && git push origin --delete
-  <branch>`. Not fast-forwardable → `git rebase main` on the branch first
-  (only if it was never shared), re-run step 1.
-- Rejected because origin moved → `git pull --rebase origin main`, re-run
+- In a worktree: `scripts/land.py`, in the background (it may wait for
+  another session's landing). If `main` moved it rebases and reruns `check
+  --changed`, then pushes to `main`, fast-forwards the main checkout and
+  prints the landed sha. Docs or config only → `--skip-check`. A conflict or
+  a red recheck lands nothing: fix it in the worktree, commit, land again.
+  Never push to `main` by hand.
+- Multi-day work: `git push -u origin <branch>` keeps it on GitHub; land it
+  when the user says it's done.
+- In the main checkout (only when the user turned the guard off):
+  `git push origin main`; rejected → `git pull --rebase origin main`, re-run
   `check --changed`, push. Never force-push.
 
 ## 5. Watch CI

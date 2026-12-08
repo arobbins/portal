@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 import sys
@@ -98,12 +99,16 @@ def scenario_for(path):
     return None
 
 
-def changed_files():
-    tracked = subprocess.run(["git", "diff", "--name-only", "HEAD"], cwd=ROOT,
-                             capture_output=True, text=True, check=True).stdout.split()
-    untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT,
-                               capture_output=True, text=True, check=True).stdout.split()
-    return tracked + untracked
+def git_files(root, *args):
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.split()
+
+
+def changed_files(root=ROOT):
+    since = os.environ.get("CHANGED_SINCE")
+    committed = git_files(root, "diff", "--name-only", f"{since}...HEAD") if since else []
+    tracked = git_files(root, "diff", "--name-only", "HEAD")
+    untracked = git_files(root, "ls-files", "--others", "--exclude-standard")
+    return list(dict.fromkeys(committed + tracked + untracked))
 
 
 def is_ignored(path):

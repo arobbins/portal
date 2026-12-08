@@ -2,7 +2,9 @@
 set -uo pipefail
 
 input=$(cat)
-cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+cwd=$(jq -r '.cwd // empty' <<<"$input")
+cd "${cwd:-${CLAUDE_PROJECT_DIR:-.}}" || exit 0
+cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 0
 
 pgrep -x cargo-mutants >/dev/null 2>&1 && exit 0
 

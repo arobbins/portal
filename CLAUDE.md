@@ -12,6 +12,11 @@ rather than grow one (`check_conventions.py` enforces it).
 
 ## How to work
 
+Claude never changes the main checkout (a hook blocks it), so parallel
+sessions can't collide: read and answer anywhere, but call `EnterWorktree`
+with a short task name before the first change. Setup is automatic
+(`worktrees.md`); `:3000` serves only landed work.
+
 1. **Test first.** Write the failing test (Rust next to the action, or a
    Playwright spec) and watch it fail for the right reason. Skip only for
    pure styling, and say so. A behaviour change with consequences elsewhere,
@@ -26,8 +31,8 @@ rather than grow one (`check_conventions.py` enforces it).
 5. **Done** = `check --changed` passes (no flag for infrastructure or
    security work; CI runs the full set after push) and
    `convention-reviewer` has no must-fix.
-   Commit small, on `main` (a branch only for multi-day work), only when
-   asked; "commit" means the `commit` skill: stage, commit, push, watch CI.
+   Commit small, only when asked; "commit" means the `commit` skill:
+   stage, commit, land on `main` (`scripts/land.py`), watch CI.
 
 ## Architecture
 
@@ -70,7 +75,7 @@ rather than grow one (`check_conventions.py` enforces it).
 
 ## Commands
 
-- Run: `topcoat dev` (:3000). E2E: `cd e2e && npm test` (:3100, own DB).
+- Run: `topcoat dev` (:3000, main checkout only). E2E: `cd e2e && npm test` (:3100, own DB).
 - rtk leaves `cargo test`, Playwright and `git diff` unfiltered (its
   `exclude_commands`), so run them plainly; never add `rtk proxy`.
 - Dev database (read-only, secret columns hidden): `scripts/sql.sh "SELECT …"`.

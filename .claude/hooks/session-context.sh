@@ -9,33 +9,62 @@ with_timeout() {
 
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
 changed=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+in_worktree=0
+[[ "$(git rev-parse --absolute-git-dir 2>/dev/null)" == "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" ]] || in_worktree=1
+
+worktrees() {
+  local path name ahead dirty list=()
+  while read -r path; do
+    [[ "$path" == */.claude/worktrees/* && -d "$path" ]] || continue
+    name=${path##*/}
+    ahead=$(git -C "$path" rev-list --count origin/main..HEAD 2>/dev/null || echo "?")
+    dirty=$(git -C "$path" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    if [[ "$ahead" == 0 && "$dirty" == 0 ]]; then
+      list+=("$name (nothing to land)")
+    else
+      list+=("$name ($ahead commit(s) to land, $dirty uncommitted file(s))")
+    fi
+  done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
+  [[ ${#list[@]} -eq 0 ]] || printf -- '- Worktrees (other sessions may be working in them): %s\n' "$(printf '%s; ' "${list[@]}" | sed 's/; $//')"
+}
+
 echo "Project status at session start:"
 echo "- Git: branch $branch, $changed changed file(s)"
 
-migrations=$(with_timeout 8 sqlx migrate info 2>&1)
-if [[ $? -eq 0 ]]; then
-  pending=$(grep -c '/pending' <<<"$migrations")
-  if [[ "$pending" -gt 0 ]]; then
-    echo "- Dev database: reachable, $pending pending migration(s) — run \`sqlx migrate run\` before building:"
-    grep '/pending' <<<"$migrations" | sed 's/^/    /'
+if [[ $in_worktree == 1 ]]; then
+  with_timeout 120 scripts/worktree-setup.sh
+else
+  echo "- Checkout: the main checkout. Read and answer here; before the first change, call EnterWorktree with a short task name (Claude's edits and git writes here are blocked, so parallel sessions never collide)."
+  worktrees
+fi
+
+main_checkout_services() {
+  migrations=$(with_timeout 8 sqlx migrate info 2>&1)
+  if [[ $? -eq 0 ]]; then
+    pending=$(grep -c '/pending' <<<"$migrations")
+    if [[ "$pending" -gt 0 ]]; then
+      echo "- Dev database: reachable, $pending pending migration(s) — run \`sqlx migrate run\` before building:"
+      grep '/pending' <<<"$migrations" | sed 's/^/    /'
+    else
+      echo "- Dev database: reachable, all migrations applied"
+    fi
   else
-    echo "- Dev database: reachable, all migrations applied"
+    echo "- Dev database: NOT reachable (sqlx migrate info failed). Builds still work with SQLX_OFFLINE=true (uses .sqlx/), but new or changed queries need Postgres; ask the user to start it."
   fi
-else
-  echo "- Dev database: NOT reachable (sqlx migrate info failed). Builds still work with SQLX_OFFLINE=true (uses .sqlx/), but new or changed queries need Postgres; ask the user to start it."
-fi
 
-scratch=$(with_timeout 15 scripts/scratch-databases.sh list 2>/dev/null)
-if [[ $? -eq 0 && -n "$scratch" && "$scratch" != "No scratch databases." ]]; then
-  count=$(wc -l <<<"$scratch" | tr -d ' ')
-  echo "- Scratch databases left over: $count (\`scripts/scratch-databases.sh\` lists them, \`scripts/scratch-databases.sh drop\` removes them)"
-fi
+  scratch=$(with_timeout 15 scripts/scratch-databases.sh list 2>/dev/null)
+  if [[ $? -eq 0 && -n "$scratch" && "$scratch" != "No scratch databases." ]]; then
+    count=$(wc -l <<<"$scratch" | tr -d ' ')
+    echo "- Scratch databases left over: $count (\`scripts/scratch-databases.sh\` lists them, \`scripts/scratch-databases.sh drop\` removes them)"
+  fi
 
-if lsof -nP -iTCP:3000 -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "- topcoat dev: something is listening on :3000 (don't start a second server; use http://localhost:3000)"
-else
-  echo "- topcoat dev: nothing on :3000 (start it with \`topcoat dev\` if you need the app running)"
-fi
+  if lsof -nP -iTCP:3000 -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "- topcoat dev: something is listening on :3000 (don't start a second server; use http://localhost:3000)"
+  else
+    echo "- topcoat dev: nothing on :3000 (start it with \`topcoat dev\` if you need the app running)"
+  fi
+}
+[[ $in_worktree == 1 ]] || main_checkout_services
 
 ci_line() {
   with_timeout 5 gh run list --workflow check.yml --limit 1 "$@" \
