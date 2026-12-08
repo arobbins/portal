@@ -294,7 +294,17 @@ def npm_outdated():
     data = json.loads(result.stdout or "{}")
     if "error" in data:
         raise RuntimeError(data["error"].get("summary", "npm error"))
-    return fact([f"{name} {info.get('current')} -> {info.get('latest')}" for name, info in sorted(data.items())], source)
+    behind = [
+        f"{name} {info.get('current')} -> {info.get('latest')}"
+        for name, info in sorted(data.items())
+        if release(info.get("current")) <= release(info.get("latest"))
+    ]
+    return fact(behind, source)
+
+
+def release(version):
+    base = (version or "").split("-")[0]
+    return tuple(int(part) for part in base.split(".") if part.isdigit())
 
 
 def dependencies():
