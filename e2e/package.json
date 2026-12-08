@@ -13,7 +13,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.11"
   }
 }
