@@ -5,7 +5,7 @@ description: Add something the app can do as one shared action that the UI, the 
 
 # New action
 
-Every feature ships to the UI and the API together. Read `.claude/rules/api.md` first.
+Every feature ships to the UI and the API together. Read `.claude/rules/api.md` and `.claude/rules/action-types.md` first.
 Reference implementations: `src/profile/actions.rs` (scoped, has an API route),
 `src/api_tokens/actions.rs` and `src/passkeys/actions.rs` (browser-only),
 `src/auth/actions.rs` (public actions that run before sign-in).

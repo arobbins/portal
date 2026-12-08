@@ -37,18 +37,6 @@ paths:
   and emails the account. Deny (`deny_app`) deletes the request and
   returns `access_denied`; Deny is its own form so the passkey re-auth
   script never intercepts it.
-- Secrets (`secrets.rs`): `wsc_` codes (10 min, single use: consumed with
-  `DELETE … RETURNING` before any check; the exchange must repeat the
-  stored `redirect_uri`), `wsa_` access tokens (1 hour),
-  `wsr_` refresh tokens (30 idle days), all checksummed like `wsk_` and
-  stored only as SHA-256 hashes in `oauth_tokens`. Each exchange or refresh
-  is one transaction. Approving again deletes the connection's tokens and
-  unused codes. A refresh replaces both (refused, unchanged, while the account is disabled;
-  a code exchange for a disabled account spends the code, `invalid_grant`);
-  a replaced refresh token used again ends the connection
-  (`end_connection`, `app_disconnected` with channel `app`). `/oauth/revoke`
-  (either token, own client only) ends it too. The token endpoint allows 60
-  requests per minute per client and IP; errors are `{error, error_description}`.
 - `/mcp` without a token answers `initialize`, `ping`, `tools/list` (only
   tools with `run_public`) and public tools; anything else is 401 with
   `WWW-Authenticate: Bearer resource_metadata="…"`. A `wsa_` token becomes
@@ -56,11 +44,7 @@ paths:
   browser-only permissions, never on `/api/v1`, rejected for disabled
   accounts. Its events store channel `app` and the app's label in
   `detail.app`, shown as "By Claude (claude.ai)".
-- A password reset, Sign out other devices and an admin's sign out
-  everywhere and a password change delete every connection;
-  deleting the account cascades. `oauth/export.rs` exports
-  `oauth_connections` as `connected_apps.csv` (no tokens); `oauth_requests`
-  stays in the data export's `LEFT_OUT`.
+- Codes, tokens and how a connection ends: `oauth-tokens.md`.
 - Tests: `oauth/*/tests.rs` (helpers in `oauth/testing.rs`),
   `server/oauth_tests.rs` (headers, metadata, anonymous MCP); e2e helpers
   `e2e/support/oauth.ts` and `loopback.ts`.
