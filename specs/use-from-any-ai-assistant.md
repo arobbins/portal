@@ -1,7 +1,6 @@
 ---
 status: approved
 capability: Use the app from any AI assistant
-unbuilt: S1, S2, S3, S4, S6, S7, S8, S9
 ---
 
 # Use the app from any AI assistant

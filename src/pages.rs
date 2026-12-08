@@ -1,7 +1,9 @@
 pub mod about;
+pub mod ai_assistants;
 pub mod api_docs;
 pub mod home;
 pub mod llms_txt;
 pub mod not_found;
+pub mod skill_md;
 pub mod styleguide;
 pub mod webtransport;

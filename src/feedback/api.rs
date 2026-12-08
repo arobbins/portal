@@ -1,5 +1,5 @@
 use crate::action::{ActionResult, Caller};
-use crate::api::action::ApiAction;
+use crate::api::action::{ApiAction, Effect};
 use crate::api::catalog::HttpMethod;
 use crate::api::registry::FEEDBACK_TOOL_ID;
 use crate::env::Env;
@@ -18,6 +18,7 @@ impl ApiAction for SendFeedbackAction {
     const SUMMARY: &'static str = "Send feedback about the API";
     const DESCRIPTION: &'static str = "Tells the people who run this API what got in your way: a confusing doc, an unexpected error, a wrong schema or a missing capability. They read every message and use it to fix the API and its docs. Anything that looks like a token is removed before it's stored, and the feedback is recorded in the account's activity log.";
     const PERMISSION: Permission = Permission::SendApiFeedback;
+    const EFFECT: Effect = Effect::Creates;
 
     type Input = SendApiFeedback;
     type Output = FeedbackReceipt;

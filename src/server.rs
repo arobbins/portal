@@ -6,6 +6,10 @@
 )]
 
 mod cleanup;
+#[cfg(test)]
+mod mcp_client_tests;
+#[cfg(test)]
+mod mcp_tests;
 pub mod migrations;
 #[cfg(test)]
 mod oauth_tests;
@@ -13,6 +17,8 @@ mod request_log;
 pub mod router;
 mod security_headers;
 mod shutdown;
+#[cfg(test)]
+mod skill_tests;
 #[cfg(test)]
 mod tests;
 pub mod tools;

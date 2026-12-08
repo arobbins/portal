@@ -83,6 +83,37 @@ async fn a_code_works_once_with_the_right_verifier_and_resource(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn exchanges_and_refreshes_without_a_resource_are_for_this_apps_mcp_url(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("no-resource@example.test", &db).await;
+    let client = test_client(&db).await;
+    let request = start_request(&env, &client, "profile:read").await;
+    let code = approve(&env, &user, &request, &[ApiScope::ProfileRead]).await;
+
+    let exchange = TokenRequest {
+        resource: None,
+        ..code_exchange(&env, &client, &code)
+    };
+    let tokens = issue_tokens(&env, &exchange).await.unwrap().unwrap();
+    let refresh = TokenRequest {
+        resource: None,
+        ..refresh_request(&env, &client, &tokens.refresh_token)
+    };
+    let refreshed = issue_tokens(&env, &refresh).await.unwrap().unwrap();
+
+    assert!(app_still_works(&app, &refreshed).await);
+    let elsewhere = TokenRequest {
+        resource: Some("https://elsewhere.test/mcp".to_string()),
+        ..refresh_request(&env, &client, &refreshed.refresh_token)
+    };
+    assert_eq!(
+        issue_tokens(&env, &elsewhere).await.unwrap().err(),
+        Some(TokenProblem::InvalidGrant)
+    );
+}
+
+#[sqlx::test]
 async fn a_code_approved_before_the_account_was_disabled_issues_nothing(db: PgPool) {
     let app = App::for_tests(db.clone());
     let env = app.env(None);
@@ -533,10 +564,6 @@ async fn a_token_request_missing_a_required_field_is_an_invalid_request(db: PgPo
     let incomplete = [
         TokenRequest {
             client_id: None,
-            ..code_exchange(&env, &client, "wsc_unused")
-        },
-        TokenRequest {
-            resource: None,
             ..code_exchange(&env, &client, "wsc_unused")
         },
         TokenRequest {

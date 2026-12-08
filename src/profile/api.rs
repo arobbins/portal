@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 
 use crate::action::{ActionResult, Caller};
-use crate::api::action::{ApiAction, NoInput};
+use crate::api::action::{ApiAction, Effect, NoInput};
 use crate::api::catalog::HttpMethod;
 use crate::env::Env;
 use crate::permission::Permission;
@@ -19,6 +19,7 @@ impl ApiAction for GetProfileAction {
     const DESCRIPTION: &'static str =
         "Returns the name and email of the account the token belongs to.";
     const PERMISSION: Permission = Permission::ViewProfile;
+    const EFFECT: Effect = Effect::Reads;
 
     type Input = NoInput;
     type Output = ProfileView;
@@ -51,6 +52,7 @@ impl ApiAction for UpdateProfileAction {
     const SUMMARY: &'static str = "Update your profile";
     const DESCRIPTION: &'static str = "Changes the account's display name and returns the updated profile. The change appears in the app straight away and is recorded in the account's activity log.";
     const PERMISSION: Permission = Permission::EditProfile;
+    const EFFECT: Effect = Effect::Sets;
 
     type Input = UpdateProfile;
     type Output = ProfileView;

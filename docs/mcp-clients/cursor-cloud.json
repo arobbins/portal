@@ -1,0 +1,21 @@
+{
+  "client": "Cursor (cloud agents)",
+  "recorded": "2026-12-07",
+  "source": "Cursor MCP docs (read 2026-12-07)",
+  "registration": {
+    "kind": "dynamic",
+    "request": {
+      "client_name": "Cursor",
+      "redirect_uris": ["https://www.cursor.com/agents/mcp/oauth/callback"],
+      "grant_types": ["authorization_code", "refresh_token"],
+      "response_types": ["code"],
+      "token_endpoint_auth_method": "none"
+    }
+  },
+  "redirect_uri": "https://www.cursor.com/agents/mcp/oauth/callback",
+  "sends_resource": false,
+  "scopes": "protected_resource_metadata",
+  "adds_offline_access": false,
+  "protocol_version": "2025-06-18",
+  "unconfirmed": ["client_name", "sends_resource", "scopes", "adds_offline_access", "protocol_version"]
+}

@@ -1,0 +1,7 @@
+# Known MCP conformance failures for protocol 2025-03-26, run by
+# e2e/tests/mcp-conformance.spec.ts with @modelcontextprotocol/conformance
+# (the exact version pinned in e2e/package.json) and --suite all.
+# Most scenarios call fixture tools (test_*), prompts, resources, completion
+# or logging that only the suite's reference server has; this server offers
+# tools only. A new failure, or an entry that starts passing, fails the run.
+server: []

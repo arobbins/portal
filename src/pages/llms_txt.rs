@@ -15,8 +15,10 @@ use crate::api::v1::docs::openapi_document;
 use crate::billing::api::GetBillingAction;
 use crate::entitlement::Feature;
 use crate::feedback::api::SendFeedbackAction;
-use crate::mcp::{PROTOCOL_VERSION, mcp_endpoint};
+use crate::mcp::{LEGACY_VERSIONS, MODERN_VERSION, mcp_endpoint};
+use crate::pages::ai_assistants::{HEADING as ASSISTANTS_HEADING, ai_assistants_page};
 use crate::pages::api_docs::api_docs_page;
+use crate::pages::skill_md::skill_md;
 use crate::site::SITE_NAME;
 use crate::web::app;
 
@@ -40,6 +42,8 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
     let openapi = app(cx).url(&href!(openapi_document).resolve(cx));
     let docs = app(cx).url(&href!(api_docs_page).resolve(cx));
     let tokens = app(cx).url(&AccountSection::ApiTokens.path());
+    let assistants = app(cx).url(&href!(ai_assistants_page).resolve(cx));
+    let skill = app(cx).url(&href!(skill_md).resolve(cx));
     let mcp = app(cx).url(&href!(mcp_endpoint).resolve(cx));
     let endpoints = endpoint_lines();
     let feedback_method = SendFeedbackAction::METHOD.as_str();
@@ -52,7 +56,10 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
          > {TITLE}: a JSON API for acting on a user's account with a personal API token.\n\n\
          - [OpenAPI document]({openapi}): every endpoint, schema, scope and error code\n\
          - [API reference]({docs}): the same, for people\n\
-         - [Create a token]({tokens}): tokens are created by the account owner in the app\n\n\
+         - [Create a token]({tokens}): tokens are created by the account owner in the app\n\
+         - [{ASSISTANTS_HEADING}]({assistants}): connect Claude, ChatGPT, coding agents and other \
+         MCP clients by signing in\n\
+         - [SKILL.md]({skill}): instructions an agent reads to set itself up\n\n\
          ## Using the API\n\n\
          Send `Authorization: Bearer <token>`. Errors are `application/problem+json` with a \
          stable `code`, a `detail` that says how to fix the request and, for field problems, \
@@ -76,10 +83,14 @@ fn mcp_and_plans(mcp: &str) -> String {
         .iter()
         .map(|feature| format!("`{}`", feature.key()))
         .collect();
+    let legacy = LEGACY_VERSIONS
+        .map(|version| format!("`{version}`"))
+        .join(", ");
     format!(
         "## MCP\n\n\
          The same actions are MCP tools at `{mcp}` (Streamable HTTP, JSON-RPC 2.0, \
-         protocol `{PROTOCOL_VERSION}`). Create a token with \"Used by: AI assistants (MCP)\" \
+         protocol `{MODERN_VERSION}` without `initialize`, or {legacy} after `initialize`). \
+         Create a token with \"Used by: AI assistants (MCP)\" \
          and send it as a Bearer token; `tools/list` shows only the tools the token's scopes allow. \
          An app connected by signing in needs an account whose plan includes connected apps: \
          otherwise its tool calls return `isError` with code `{upgrade}` until the account \

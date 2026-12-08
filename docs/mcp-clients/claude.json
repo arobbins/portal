@@ -1,0 +1,21 @@
+{
+  "client": "Claude (claude.ai and Desktop)",
+  "recorded": "2026-12-07",
+  "source": "Anthropic's remote MCP connector docs (read 2026-12-07); its metadata document URL isn't published, so it registers by POST /oauth/register",
+  "registration": {
+    "kind": "dynamic",
+    "request": {
+      "client_name": "Claude",
+      "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],
+      "grant_types": ["authorization_code", "refresh_token"],
+      "response_types": ["code"],
+      "token_endpoint_auth_method": "none"
+    }
+  },
+  "redirect_uri": "https://claude.ai/api/mcp/auth_callback",
+  "sends_resource": true,
+  "scopes": "protected_resource_metadata",
+  "adds_offline_access": true,
+  "protocol_version": "2025-06-18",
+  "unconfirmed": ["protocol_version"]
+}

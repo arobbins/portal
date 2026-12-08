@@ -9,14 +9,22 @@ use crate::billing::testing::{SubscriptionStatus, subscribe};
 use crate::env::{App, Env};
 use crate::oauth::actions::{ConnectApp, connect_app};
 use crate::oauth::authorize::{AuthorizeParams, Started, mcp_resource, start_authorization};
+use crate::oauth::client::remember_document;
 use crate::oauth::grant::{TokenRequest, TokenResponse, challenge_of, issue_tokens};
+use crate::oauth::metadata_document::parse_document;
 use crate::oauth::queries::{NewClient, query_insert_client};
 use crate::secret::PublicIdKind;
 use crate::user::model::User;
 use crate::user::testing::TEST_PASSWORD;
 
 pub const REDIRECT_URI: &str = "https://claude.ai/api/mcp/auth_callback";
+pub const CHATGPT_PROFILE: &str = include_str!("../../docs/mcp-clients/chatgpt.json");
 pub const VERIFIER: &str = "a-test-code-verifier-that-is-long-enough-for-pkce-0123";
+
+pub fn chatgpt_metadata_document() -> serde_json::Value {
+    let profile: serde_json::Value = serde_json::from_str(CHATGPT_PROFILE).unwrap();
+    profile["registration"]["document"].clone()
+}
 
 pub async fn test_client(db: &PgPool) -> String {
     named_client("Claude", db).await
@@ -66,12 +74,19 @@ pub async fn pro_caller(env: &Env<'_>, user: &Arc<User>) -> Caller {
     Caller::browser(user.clone()).with_features(features)
 }
 
-pub async fn approve(
+pub async fn register_by_document(env: &Env<'_>, document: &serde_json::Value) -> String {
+    let client_id = document["client_id"].as_str().unwrap();
+    let checked = parse_document(client_id, document.to_string().as_bytes()).unwrap();
+    remember_document(env, client_id, &checked).await.unwrap();
+    client_id.to_string()
+}
+
+pub async fn approve_redirect(
     env: &Env<'_>,
     user: &Arc<User>,
     request: &str,
     scopes: &[ApiScope],
-) -> String {
+) -> url::Url {
     let input = ConnectApp {
         request: request.to_string(),
         scopes: scopes.to_vec(),
@@ -82,7 +97,16 @@ pub async fn approve(
         .await
         .unwrap()
         .unwrap();
-    let url = url::Url::parse(&redirect).unwrap();
+    url::Url::parse(&redirect).unwrap()
+}
+
+pub async fn approve(
+    env: &Env<'_>,
+    user: &Arc<User>,
+    request: &str,
+    scopes: &[ApiScope],
+) -> String {
+    let url = approve_redirect(env, user, request, scopes).await;
     url.query_pairs()
         .find(|(key, _)| key == "code")
         .map(|(_, code)| code.into_owned())

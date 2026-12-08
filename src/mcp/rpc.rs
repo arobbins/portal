@@ -12,6 +12,8 @@ pub(super) enum RpcError {
     MethodNotFound,
     InvalidParams,
     Internal,
+    HeaderMismatch,
+    UnsupportedProtocolVersion,
 }
 
 impl RpcError {
@@ -21,16 +23,26 @@ impl RpcError {
             Self::MethodNotFound => -32601,
             Self::InvalidParams => -32602,
             Self::Internal => -32603,
+            Self::HeaderMismatch => -32020,
+            Self::UnsupportedProtocolVersion => -32022,
         }
     }
 
     fn status(self) -> StatusCode {
         match self {
-            Self::InvalidRequest => StatusCode::BAD_REQUEST,
+            Self::InvalidRequest | Self::HeaderMismatch | Self::UnsupportedProtocolVersion => {
+                StatusCode::BAD_REQUEST
+            }
             Self::MethodNotFound | Self::InvalidParams => StatusCode::OK,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
+}
+
+pub(super) enum Answer {
+    Result(Value),
+    Error(RpcError, String),
+    SignIn,
 }
 
 pub(super) fn internal_error(id: Value, error: &topcoat::Error) -> McpResponse {
@@ -57,6 +69,20 @@ pub(super) fn rpc_result(id: Value, result: Value) -> McpResponse {
 
 pub(super) fn rpc_error(id: Value, error: RpcError, message: &str) -> McpResponse {
     let body = json!({ "jsonrpc": "2.0", "id": id, "error": { "code": error.code(), "message": message } });
+    json_response(error.status(), &body)
+}
+
+pub(super) fn rpc_error_with_data(
+    id: Value,
+    error: RpcError,
+    message: &str,
+    data: Value,
+) -> McpResponse {
+    let body = json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": error.code(), "message": message, "data": data },
+    });
     json_response(error.status(), &body)
 }
 

@@ -20,6 +20,17 @@ pub fn is_allowed_redirect(uri: &str) -> bool {
     }
 }
 
+pub fn matches_registered(registered: &str, requested: &str) -> bool {
+    if registered == requested {
+        return true;
+    }
+    let (Ok(mut known), Ok(wanted)) = (Url::parse(registered), Url::parse(requested)) else {
+        return false;
+    };
+    let loopback = known.scheme() == "http" && known.host().is_some_and(|host| is_loopback(&host));
+    loopback && known.set_port(wanted.port()).is_ok() && known.as_str() == requested
+}
+
 fn is_loopback(host: &Host<&str>) -> bool {
     match host {
         Host::Domain(name) => name.eq_ignore_ascii_case("localhost"),
@@ -77,6 +88,34 @@ mod tests {
             "a".repeat(MAX_REDIRECT_URI_LENGTH)
         );
         assert!(!is_allowed_redirect(&long));
+    }
+
+    #[test]
+    fn a_loopback_redirect_matches_on_any_port_and_nothing_else_does() {
+        assert!(matches_registered(
+            "http://localhost/callback",
+            "http://localhost:53124/callback"
+        ));
+        assert!(matches_registered(
+            "http://127.0.0.1:33418/",
+            "http://127.0.0.1:40000/"
+        ));
+        assert!(!matches_registered(
+            "http://127.0.0.1:33418/",
+            "http://127.0.0.1:40000"
+        ));
+        assert!(!matches_registered(
+            "http://localhost/callback",
+            "http://127.0.0.1:53124/callback"
+        ));
+        assert!(!matches_registered(
+            "https://claude.ai/cb",
+            "https://claude.ai:8443/cb"
+        ));
+        assert!(!matches_registered(
+            "http://localhost/callback",
+            "http://user@localhost:5000/callback"
+        ));
     }
 
     #[test]

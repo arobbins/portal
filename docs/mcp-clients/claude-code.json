@@ -1,0 +1,22 @@
+{
+  "client": "Claude Code",
+  "recorded": "2026-12-07",
+  "source": "Claude Code MCP docs (read 2026-12-07); metadata document at https://claude.ai/oauth/claude-code-client-metadata",
+  "registration": {
+    "kind": "metadata_document",
+    "document": {
+      "client_id": "https://claude.ai/oauth/claude-code-client-metadata",
+      "client_name": "Claude Code",
+      "redirect_uris": ["http://localhost/callback", "http://127.0.0.1/callback"],
+      "grant_types": ["authorization_code", "refresh_token"],
+      "response_types": ["code"],
+      "token_endpoint_auth_method": "none"
+    }
+  },
+  "redirect_uri": "http://localhost:54212/callback",
+  "sends_resource": false,
+  "scopes": "protected_resource_metadata",
+  "adds_offline_access": false,
+  "protocol_version": "2025-06-18",
+  "unconfirmed": ["client_name", "sends_resource", "scopes", "adds_offline_access", "protocol_version"]
+}

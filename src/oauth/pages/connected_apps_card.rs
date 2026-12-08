@@ -11,6 +11,7 @@ use crate::action::{ForPage, ID_FIELD, require_entitled_browser_caller};
 use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::card::{card, card_body, card_header};
 use crate::components::confirm_dialog::confirm_dialog;
+use crate::components::copy_field::{CopyFieldVariant, copy_field};
 use crate::components::modal::open_modal_button;
 use crate::components::notice::notice;
 use crate::components::property_list::{PropertyTag, property, property_list};
@@ -18,8 +19,9 @@ use crate::components::tone::Tone;
 use crate::entitlement::Feature;
 use crate::oauth::actions::{Connection, list_connected_apps};
 use crate::oauth::app_label;
+use crate::oauth::authorize::mcp_resource;
 use crate::permission::Permission;
-use crate::routes::PRICING_PATH;
+use crate::routes::{AI_ASSISTANTS_PATH, PRICING_PATH};
 use crate::time_zone::Zone;
 use crate::web::env;
 
@@ -66,6 +68,7 @@ pub async fn connected_apps_card(cx: &Cx) -> Result<impl View> {
     let connections = list_connected_apps(&env(cx), &caller).await?.for_page()?;
     let zone = caller.user.zone();
     let paused = caller.lacks_feature_for(Permission::ConnectApps);
+    let address = mcp_resource(&env(cx));
     let rows: Vec<AppRow> = connections
         .iter()
         .map(|connection| AppRow::new(connection, &zone, paused))
@@ -79,6 +82,7 @@ pub async fn connected_apps_card(cx: &Cx) -> Result<impl View> {
                 <p>
                     "AI assistants you connected by signing in. They can use your account within what you allowed until you disconnect them."
                 </p>
+                mcp_address_field(address: &address)
                 if paused {
                     upgrade_notice()
                 }
@@ -100,6 +104,20 @@ pub async fn connected_apps_card(cx: &Cx) -> Result<impl View> {
         for row in &rows {
             disconnect_dialog(row: row)
         }
+    })
+}
+
+#[component]
+async fn mcp_address_field(cx: &Cx, address: &str) -> Result<impl View> {
+    Ok(view! {
+        copy_field(
+            label: "MCP address",
+            id: "mcp-address",
+            value: address,
+            variant: CopyFieldVariant::Text,
+            button_label: Some("Copy address")
+        )
+        <p><a href=(AI_ASSISTANTS_PATH)>"How to connect an assistant"</a></p>
     })
 }
 

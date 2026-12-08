@@ -3,28 +3,45 @@ paths:
   - "src/mcp.rs"
   - "src/mcp/**"
   - "src/server/tools.rs"
+  - "src/server/mcp_tests.rs"
   - "e2e/tests/api-mcp.spec.ts"
+  - "e2e/tests/mcp-conformance.spec.ts"
+  - "e2e/conformance/**"
 ---
 
 # MCP endpoint
 
-`src/mcp.rs` (auth and dispatch) + `src/mcp/rpc.rs` (JSON-RPC responses, `RpcError`), `POST /mcp`:
+`src/mcp.rs` (route, auth, era dispatch), `mcp/legacy.rs`, `mcp/modern.rs`,
+`mcp/tools.rs` (tool list and calls), `mcp/schema.rs`, `mcp/version.rs`,
+`mcp/rpc.rs` (JSON-RPC responses, `RpcError`), `POST /mcp`:
 
-- Streamable HTTP, stateless JSON-RPC 2.0 (`initialize`, `ping`,
-  `tools/list`, `tools/call`; any object without an `id` is a notification
-  and gets 202, whatever else it holds). Every registered
-  `ApiAction` is a tool named after its id (`get_profile`), with its request
-  schema as `inputSchema` and response schema as `outputSchema`.
-- Only tokens issued for `TokenAudience::Mcp` ("Used by: AI assistants" on
-  the Developer tab) and sign-in tokens from connected apps
-  (`connected-apps.md`) work here, and they don't work on `/api/v1`.
-  `tools/list` shows only the tools the token's permissions allow; without
-  a token only public tools (`public_tool`), and other calls get 401 with
-  `resource_metadata`. A paused app (`Denied::UpgradeRequired`) still lists
-  its tools; calling one is an `upgrade_required` tool error.
+- Streamable HTTP, stateless JSON-RPC 2.0; any object without an `id` is a
+  notification and gets 202. An `Origin` that isn't `APP_BASE_URL`'s origin
+  gets 403 (DNS rebinding); no `Origin` (assistants' servers) is served.
+- **Two eras on one endpoint**, chosen by the `MCP-Protocol-Version` header:
+  absent or a legacy version → `legacy.rs` (`initialize` negotiates
+  `LEGACY_VERSIONS`, newest for anything unknown; `ping`, `tools/list`,
+  `tools/call`). `2026-07-28` (or anything newer) → `modern.rs`, checked in
+  order: `Mcp-Method` / `Mcp-Name` (`=?base64?…?=` decoded) equal the body,
+  else 400 `-32020`; `_meta` protocol version missing → 400 `-32602`,
+  different from the header → 400 `-32020`; unsupported → 400 `-32022`
+  with `data.supported`; then `server/discover`, `tools/list`, `tools/call`
+  only (else 404 `-32601`). Modern results carry `resultType: "complete"`;
+  discover and the tool list carry `cacheScope` / `ttlMs`.
+- Every registered `ApiAction` is a tool named after its id
+  (`get_profile`, at most 64 `a-z0-9_`), `title` = its summary,
+  annotations from its required `const EFFECT: Effect` (`Reads`, `Sets`,
+  `Creates`; never destructive or open-world), and self-contained schemas
+  (`schema::self_contained` inlines `$ref`, drops `$defs`; MCP only).
+- Only tokens issued for `TokenAudience::Mcp` and sign-in tokens from
+  connected apps work here. `tools/list` shows only what the token's
+  permissions allow; without a token only public tools, and other calls get
+  401 with `resource_metadata` (both eras). A paused app still lists its
+  tools; calling one is an `upgrade_required` tool error.
 - Tool problems are results with `isError: true` and the problem+json body
-  as text (so the model can read `code` and `detail`); bad arguments and
-  unknown tools are JSON-RPC `-32602` errors. A server error (a tool's
-  outer `Err`, reading the body) is logged and answered with `-32603` and a
-  generic message, status 500 like `/api/v1`'s `internal_error`
-  (`internal_error` in `rpc.rs`), never Topcoat's HTML error page.
+  as text; every structured result is also JSON text. Bad arguments and
+  unknown tools are `-32602`. A server error is logged and answered `-32603`
+  with a generic message, status 500, never Topcoat's HTML error page.
+- Conformance: `e2e/tests/mcp-conformance.spec.ts` runs the official suite
+  per version against `e2e/conformance/<version>.yaml` baselines; see
+  `docs/mcp-clients.md`.

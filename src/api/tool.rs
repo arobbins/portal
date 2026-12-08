@@ -6,7 +6,7 @@ use serde_json::Value;
 use topcoat::{Result, router::content::Json};
 
 use crate::action::{ActionError, ActionProblem, Caller};
-use crate::api::action::{ApiAction, PublicApiAction};
+use crate::api::action::{ApiAction, Effect, PublicApiAction};
 use crate::api::catalog::Endpoint;
 use crate::api::problem::action_failed;
 use crate::api::registry::{endpoint, to_value};
@@ -26,6 +26,7 @@ type PublicRun = for<'a> fn(&'a Env<'a>, Value) -> ToolFuture<'a>;
 pub struct Tool {
     pub endpoint: Endpoint,
     pub permission: Permission,
+    pub effect: Effect,
     pub run: for<'a> fn(&'a Env<'a>, &'a Caller, Value) -> ToolFuture<'a>,
     pub run_public: Option<PublicRun>,
 }
@@ -44,6 +45,7 @@ pub fn tool<A: ApiAction>() -> Tool {
     Tool {
         endpoint: endpoint::<A>(),
         permission: A::PERMISSION,
+        effect: A::EFFECT,
         run: run_tool::<A>,
         run_public: None,
     }

@@ -61,7 +61,7 @@ pub(super) async fn download(client: &reqwest::Client, url: &str, limit: usize) 
     Some(body)
 }
 
-fn parse_document(client_id: &str, bytes: &[u8]) -> Option<CheckedClient> {
+pub(super) fn parse_document(client_id: &str, bytes: &[u8]) -> Option<CheckedClient> {
     let metadata: ClientMetadata = serde_json::from_slice(bytes).ok()?;
     if metadata.client_id.as_deref() != Some(client_id) {
         return None;

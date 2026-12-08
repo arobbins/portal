@@ -7,6 +7,7 @@ use topcoat::{
 
 use crate::layout::page_heading::page_heading;
 use crate::oauth::authorize::CantConnect;
+use crate::routes::AI_ASSISTANTS_PATH;
 
 impl CantConnect {
     pub fn heading(self) -> &'static str {
@@ -33,6 +34,10 @@ impl CantConnect {
         }
     }
 
+    fn links_to_the_guide(self) -> bool {
+        self.status() == StatusCode::BAD_REQUEST
+    }
+
     pub fn status(self) -> StatusCode {
         match self {
             Self::UnregisteredRedirect | Self::UnknownClient | Self::Expired => {
@@ -50,6 +55,13 @@ pub async fn cant_connect(cx: &Cx, reason: CantConnect) -> Result<impl View> {
         <section class="l-contain l-skinny">
             page_heading(text: reason.heading())
             <p class="a-lead">(reason.explanation())</p>
+            if reason.links_to_the_guide() {
+                <p>
+                    <a href=(AI_ASSISTANTS_PATH)>
+                        "See which assistants work and how to connect them"
+                    </a>
+                </p>
+            }
         </section>
     })
 }

@@ -83,6 +83,21 @@ fn the_document_must_name_its_own_url() {
 }
 
 #[test]
+fn chatgpts_published_document_registers_it_as_a_public_client() {
+    let document = crate::oauth::testing::chatgpt_metadata_document();
+    let url = "https://chatgpt.com/oauth/client.json";
+
+    let parsed = parse_document(url, document.to_string().as_bytes()).unwrap();
+
+    assert_eq!(parsed.name, "ChatGPT");
+    assert_eq!(
+        parsed.redirect_uris,
+        vec!["https://chatgpt.com/connector_platform_oauth_redirect"]
+    );
+    assert!(document.to_string().len() <= MAX_DOCUMENT_BYTES);
+}
+
+#[test]
 fn only_https_urls_with_a_domain_and_a_path_are_fetched() {
     assert!(document_url("https://claude.ai/oauth/client.json").is_some());
     for refused in [

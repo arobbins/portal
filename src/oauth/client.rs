@@ -31,7 +31,7 @@ impl ActionProblem for RegistrationProblem {
             .with_status(StatusCode::BAD_REQUEST),
             Self::InvalidMetadata => ProblemSpec::new(
                 "invalid_client_metadata",
-                "Only public clients can register: token_endpoint_auth_method \"none\", grant_types authorization_code and refresh_token, response_types code, and a client_name of at most 100 characters.",
+                "Only public clients can register: offer token_endpoint_auth_method \"none\" (or list it in token_endpoint_auth_methods_supported), and send a client_name of at most 100 characters.",
             )
             .with_status(StatusCode::BAD_REQUEST),
             Self::TooManyRegistrations => ProblemSpec::new(
@@ -54,9 +54,7 @@ pub struct ClientMetadata {
     #[serde(default)]
     pub token_endpoint_auth_method: Option<String>,
     #[serde(default)]
-    pub grant_types: Option<Vec<String>>,
-    #[serde(default)]
-    pub response_types: Option<Vec<String>>,
+    pub token_endpoint_auth_methods_supported: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -83,13 +81,7 @@ pub fn check_metadata(metadata: &ClientMetadata) -> Result<CheckedClient, Regist
     {
         return Err(RegistrationProblem::InvalidRedirectUri);
     }
-    let public = metadata
-        .token_endpoint_auth_method
-        .as_deref()
-        .is_none_or(|method| method == PUBLIC_CLIENT);
-    let grants = only(&metadata.grant_types, &GRANT_TYPES);
-    let responses = only(&metadata.response_types, &RESPONSE_TYPES);
-    if !(public && grants && responses) {
+    if !offers_public_client(metadata) {
         return Err(RegistrationProblem::InvalidMetadata);
     }
     let fallback = return_host(&uris[0]);
@@ -106,10 +98,16 @@ pub fn check_metadata(metadata: &ClientMetadata) -> Result<CheckedClient, Regist
     })
 }
 
-fn only(given: &Option<Vec<String>>, allowed: &[&str]) -> bool {
-    given
-        .as_ref()
-        .is_none_or(|values| values.iter().all(|value| allowed.contains(&value.as_str())))
+fn offers_public_client(metadata: &ClientMetadata) -> bool {
+    let preferred = metadata.token_endpoint_auth_method.as_deref();
+    let supported = metadata.token_endpoint_auth_methods_supported.as_deref();
+    match (preferred, supported) {
+        (None, None) => true,
+        (preferred, supported) => {
+            preferred == Some(PUBLIC_CLIENT)
+                || supported.is_some_and(|methods| methods.iter().any(|m| m == PUBLIC_CLIENT))
+        }
+    }
 }
 
 pub async fn register_client(
@@ -161,6 +159,14 @@ pub async fn find_client(env: &Env<'_>, client_id: &str) -> topcoat::Result<Opti
     let Some(client) = fetch_client_metadata(client_id).await else {
         return Ok(cached);
     };
+    Ok(remember_document(env, client_id, &client).await?)
+}
+
+pub(super) async fn remember_document(
+    env: &Env<'_>,
+    client_id: &str,
+    client: &CheckedClient,
+) -> Result<Option<OAuthClient>, sqlx::Error> {
     let row = NewClient {
         client_id,
         name: &client.name,
@@ -168,7 +174,7 @@ pub async fn find_client(env: &Env<'_>, client_id: &str) -> topcoat::Result<Opti
         fetched_at: Some(env.now()),
     };
     query_insert_client(&row, env.db()).await?;
-    Ok(query_get_client(client_id, env.db()).await?)
+    query_get_client(client_id, env.db()).await
 }
 
 #[cfg(test)]
