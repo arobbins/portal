@@ -1,10 +1,14 @@
 mod assistants;
 
+use axum::http::{
+    HeaderValue,
+    header::{CACHE_CONTROL, VARY},
+};
 use topcoat::{
     Result,
     context::Cx,
     metadata::Metadata,
-    router::{href, page},
+    router::{href, page, response::response_headers},
     view::{View, component, view},
 };
 
@@ -15,7 +19,7 @@ use crate::components::tone::Tone;
 use crate::layout::docs_sidebar::{DocsNavGroup, DocsNavLink, docs_sidebar};
 use crate::layout::page_heading::{PageHeadingVariant, page_heading};
 use crate::pages::api_docs::api_docs_page;
-use crate::pages::skill_md::{NEEDS_PRO, mcp_address, skill_md};
+use crate::pages::skill_md::{CACHED_FOR_AN_HOUR, NEEDS_PRO, mcp_address, skill_md};
 use crate::site::{SITE_NAME, page_title};
 use crate::web::app;
 use assistants::{ASSISTANTS, Assistant};
@@ -51,6 +55,9 @@ fn nav_groups(cx: &Cx) -> Vec<DocsNavGroup> {
 pub async fn ai_assistants_page(cx: &Cx) -> Result<impl View> {
     let address = mcp_address(cx);
     let groups = nav_groups(cx);
+    let headers = response_headers(cx);
+    headers.append(CACHE_CONTROL, HeaderValue::from_static(CACHED_FOR_AN_HOUR));
+    headers.append(VARY, HeaderValue::from_static("Cookie"));
 
     Ok(view! {
         <div class="l-docs p-ai-assistants">

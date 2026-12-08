@@ -7,7 +7,7 @@ use topcoat::{
 
 use super::button::{ButtonVariant, button};
 use super::form::{form_group, form_label};
-use super::label::label as field_label;
+use super::label::LabelSize;
 
 const INPUT_CLASS: &str = "a-form-input a-copy-field__input";
 const COPIED_INPUT_CLASS: &str = "a-form-input a-copy-field__input a-copy-field__input--is-copied";
@@ -37,10 +37,15 @@ pub async fn copy_field(
     let button_label = button_label.unwrap_or("Copy");
 
     if variant == CopyFieldVariant::Text {
+        let label_id = format!("{id}-label");
         return Ok(view! {
             <div class="a-form-group">
-                field_label((label))
-                <div class="a-copy-field">
+                <p class=(LabelSize::Md.class()) id=(label_id.as_str())>(label)</p>
+                <div
+                    class="a-copy-field"
+                    role="group"
+                    aria-labelledby=(label_id.as_str())
+                >
                     <code
                         :class=$(if copied.get() {
                             COPIED_TEXT_CLASS

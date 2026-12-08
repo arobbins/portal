@@ -10,6 +10,7 @@ use crate::action::Caller;
 use crate::env::Env;
 
 const SERVER_INFO_META: &str = "io.modelcontextprotocol/serverInfo";
+const CLIENT_CAPABILITIES_META: &str = "io.modelcontextprotocol/clientCapabilities";
 const DISCOVERY_TTL_MS: u64 = 3_600_000;
 const TOOL_LIST_TTL_MS: u64 = 300_000;
 const ENCODED_PREFIX: &str = "=?base64?";
@@ -31,7 +32,12 @@ enum CacheScope {
 
 pub(super) fn check(headers: &McpHeaders, version: &str, request: &Request) -> Result<(), Refusal> {
     check_headers(headers, request).map_err(Refusal::HeaderMismatch)?;
-    check_meta_version(version, request)?;
+    let sent = required_meta(request).map_err(Refusal::MissingMeta)?;
+    if sent != version {
+        return Err(Refusal::HeaderMismatch(format!(
+            "Header mismatch: the MCP-Protocol-Version header must equal params._meta[\"{PROTOCOL_VERSION_META}\"]."
+        )));
+    }
     if version != MODERN_VERSION {
         return Err(Refusal::UnsupportedVersion(version.to_string()));
     }
@@ -41,16 +47,19 @@ pub(super) fn check(headers: &McpHeaders, version: &str, request: &Request) -> R
     }
 }
 
-fn check_meta_version(version: &str, request: &Request) -> Result<(), Refusal> {
-    match request.params["_meta"][PROTOCOL_VERSION_META].as_str() {
-        None => Err(Refusal::MissingMeta(format!(
+fn required_meta(request: &Request) -> Result<&str, String> {
+    let meta = &request.params["_meta"];
+    let Some(version) = meta[PROTOCOL_VERSION_META].as_str() else {
+        return Err(format!(
             "Send params._meta[\"{PROTOCOL_VERSION_META}\"] with the protocol version."
-        ))),
-        Some(sent) if sent != version => Err(Refusal::HeaderMismatch(format!(
-            "Header mismatch: the MCP-Protocol-Version header must equal params._meta[\"{PROTOCOL_VERSION_META}\"]."
-        ))),
-        Some(_) => Ok(()),
+        ));
+    };
+    if !meta[CLIENT_CAPABILITIES_META].is_object() {
+        return Err(format!(
+            "Send params._meta[\"{CLIENT_CAPABILITIES_META}\"] as an object ({{}} when the client has none)."
+        ));
     }
+    Ok(version)
 }
 
 fn check_headers(headers: &McpHeaders, request: &Request) -> Result<(), String> {

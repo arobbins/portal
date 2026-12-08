@@ -126,7 +126,9 @@ to the page's own URL. Redirect targets come from `href!(…)`, `AccountTab::X.p
 
 Implement `ApiAction` in `<feature>/api.rs` (`profile/api.rs` is the reference): one
 declaration drives the route handler, the `/docs/api` page, the OpenAPI document,
-`/llms.txt` and the MCP tool list. A first use of an `HttpMethod` (e.g. `Delete`) also
+`/llms.txt` and the MCP tool list. `EFFECT` says what the action does and sets the MCP
+tool annotations: `Reads` for a GET, `Sets` for a write that gives the same result when
+repeated, `Creates` for one that doesn't (a new row, a payment, a message). A first use of an `HttpMethod` (e.g. `Delete`) also
 needs its arms in `api/catalog.rs` (`as_str`, class name), its `Tone` and class in
 `pages/api_docs.rs`, `--color-code-method-<verb>` in `variables.css` with its
 styleguide token class, and `p-api-docs__code-method--<verb>` in `api-docs.css`.
@@ -142,7 +144,7 @@ impl ApiAction for CreateThingAction {
     const SUMMARY: &'static str = "Create a thing";
     const DESCRIPTION: &'static str = "What it does, what it returns, what it records.";
     const PERMISSION: Permission = Permission::EditThings;
-    const EFFECT: Effect = Effect::Creates; // `Reads` for GET, `Sets` for idempotent writes
+    const EFFECT: Effect = Effect::Creates;
 
     type Input = DoThing;          // `NoInput` for GET
     type Output = ThingView;

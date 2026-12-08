@@ -54,9 +54,11 @@ async fn skill_md_sets_an_agent_up_with_every_tool_and_never_a_token(db: PgPool)
 async fn the_assistant_guide_is_public_and_listed_in_llms_txt(db: PgPool) {
     let app = test_app_with(db);
 
-    let (_, page) = text(&app, AI_ASSISTANTS_PATH).await;
+    let (headers, page) = text(&app, AI_ASSISTANTS_PATH).await;
     let (_, llms) = text(&app, "/llms.txt").await;
 
+    assert_eq!(headers["cache-control"], "public, max-age=3600");
+    assert!(headers.get_all("vary").iter().any(|vary| vary == "Cookie"));
     assert!(page.contains("http://localhost/mcp"));
     assert!(page.contains("Connecting by signing in needs the Pro plan."));
     assert!(llms.contains("[Connect an AI assistant](http://localhost/docs/ai-assistants)"));

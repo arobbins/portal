@@ -80,6 +80,12 @@ async fn a_modern_client_works_without_initialize(db: PgPool) {
     let (status, _, body) = send(&app, post(&wrong, &headers("server/discover"))).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"]["code"], -32020);
+
+    let mut incapable = modern("tools/list", json!({}));
+    incapable["params"]["_meta"]["io.modelcontextprotocol/clientCapabilities"] = Value::Null;
+    let (status, _, body) = send(&app, post(&incapable, &headers("tools/list"))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"]["code"], -32602);
 }
 
 #[sqlx::test]

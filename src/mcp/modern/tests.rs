@@ -138,6 +138,14 @@ async fn headers_that_dont_match_the_body_are_refused_first() {
 
 #[tokio::test]
 async fn a_request_without_the_required_meta_is_invalid() {
+    let mut without_capabilities = request("tools/list", MODERN_VERSION, json!({}));
+    without_capabilities["params"]["_meta"]
+        .as_object_mut()
+        .unwrap()
+        .remove("io.modelcontextprotocol/clientCapabilities");
+    let mut capabilities_not_an_object = request("tools/list", MODERN_VERSION, json!({}));
+    capabilities_not_an_object["params"]["_meta"]["io.modelcontextprotocol/clientCapabilities"] =
+        json!("none");
     let mut without_version = request("tools/list", MODERN_VERSION, json!({}));
     without_version["params"]["_meta"]
         .as_object_mut()
@@ -145,11 +153,38 @@ async fn a_request_without_the_required_meta_is_invalid() {
         .remove("io.modelcontextprotocol/protocolVersion");
     let without_meta = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
 
-    for message in [without_meta, without_version] {
+    for message in [
+        without_meta,
+        without_version,
+        without_capabilities,
+        capabilities_not_an_object,
+    ] {
         let (status, body) = send(headers(MODERN_VERSION, "tools/list", None), message).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
         assert_eq!(body["error"]["code"], -32602, "{body}");
     }
+}
+
+#[tokio::test]
+async fn missing_meta_is_checked_after_the_method_and_before_the_version() {
+    let mut message = request("tools/list", "2025-11-25", json!({}));
+    message["params"]["_meta"]
+        .as_object_mut()
+        .unwrap()
+        .remove("io.modelcontextprotocol/clientCapabilities");
+
+    let (_, wrong_method) = send(
+        headers(MODERN_VERSION, "server/discover", None),
+        message.clone(),
+    )
+    .await;
+    let (_, wrong_version) =
+        send(headers(MODERN_VERSION, "tools/list", None), message.clone()).await;
+    let (_, unsupported) = send(headers("2030-01-01", "tools/list", None), message).await;
+
+    assert_eq!(wrong_method["error"]["code"], -32020);
+    assert_eq!(wrong_version["error"]["code"], -32602);
+    assert_eq!(unsupported["error"]["code"], -32602);
 }
 
 #[tokio::test]

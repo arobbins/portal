@@ -24,6 +24,9 @@ paths:
   `token_endpoint_auth_methods_supported`, or neither is given; only
   secrets or signed JWTs are refused. Its grant and response types are
   ignored: it only ever gets the code flow and refresh tokens.
+- `/oauth/authorize` checks the client and redirect URI first (else the
+  400 "Can't connect this app" page, never a redirect), then
+  `response_type=code`, PKCE `S256` and `resource` (else an error redirect).
 - Redirects (`redirect::matches_registered`): exact, except a registered
   `http` loopback URI (`127.0.0.1`, `[::1]`, `localhost`) matches on any
   port. The request stores the URI as requested (with its port), so the

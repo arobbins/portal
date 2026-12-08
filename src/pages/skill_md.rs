@@ -14,6 +14,7 @@ use crate::web::app;
 
 type Markdown = ([(HeaderName, &'static str); 2], String);
 
+pub const CACHED_FOR_AN_HOUR: &str = "public, max-age=3600";
 pub const NEEDS_PRO: &str = "Connecting by signing in needs the Pro plan.";
 pub const ASK_FIRST: &str = "Ask the person before using a tool that changes something or starts a payment. Tools that only read need no confirmation.";
 
@@ -70,7 +71,7 @@ pub async fn skill_md(cx: &Cx) -> Result<Markdown> {
     Ok((
         [
             (header::CONTENT_TYPE, "text/markdown; charset=utf-8"),
-            (header::CACHE_CONTROL, "public, max-age=3600"),
+            (header::CACHE_CONTROL, CACHED_FOR_AN_HOUR),
         ],
         skill_text(&mcp_address(cx), &guide),
     ))
