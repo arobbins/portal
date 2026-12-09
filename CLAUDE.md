@@ -81,7 +81,9 @@ with a short task name before the first change. Setup is automatic
 - Dev database (read-only, secret columns hidden): `scripts/sql.sh "SELECT …"`.
   Writes go through the app or a migration, never this. Follow it live:
   `scripts/tail-events.sh` (account events), `scripts/tail-jobs.sh` (jobs
-  queued, attempted, done, failed); optional argument: seconds between polls.
+  queued, attempted, done, failed), `scripts/tail_worktrees.py` (every
+  session's edits, commits, checks and landings); optional argument:
+  seconds between polls.
 - Past sessions: the `recall` skill (`scripts/recall.py`; local, synced after
   every response). The current prompt always decides; what was said before
   only adds context, a question or a suggestion.

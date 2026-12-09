@@ -62,6 +62,7 @@ if runs lint; then
   python3 scripts/worktree_guard_test.py
   python3 scripts/land_test.py
   python3 scripts/changed_specs_test.py
+  python3 scripts/tail_worktrees_test.py
 
   step "Clippy (warnings are errors)"
   cargo clippy --all-targets -- -D warnings
