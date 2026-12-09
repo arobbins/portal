@@ -27,6 +27,11 @@ paths:
   install --locked`) and builds without debug info. In CI a browser test
   that passes only on a retry fails the run (`failOnFlakyTests`); locally
   `check-summary.sh` still reruns once and reports it as flaky.
+  Locally `check.sh` also reruns the Rust tests once when every failure is
+  sqlx's "failed to connect to setup test database" with Postgres `55006`
+  (another worktree's run holds the same `_sqlx_test_<hash of test path>`
+  database); it can't happen in CI. A sqlx upgrade that changes that text
+  quietly turns the rerun off.
 - Actions are pinned to release commit SHAs (Nov 24: checkout v7.0.1,
   setup-node v7.1.0, upload-artifact v7.0.2, rust-cache v2.9.3,
   install-action v2.90.11). Dependabot (`.github/dependabot.yml`, 3-day

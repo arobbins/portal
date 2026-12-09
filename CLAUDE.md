@@ -90,7 +90,9 @@ with a short task name before the first change. Setup is automatic
 - Checks: `scripts/check-summary.sh --changed` (Chromium, only the specs for
   changed areas) while iterating and before commit; no flag for
   infrastructure or security work. Failed Playwright tests are rerun once
-  and reported as flaky or environment.
+  and reported as flaky or environment. Rust tests are rerun once when
+  every failure is another worktree's run holding the same sqlx test
+  database (sqlx names them by test path only).
 - State machine report: `./check.sh` writes `target/state-machines/index.html`
   (how to model one: `.claude/state-machines.md`).
 - Format: `topcoat fmt --rustfmt $(find src -name "*.rs")`, never `leptosfmt`.
