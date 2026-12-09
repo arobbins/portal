@@ -13,6 +13,7 @@ use crate::ids::ConnectionId;
 use crate::permission::Permission;
 use crate::secret::PublicIdKind;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
+use crate::web::parse_request_id;
 
 struct CheckedFeedback {
     endpoint: Option<String>,
@@ -137,7 +138,7 @@ fn checked_request_id(value: Option<&str>) -> Result<Option<String>, FeedbackPro
     let Some(value) = present(value) else {
         return Ok(None);
     };
-    uuid::Uuid::parse_str(value)
-        .map(|id| Some(id.to_string()))
-        .map_err(|_| FeedbackProblem::InvalidRequestId)
+    parse_request_id(value)
+        .map(Some)
+        .ok_or(FeedbackProblem::InvalidRequestId)
 }

@@ -11,12 +11,12 @@ mod cleanup;
 #[cfg(test)]
 mod mcp_client_tests;
 #[cfg(test)]
-mod mcp_request_id_tests;
-#[cfg(test)]
 mod mcp_tests;
 pub mod migrations;
 #[cfg(test)]
 mod oauth_tests;
+#[cfg(test)]
+mod request_id_tests;
 mod request_log;
 pub mod router;
 mod security_headers;

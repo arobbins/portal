@@ -3,12 +3,13 @@ use std::borrow::Cow;
 use axum::Router;
 use axum::extract::Request;
 use axum::http::HeaderName;
+use axum::middleware::map_request;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::trace::TraceLayer;
 
 use crate::auth::links::TokenPurpose;
 use crate::routes::UNSUBSCRIBE_PATH;
-use crate::web::REQUEST_ID_HEADER;
+use crate::web::{REQUEST_ID_HEADER, parse_request_id};
 
 const REQUEST_ID: HeaderName = HeaderName::from_static(REQUEST_ID_HEADER);
 const HIDDEN: &str = "[link]";
@@ -18,6 +19,20 @@ pub fn with_request_log(router: Router) -> Router {
         .layer(TraceLayer::new_for_http().make_span_with(request_span))
         .layer(PropagateRequestIdLayer::new(REQUEST_ID))
         .layer(SetRequestIdLayer::new(REQUEST_ID, MakeRequestUuid))
+        .layer(map_request(drop_a_request_id_that_is_not_a_uuid))
+}
+
+async fn drop_a_request_id_that_is_not_a_uuid(mut request: Request) -> Request {
+    let is_uuid = request
+        .headers()
+        .get(REQUEST_ID)
+        .and_then(|value| value.to_str().ok())
+        .and_then(parse_request_id)
+        .is_some();
+    if !is_uuid {
+        request.headers_mut().remove(REQUEST_ID);
+    }
+    request
 }
 
 fn request_span(request: &Request) -> tracing::Span {

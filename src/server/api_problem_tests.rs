@@ -13,6 +13,7 @@ use crate::routes::MCP_PATH;
 
 const MADE_UP_TOOL: &str = "summon_the_admin_secret_tool";
 const JSON: &str = "application/json";
+const SAME_REQUEST_ID: &str = "6d1f8c2e-8f1b-4c7a-9a3e-0b5d2c4e6f80";
 
 type Counted = (String, String, String, String, i64);
 
@@ -227,7 +228,7 @@ async fn both_answers(app: &Router, api: &str, mcp_token: &str) -> [(StatusCode,
         json!({ "name": too_long() }),
     );
     tool.headers_mut()
-        .insert("x-request-id", HeaderValue::from_static("same-id"));
+        .insert("x-request-id", HeaderValue::from_static(SAME_REQUEST_ID));
     let over_api = send(app, rename(Some(api), &too_long())).await;
     let over_mcp = send(app, tool).await;
     [(over_api.0, over_api.2), (over_mcp.0, over_mcp.2)]

@@ -196,6 +196,10 @@ Accounts that connect are on Pro (plan-entitlements R4).
 - R1, R9 and R10 are server-tested or CI; R11 is checked by the reviewer.
 
 ## Changes
+- 2026-12-09: a server error while checking the token is also `-32603` with
+  `error.data.request_id` (it was the API's problem JSON), and a client's own
+  `x-request-id` is kept only when it's a UUID, so the id an error names is always one
+  `send_feedback` accepts; server-tested.
 - 2026-12-09: a tool error carries the call's `request_id` (a server error, in
   `error.data`), and the instructions say to quote it with `send_feedback`, since MCP
   agents can't see response headers (fbk_pdsa2xs5LnUHzZFkQ1i5); a contained change made

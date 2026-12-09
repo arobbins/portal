@@ -13,7 +13,7 @@ use crate::action::Caller;
 use crate::api::auth::{ApiAuthProblem, authenticate};
 use crate::api::body::{MAX_JSON_BODY, read_json};
 use crate::api::browser_task::in_the_browser;
-use crate::api::problem::{no_store, or_internal_error};
+use crate::api::problem::no_store;
 use crate::api::registry::FEEDBACK_TOOL_ID;
 use crate::api::scope::TokenAudience;
 use crate::api::tool::tool_name;
@@ -46,7 +46,7 @@ pub async fn mcp_endpoint(cx: &Cx, body: Body) -> Result<McpResponse> {
         Ok(Ok(caller)) => Some(caller),
         Ok(Err(ApiAuthProblem::MissingToken)) => None,
         Ok(Err(problem)) => return Ok(unauthorized(&env, problem)),
-        Err(error) => return Ok(from_api(or_internal_error(Err(error)))),
+        Err(error) => return Ok(internal_error(Value::Null, &error, env.request_id)),
     };
     let message: Value = match read_json(cx, body).await {
         Ok(Ok(message)) => message,

@@ -61,6 +61,10 @@ pub fn app(cx: &Cx) -> &App {
 
 pub const REQUEST_ID_HEADER: &str = "x-request-id";
 
+pub fn parse_request_id(value: &str) -> Option<String> {
+    uuid::Uuid::parse_str(value).ok().map(|id| id.to_string())
+}
+
 pub fn env(cx: &Cx) -> Env<'_> {
     let request_id = request::headers(cx)
         .get(REQUEST_ID_HEADER)
