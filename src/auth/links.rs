@@ -144,6 +144,13 @@ pub async fn delete_every_link(user_id: UserId, tx: &mut PgConnection) -> Result
     query_delete_all_user_tokens(user_id, &mut *tx).await
 }
 
+pub async fn cancel_email_change(
+    user_id: UserId,
+    tx: &mut PgConnection,
+) -> Result<(), sqlx::Error> {
+    query_delete_user_tokens(user_id, TokenPurpose::EmailChange, &mut *tx).await
+}
+
 pub async fn delete_stale_sign_ups(app: &App) -> Result<(u64, u64), sqlx::Error> {
     let links = query_delete_expired_user_tokens(app.clock.now(), &app.db).await?;
     let cutoff = app.clock.now() - ABANDONED_SIGN_UP_AGE;

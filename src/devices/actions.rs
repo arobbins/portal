@@ -10,6 +10,7 @@ use super::queries::query_move_device_to_version;
 use super::queries::{Device, query_delete_device, query_delete_other_devices, query_list_devices};
 use super::user_agent::describe_user_agent;
 use crate::action::{ActionProblem, ActionResult, Caller, ProblemSpec, authorize, fail};
+use crate::auth::links::cancel_email_change;
 use crate::env::Env;
 use crate::oauth::lifecycle::disconnect_all_for_user;
 use crate::permission::Permission;
@@ -130,6 +131,7 @@ pub async fn sign_out_other_devices(
         return Ok(Ok(None));
     }
     let signed_out = query_delete_other_devices(user.id, current, &mut *tx).await?;
+    cancel_email_change(user.id, &mut tx).await?;
     let apps = disconnect_all_for_user(user.id, &mut *tx).await?;
     let detail = json!({ "devices": signed_out, "apps_disconnected": apps });
     let kind = AccountEventKind::OtherDevicesSignedOut;

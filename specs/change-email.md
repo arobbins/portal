@@ -36,7 +36,8 @@ away.
   be changed.
 - R6. Asking again sends a new link and the earlier one stops working. A
   request made before the user's password was changed or they signed out
-  everywhere sends nothing.
+  everywhere sends nothing, and a link already sent stops working when they
+  change their password, sign out other devices or an admin signs them out.
 - R7. Opening the link shows "Confirm your new email" with "From now on you'll
   sign in with <new address>." and a "Confirm email" button; opening it changes
   nothing. An invalid, used or expired link shows "This confirmation link is
@@ -120,3 +121,5 @@ and the Email change state machine (the captured behaviour).
 - 2026-12-02: works without JavaScript (R11, found by the exploratory tester,
   fbk_WazUPenJzoJAX2bogUzQ); confirming another account's link says so (R12).
 - 2026-12-02: change approved (R11, R12, S1–S4).
+- 2026-12-09: signing out other devices or an admin's sign-out now cancels a
+  link already sent, not only a password change (R6).

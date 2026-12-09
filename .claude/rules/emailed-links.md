@@ -41,6 +41,8 @@ paths:
   UPDATE`, so link inserts' foreign-key checks don't wait on it, or an
   `UPDATE users` before touching `user_tokens`), then the link rows.
   Look a link's user up without locking, then lock, then consume.
-- A password change or reset deletes pending email-change and
-  password-reset links. A verification link only sets a password on an
-  account that has none (`password IS NULL`); otherwise it's expired.
+- Every `session_version` bump deletes pending email-change links in the
+  same transaction (sign-outs call `cancel_email_change`); a password change
+  or reset also deletes password-reset links. A verification
+  link only sets a password on an account that has none (`password IS
+  NULL`); otherwise it's expired.

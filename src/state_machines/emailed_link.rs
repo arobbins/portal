@@ -50,6 +50,7 @@ pub const EMAILED_LINK: Machine<LinkState, LinkEvent> = Machine {
         writer(CONFIRM, "query_consume_user_token", &[]),
         writer(RESET, "query_delete_user_tokens", &[]),
         writer(CHANGE, "query_delete_user_tokens", &[]),
+        writer(CANCEL, "query_delete_user_tokens", &[]),
     ],
 };
 
@@ -59,6 +60,7 @@ const SWITCH: &str = "src/auth/actions/confirm_email.rs:switch_email";
 const CONFIRM: &str = "src/auth/actions/confirm_email.rs:confirm_email_change";
 const RESET: &str = "src/auth/actions/change_password.rs:after_password_change";
 const CHANGE: &str = "src/auth/actions/change_password.rs:change_password";
+const CANCEL: &str = "src/auth/links.rs:cancel_email_change";
 const DISABLE: &str = "src/auth/links.rs:delete_every_link";
 const CLEANUP: &str = "src/auth/links.rs:delete_stale_sign_ups";
 

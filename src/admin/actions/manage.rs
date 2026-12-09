@@ -2,7 +2,7 @@ use super::{AdminUserProblem, TargetUser, locked_target};
 use crate::action::{ActionResult, Caller, authorize, fail};
 use crate::admin::log::{AdminLogAction, log_admin_action};
 use crate::auth::emails::account_removed_email;
-use crate::auth::links::{delete_every_link, queue_verification_link};
+use crate::auth::links::{cancel_email_change, delete_every_link, queue_verification_link};
 use crate::devices::lifecycle::end_every_device;
 use crate::env::Env;
 use crate::jobs::enqueue;
@@ -76,6 +76,7 @@ pub async fn sign_out_user(
 
     query_bump_session_version(user.id, user.session_version, &mut *tx).await?;
     end_every_device(user.id, &mut *tx).await?;
+    cancel_email_change(user.id, &mut tx).await?;
     disconnect_all_for_user(user.id, &mut *tx).await?;
     let action = AdminLogAction::SignedOutEverywhere;
     log_admin_action(Some(&caller.user), action, &user, env.ip, &mut tx).await?;

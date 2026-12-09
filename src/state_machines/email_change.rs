@@ -23,6 +23,8 @@ pub enum ChangeEvent {
     LinkExpires,
     ChangePassword,
     PasswordReset,
+    SignOutOthers,
+    AdminSignsOut,
     AdminDisables,
 }
 
@@ -57,6 +59,11 @@ pub const EMAIL_CHANGE: Machine<ChangeState, ChangeEvent> = Machine {
         ),
         writer(RESET_LINK, "query_consume_user_token", &[E::PasswordReset]),
         writer(RESET_LINK, "query_delete_user_tokens", &[E::PasswordReset]),
+        writer(
+            SIGN_OUT,
+            "query_delete_user_tokens",
+            &[E::SignOutOthers, E::AdminSignsOut],
+        ),
         writer(DISABLE, "query_delete_all_user_tokens", &[E::AdminDisables]),
         writer(CLEANUP, "query_delete_expired_user_tokens", &[]),
     ],
@@ -68,6 +75,7 @@ const REPLACE: &str = "src/auth/links.rs:replace_user_token";
 const CHANGE: &str = "src/auth/actions/change_password.rs:change_password";
 const RESET: &str = "src/auth/actions/change_password.rs:after_password_change";
 const RESET_LINK: &str = "src/auth/actions/link_password.rs:consume_link";
+const SIGN_OUT: &str = "src/auth/links.rs:cancel_email_change";
 const DISABLE: &str = "src/auth/links.rs:delete_every_link";
 const CLEANUP: &str = "src/auth/links.rs:delete_stale_sign_ups";
 
@@ -99,9 +107,14 @@ pub fn expect(from: ChangeState, event: ChangeEvent) -> Expect<ChangeState> {
         (_, E::Request) => Moves(S::Pending),
         (S::Pending, E::Confirm) => Moves(S::Changed),
         (S::Pending, E::AddressTakenFirst) => Moves(S::PendingTaken),
-        (S::Pending | S::PendingTaken, E::LinkExpires | E::ChangePassword | E::PasswordReset) => {
-            Moves(S::Unchanged)
-        }
+        (
+            S::Pending | S::PendingTaken,
+            E::LinkExpires
+            | E::ChangePassword
+            | E::PasswordReset
+            | E::SignOutOthers
+            | E::AdminSignsOut,
+        ) => Moves(S::Unchanged),
         _ => Refused,
     }
 }
@@ -129,6 +142,8 @@ impl Labeled for ChangeEvent {
             E::LinkExpires => "The link runs out",
             E::ChangePassword => "Changes the password",
             E::PasswordReset => "Password reset by email link",
+            E::SignOutOthers => "Signs out other devices",
+            E::AdminSignsOut => "Admin signs them out everywhere",
             E::AdminDisables => "Admin disables the account",
         }
     }

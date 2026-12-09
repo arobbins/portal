@@ -7,12 +7,14 @@ use topcoat::asset::AssetBundle;
 
 use super::*;
 use crate::action::Caller;
-use crate::admin::actions::{TargetUser, disable_user};
+use crate::admin::actions::{TargetUser, disable_user, sign_out_user};
 use crate::auth::actions::{
     ChangeEmail, ChangePassword, EmailChangeJob, NewPassword, change_password,
     pending_email_change, request_email_change, set_password_from_link,
 };
 use crate::auth::links::TokenPurpose;
+use crate::devices::actions::sign_out_other_devices;
+use crate::devices::lifecycle::{SignInMethod, start_device};
 use crate::env::{App, Env};
 use crate::jobs::{Handler, Worker};
 use crate::secret::{hash_secret, random_base62};
@@ -186,10 +188,13 @@ impl Mover {
             }
             E::ChangePassword => self.change_password().await,
             E::PasswordReset => self.reset_password().await,
+            E::SignOutOthers => self.sign_out_others().await,
+            E::AdminSignsOut => {
+                let target = self.target();
+                sign_out_user(&self.env(), &self.admin, &target).await.unwrap().is_ok()
+            }
             E::AdminDisables => {
-                let target = TargetUser {
-                    id: self.user.public_id.clone(),
-                };
+                let target = self.target();
                 disable_user(&self.env(), &self.admin, &target).await.unwrap().is_ok()
             }
         }
@@ -264,6 +269,25 @@ impl Mover {
             self.password = NEW_PASSWORD;
         }
         accepted
+    }
+
+    async fn sign_out_others(&mut self) -> bool {
+        let user = self.current().await;
+        let env = self.env();
+        let here = start_device(&env, &user, "Firefox", SignInMethod::Password)
+            .await
+            .unwrap();
+        let caller = Caller::browser(Arc::new(user));
+        sign_out_other_devices(&env, &caller, &here)
+            .await
+            .unwrap()
+            .is_ok_and(|user| user.is_some())
+    }
+
+    fn target(&self) -> TargetUser {
+        TargetUser {
+            id: self.user.public_id.clone(),
+        }
     }
 
     async fn opening_keeps_the_link(&mut self) -> bool {
