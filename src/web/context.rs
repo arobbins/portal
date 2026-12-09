@@ -59,8 +59,13 @@ pub fn app(cx: &Cx) -> &App {
     context::<App>(cx)
 }
 
+pub const REQUEST_ID_HEADER: &str = "x-request-id";
+
 pub fn env(cx: &Cx) -> Env<'_> {
-    app(cx).env(client_ip(cx))
+    let request_id = request::headers(cx)
+        .get(REQUEST_ID_HEADER)
+        .and_then(|value| value.to_str().ok());
+    app(cx).env(client_ip(cx)).with_request_id(request_id)
 }
 
 pub fn config(cx: &Cx) -> &Config {

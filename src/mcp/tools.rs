@@ -90,7 +90,7 @@ pub(super) async fn call_tool(
         (None, Some(run_public)) => run_public(env, arguments).await?,
         (None, None) => return Ok(Answer::SignIn),
     };
-    Ok(tool_answer(outcome))
+    Ok(tool_answer(outcome, env.request_id))
 }
 
 async fn run_counted(
@@ -113,17 +113,22 @@ fn signal_of(endpoint: &'static str, outcome: &Result<ToolOutcome>) -> Option<Pr
     }
 }
 
-pub(super) fn tool_answer(outcome: ToolOutcome) -> Answer {
+pub(super) fn tool_answer(outcome: ToolOutcome, request_id: Option<&str>) -> Answer {
     match outcome {
         ToolOutcome::Success(output) => Answer::Result(json!({
             "content": [{ "type": "text", "text": pretty(&output) }],
             "structuredContent": output,
             "isError": false,
         })),
-        ToolOutcome::Failed(problem) => Answer::Result(json!({
-            "content": [{ "type": "text", "text": pretty(&problem) }],
-            "isError": true,
-        })),
+        ToolOutcome::Failed(mut problem) => {
+            if let Some(request_id) = request_id {
+                problem["request_id"] = json!(request_id);
+            }
+            Answer::Result(json!({
+                "content": [{ "type": "text", "text": pretty(&problem) }],
+                "isError": true,
+            }))
+        }
         ToolOutcome::InvalidArguments(reason) => Answer::Error(
             RpcError::InvalidParams,
             format!("The arguments don't match the tool's inputSchema: {reason}"),

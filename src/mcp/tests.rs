@@ -166,3 +166,14 @@ async fn the_instructions_link_what_only_the_person_can_do_in_their_browser() {
         assert!(instructions.contains(&line), "{line}");
     }
 }
+
+#[tokio::test]
+async fn the_instructions_say_to_send_feedback_with_the_code_and_request_id() {
+    let app = app_without_a_database();
+
+    let text = instructions(&app.env(None));
+
+    let feedback = format!("call `{}`", tool_name(FEEDBACK_TOOL_ID));
+    assert!(text.contains(&feedback), "{text}");
+    assert!(text.contains("with that `code` and `request_id`"), "{text}");
+}

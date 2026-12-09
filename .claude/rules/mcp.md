@@ -45,9 +45,12 @@ paths:
   401 with `resource_metadata` (both eras). A paused app still lists its
   tools; calling one is an `upgrade_required` tool error.
 - Tool problems are results with `isError: true` and the problem+json body
-  as text; every structured result is also JSON text. Bad arguments and
+  as text, plus the call's `request_id` (`env.request_id`, the
+  `x-request-id`), so agents can cite it in `send_feedback`; every
+  structured result is also JSON text. Bad arguments and
   unknown tools are `-32602`. A server error is logged and answered `-32603`
-  with a generic message, status 500, never Topcoat's HTML error page.
+  with a generic message and `data.request_id`, status 500, never Topcoat's
+  HTML error page.
 - Conformance: `e2e/tests/mcp-conformance.spec.ts` runs the official suite
   per version against `e2e/conformance/<version>.yaml` baselines; see
   `docs/mcp-clients.md`.

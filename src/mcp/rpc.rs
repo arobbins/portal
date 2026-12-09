@@ -45,13 +45,22 @@ pub(super) enum Answer {
     SignIn,
 }
 
-pub(super) fn internal_error(id: Value, error: &topcoat::Error) -> McpResponse {
+pub(super) fn internal_error(
+    id: Value,
+    error: &topcoat::Error,
+    request_id: Option<&str>,
+) -> McpResponse {
     tracing::error!("MCP request failed: {error}");
-    rpc_error(
-        id,
-        RpcError::Internal,
-        "Something went wrong on our side. Try again in a moment.",
-    )
+    let message = "Something went wrong on our side. Try again in a moment.";
+    match request_id {
+        Some(request_id) => rpc_error_with_data(
+            id,
+            RpcError::Internal,
+            message,
+            json!({ "request_id": request_id }),
+        ),
+        None => rpc_error(id, RpcError::Internal, message),
+    }
 }
 
 fn json_response(status: StatusCode, body: &Value) -> McpResponse {

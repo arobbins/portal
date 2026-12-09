@@ -1,16 +1,15 @@
 use axum::Router;
 use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::{HeaderValue, Request, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::oauth_tests::send;
+use super::test_tokens::token;
 use super::tests::test_app_with;
 use crate::api::action::ApiAction;
-use crate::api_tokens::testing::issue_token;
 use crate::profile::api::UpdateProfileAction;
 use crate::routes::MCP_PATH;
-use crate::user::testing::active_user;
 
 const MADE_UP_TOOL: &str = "summon_the_admin_secret_tool";
 const JSON: &str = "application/json";
@@ -32,20 +31,6 @@ fn signal(endpoint: &str, code: &str, field: &str, client: &str, count: i64) -> 
     (text(endpoint), text(code), text(field), text(client), count)
 }
 
-async fn token(db: &PgPool, email: &str, scopes: &[&str], audience: &str) -> (String, String) {
-    let user = active_user(email, db).await;
-    let token = issue_token(user.id, scopes, time::Duration::days(1), db).await;
-    sqlx::query!(
-        "UPDATE api_tokens SET audience = $1 WHERE id = $2",
-        audience,
-        token.id.get()
-    )
-    .execute(db)
-    .await
-    .unwrap();
-    (token.raw, token.public_id)
-}
-
 fn patch_me(token: Option<&str>, content_type: &str, body: impl Into<Body>) -> Request<Body> {
     let mut request = Request::patch(UpdateProfileAction::PATH)
         .header("host", "localhost")
@@ -60,7 +45,7 @@ fn rename(token: Option<&str>, name: &str) -> Request<Body> {
     patch_me(token, JSON, json!({ "name": name }).to_string())
 }
 
-fn too_long() -> String {
+pub(super) fn too_long() -> String {
     "A".repeat(crate::user::name::MAX_NAME_LENGTH + 1)
 }
 
@@ -74,7 +59,7 @@ fn mcp(token: Option<&str>, body: Value) -> Request<Body> {
     request.body(Body::from(body.to_string())).unwrap()
 }
 
-fn call_tool(token: Option<&str>, name: &str, arguments: Value) -> Request<Body> {
+pub(super) fn call_tool(token: Option<&str>, name: &str, arguments: Value) -> Request<Body> {
     let params = json!({ "name": name, "arguments": arguments });
     mcp(
         token,
@@ -236,11 +221,13 @@ async fn a_server_error_is_counted_on_the_api_and_on_mcp(db: PgPool) {
 }
 
 async fn both_answers(app: &Router, api: &str, mcp_token: &str) -> [(StatusCode, Value); 2] {
-    let tool = call_tool(
+    let mut tool = call_tool(
         Some(mcp_token),
         "update_profile",
         json!({ "name": too_long() }),
     );
+    tool.headers_mut()
+        .insert("x-request-id", HeaderValue::from_static("same-id"));
     let over_api = send(app, rename(Some(api), &too_long())).await;
     let over_mcp = send(app, tool).await;
     [(over_api.0, over_api.2), (over_mcp.0, over_mcp.2)]

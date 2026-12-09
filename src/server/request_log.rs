@@ -8,8 +8,9 @@ use tower_http::trace::TraceLayer;
 
 use crate::auth::links::TokenPurpose;
 use crate::routes::UNSUBSCRIBE_PATH;
+use crate::web::REQUEST_ID_HEADER;
 
-const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
+const REQUEST_ID: HeaderName = HeaderName::from_static(REQUEST_ID_HEADER);
 const HIDDEN: &str = "[link]";
 
 pub fn with_request_log(router: Router) -> Router {

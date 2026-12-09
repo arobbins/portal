@@ -17,8 +17,9 @@ paths:
   `init_tracing` in `main.rs`): `/healthz` (the process is up) and `/readyz`
   (the database answers) sit outside sessions and the canonical-host
   redirect, so load balancers can call them by IP. Every request gets an
-  `x-request-id` (kept if the client sent one), echoed in the response and
-  recorded on the request's log span.
+  `x-request-id` (kept if the client sent one), echoed in the response,
+  recorded on the request's log span and carried as `env.request_id`
+  (`web::env(cx)`).
 - **Background jobs** (`src/jobs.rs`): `JOB_WORKERS` (default 2, `0` to run
   none) workers start with the web server; `webserver work` runs workers
   without HTTP for a separate worker process. Jobs are claimed with

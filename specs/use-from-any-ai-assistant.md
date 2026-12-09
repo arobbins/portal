@@ -196,6 +196,10 @@ Accounts that connect are on Pro (plan-entitlements R4).
 - R1, R9 and R10 are server-tested or CI; R11 is checked by the reviewer.
 
 ## Changes
+- 2026-12-09: a tool error carries the call's `request_id` (a server error, in
+  `error.data`), and the instructions say to quote it with `send_feedback`, since MCP
+  agents can't see response headers (fbk_pdsa2xs5LnUHzZFkQ1i5); a contained change made
+  directly, server-tested.
 - 2026-12-08: R16, links for what only the person can do in the browser (user's
   decision after reviewing "users want their agent with your stuff"); a contained
   change made directly, server-tested.

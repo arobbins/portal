@@ -34,3 +34,7 @@ Summaries never quote the message or hold an email, a name or a token.
 - fbk_2knsNkpvs16wvVPi6nN5 · 2026-12-07 · fix · With JavaScript off, passkey sign-in showed and did nothing; hide it and say passkeys need JavaScript.
 - fbk_lstQrzuwWlV4AbaOYTWT · 2026-12-07 · fix · With JavaScript off, Show password, Copy and the device time zone button did nothing; hide JavaScript-only controls.
 - fbk_AhZSvWkXZ8hSKKJoSAiG · 2026-12-07 · deferred · No security or page category and no severity; revisit when outside agents send feedback. Read-back stays out (write-only).
+- fbk_pdsa2xs5LnUHzZFkQ1i5 · 2026-12-09 · spec use-from-any-ai-assistant · MCP agents couldn't see the request id to cite in feedback; tool and server errors now carry it.
+- fbk_173N3E6pwtOdYkt9w11d · 2026-12-09 · spec choose-a-plan · The plans list pointed to Start a checkout by its API id only and didn't say it needs billing:write; it now names the tool and the scope.
+- sig update-profile name_missing name · 2026-12-09 · declined · Deliberate errors from two sessions checking MCP error logging; the error was clear.
+- sig update-profile name_too_long name · 2026-12-09 · declined · Deliberate errors from two sessions checking MCP error logging; the error was clear.

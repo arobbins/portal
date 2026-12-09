@@ -17,7 +17,8 @@ paths:
 - Input is a typed `FeedbackCategory`, an optional `endpoint` (operation id
   or MCP tool name, checked against the registry and stored as the
   operation id), an optional `problem_code` (must be a code the catalog
-  documents), an optional `request_id` (UUID from `x-request-id`) and a
+  documents), an optional `request_id` (UUID from `x-request-id`, which
+  MCP errors repeat as `request_id`) and a
   message of at most `MAX_FEEDBACK_LENGTH`. Unknown names are refused, so
   the table only holds things that exist.
 - The message is untrusted text: `redact_secrets` removes every secret prefix

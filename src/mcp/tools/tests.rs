@@ -165,7 +165,8 @@ fn tool_schemas_are_self_contained_and_names_are_short_and_plain() {
 fn every_structured_result_is_also_returned_as_json_text() {
     for tool in tools() {
         let example = tool.endpoint.example_response.clone();
-        let Answer::Result(result) = tool_answer(ToolOutcome::Success(example.clone())) else {
+        let Answer::Result(result) = tool_answer(ToolOutcome::Success(example.clone()), None)
+        else {
             panic!("{} should answer with a result", tool.name());
         };
         let text = result["content"][0]["text"].as_str().unwrap();

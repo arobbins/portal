@@ -44,6 +44,7 @@ impl App {
             app: self,
             ip,
             idempotency_key: None,
+            request_id: None,
         }
     }
 
@@ -63,6 +64,7 @@ pub struct Env<'a> {
     pub app: &'a App,
     pub ip: Option<IpAddr>,
     pub idempotency_key: Option<&'a str>,
+    pub request_id: Option<&'a str>,
 }
 
 impl<'a> Env<'a> {
@@ -71,6 +73,10 @@ impl<'a> Env<'a> {
             idempotency_key: key,
             ..self
         }
+    }
+
+    pub fn with_request_id(self, request_id: Option<&'a str>) -> Self {
+        Self { request_id, ..self }
     }
 
     pub fn db(&self) -> &PgPool {

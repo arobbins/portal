@@ -51,7 +51,7 @@ pub async fn mcp_endpoint(cx: &Cx, body: Body) -> Result<McpResponse> {
     let message: Value = match read_json(cx, body).await {
         Ok(Ok(message)) => message,
         Ok(Err(response)) => return Ok(from_api(response)),
-        Err(error) => return Ok(internal_error(Value::Null, &error)),
+        Err(error) => return Ok(internal_error(Value::Null, &error, env.request_id)),
     };
 
     Ok(handle(&env, caller.as_ref(), &headers, message).await)
@@ -138,7 +138,7 @@ async fn handle(
         Ok(Answer::Result(result)) => rpc_result(request.id, result),
         Ok(Answer::Error(error, message)) => rpc_error(request.id, error, &message),
         Ok(Answer::SignIn) => unauthorized(env, ApiAuthProblem::MissingToken),
-        Err(error) => internal_error(request.id, &error),
+        Err(error) => internal_error(request.id, &error, env.request_id),
     }
 }
 
@@ -148,7 +148,7 @@ fn server_info() -> Value {
 
 fn instructions(env: &Env<'_>) -> String {
     format!(
-        "Tools act on the account that owns the token, within the token's scopes. Errors come back as problem JSON with a stable `code` and a `detail` that says how to fix the call. If a tool, its schema or an error got in your way, call `{}` to tell the people who run this API; they use it to fix the API and its docs.\n\n{}",
+        "Tools act on the account that owns the token, within the token's scopes. Errors come back as problem JSON with a stable `code`, a `detail` that says how to fix the call and the call's `request_id`. If a tool, its schema or an error got in your way, call `{}` to tell the people who run this API, with that `code` and `request_id`; they use it to fix the API and its docs.\n\n{}",
         tool_name(FEEDBACK_TOOL_ID),
         in_the_browser(|path| env.app.url(path))
     )

@@ -11,6 +11,8 @@ mod cleanup;
 #[cfg(test)]
 mod mcp_client_tests;
 #[cfg(test)]
+mod mcp_request_id_tests;
+#[cfg(test)]
 mod mcp_tests;
 pub mod migrations;
 #[cfg(test)]
@@ -21,6 +23,8 @@ mod security_headers;
 mod shutdown;
 #[cfg(test)]
 mod skill_tests;
+#[cfg(test)]
+mod test_tokens;
 #[cfg(test)]
 mod tests;
 pub mod tools;

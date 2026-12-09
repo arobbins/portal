@@ -35,7 +35,7 @@ paths:
   `status`, `detail`, plus `code` and, for field problems, `errors: [{field,
   code, message}]` (`ApiProblem::of(problem)`; extra members with
   `.extra(key, value)`). The browser's own JSON routes (passkeys) use the same
-  shape. Bad JSON/unknown fields → 400 `invalid_json`, wrong content type →
+  shape; MCP tool problems add `request_id` (agents can't read headers). Bad JSON/unknown fields → 400 `invalid_json`, wrong content type →
   415, bodies over 64 KB → 413 (routes with a body add
   `with(BodyLimit::max(MAX_JSON_BODY))`), unknown `/api/*` paths → 404
   `not_found`. A wrong method gets Topcoat's 405 with an `Allow` header.

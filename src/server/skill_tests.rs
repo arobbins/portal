@@ -72,6 +72,7 @@ async fn the_assistant_guide_is_public_and_listed_in_llms_txt(db: PgPool) {
     assert!(page.contains("Connecting by signing in needs the Pro plan."));
     assert!(llms.contains("[Connect an AI assistant](http://localhost/docs/ai-assistants)"));
     assert!(llms.contains("(http://localhost/SKILL.md)"));
+    assert!(llms.contains("`x-request-id` header (`request_id` in an MCP error)"));
 }
 
 #[sqlx::test]

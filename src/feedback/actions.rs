@@ -86,7 +86,7 @@ pub struct SendApiFeedback {
     pub problem_code: Option<String>,
     #[serde(default)]
     #[schemars(
-        description = "The `x-request-id` response header of the call it's about, if you have it.",
+        description = "The request id of the call it's about, if you have it: `request_id` in an MCP error, or the `x-request-id` response header.",
         length(max = MAX_REFERENCE_LENGTH)
     )]
     pub request_id: Option<String>,
@@ -155,7 +155,7 @@ impl ActionProblem for FeedbackProblem {
             .on_field(PROBLEM_CODE_FIELD),
             Self::InvalidRequestId => ProblemSpec::new(
                 "invalid_request_id",
-                "A request id is the UUID in a response's `x-request-id` header.",
+                "A request id is the UUID in an MCP error's `request_id` or a response's `x-request-id` header.",
             )
             .on_field(REQUEST_ID_FIELD),
             Self::TooManyAttempts => TooManyAttempts.spec(),

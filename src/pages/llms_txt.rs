@@ -70,7 +70,8 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
          If an endpoint, its schema, an error or these docs got in your way, tell us: \
          `{feedback_method} {feedback_path}` (MCP tool `{feedback_name}`) works with any token, whatever its \
          scopes. Say what you tried, what you expected and what happened; include the endpoint, \
-         the error `code` and the `x-request-id` header if you have them. Never include secrets.\n",
+         the error `code` and the `x-request-id` header (`request_id` in an MCP error) if you have them. \
+         Never include secrets.\n",
         endpoints.join("\n")
     ))
 }
