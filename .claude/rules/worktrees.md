@@ -10,6 +10,9 @@ paths:
   - ".claude/hooks/worktree-guard.sh"
   - ".claude/hooks/worktree-ready.sh"
   - ".claude/hooks/session-context.sh"
+  - "scripts/test_runner.py"
+  - "scripts/test_runner_test.py"
+  - ".cargo/config.toml"
 ---
 
 # Parallel sessions and worktrees
@@ -52,6 +55,11 @@ paths:
 - Claude Code refuses git commands aimed outside the session's worktree,
   subagents included. Review uncommitted main-checkout changes from a
   session that hasn't entered a worktree.
+- Rust tests share one Postgres: `#[sqlx::test]` names each test's database
+  after the test alone, so two checkouts running the same test drop each
+  other's. `scripts/test_runner.py` (cargo's `runner`) holds
+  `<git common dir>/sqlx-test.lock` while a test binary runs; another
+  checkout's tests wait and say so. Other binaries pass straight through.
 - CPU: each worktree compiles in its own `target/`, and its e2e run uses 25%
   of the cores. Two or three worktrees building at once is comfortable;
   spec builders stay at two.
