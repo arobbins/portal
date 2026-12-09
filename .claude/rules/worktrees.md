@@ -48,7 +48,8 @@ paths:
   `--skip-check` is for docs or config only.
 - After landing, the worktree can take the next task (land rebases again) or
   go: `ExitWorktree` with `remove`, or the prompt at session exit.
-  `scripts/scratch-databases.sh drop` removes databases whose worktree is gone.
+  `scripts/scratch-databases.sh drop` removes databases whose worktree is gone;
+  `drop <worktree>` only that one's (never a live worktree's).
 - `scripts/tail_worktrees.py` follows every worktree live (edits, commits,
   checks, waiting and landing, what reached `main`); optional argument:
   seconds between polls. Activity comes from `ps` and `land.lock`.

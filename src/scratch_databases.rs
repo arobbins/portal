@@ -22,26 +22,57 @@ pub async fn run(database_url: &str, args: &[String]) {
     let mode = match args.first().map(String::as_str) {
         None | Some("list") => Mode::List,
         Some("drop") => Mode::Drop,
-        Some(_) => {
-            eprintln!("usage: webserver scratch-databases [list|drop]");
-            std::process::exit(2);
-        }
+        Some(_) => usage(),
     };
+    if args.len() > 2 {
+        usage();
+    }
+    let live = live_worktree_slugs();
+    let only = args.get(1).map(|name| {
+        chosen_worktree(name, &live).unwrap_or_else(|problem| {
+            eprintln!("{problem}");
+            std::process::exit(2);
+        })
+    });
     let dev = dev_database_name(database_url).expect("DATABASE_URL names no database");
     let db = PgPool::connect(database_url)
         .await
         .expect("could not connect to DATABASE_URL");
-    let scratch = find_scratch(&db, &dev, &live_worktree_slugs())
+    let scratch = find_scratch(&db, &dev, &live, only.as_deref())
         .await
         .expect("could not list databases");
     report(mode, &scratch, &db).await;
 }
 
-async fn find_scratch(db: &PgPool, dev: &str, live: &[String]) -> Result<Vec<String>, sqlx::Error> {
+fn usage() -> ! {
+    eprintln!("usage: webserver scratch-databases [list|drop] [worktree]");
+    std::process::exit(2);
+}
+
+fn chosen_worktree(name: &str, live: &[String]) -> Result<String, String> {
+    let slug = slug_of(name);
+    if slug.is_empty() {
+        return Err(format!("{name:?} names no worktree"));
+    }
+    if live.contains(&slug) {
+        return Err(format!(
+            "{name} is a live worktree: remove it before dropping its databases"
+        ));
+    }
+    Ok(slug)
+}
+
+async fn find_scratch(
+    db: &PgPool,
+    dev: &str,
+    live: &[String],
+    only: Option<&str>,
+) -> Result<Vec<String>, sqlx::Error> {
     let names = query_database_names(db).await?;
     Ok(names
         .into_iter()
         .filter(|name| is_scratch(name, dev, live))
+        .filter(|name| only.is_none_or(|slug| scratch_slug(name, dev) == Some(slug)))
         .collect())
 }
 
@@ -67,21 +98,20 @@ fn dev_database_name(database_url: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
-fn is_scratch(name: &str, dev: &str, live: &[String]) -> bool {
-    let Some(rest) = name
-        .strip_prefix(dev)
-        .and_then(|rest| rest.strip_prefix('_'))
-    else {
-        return false;
-    };
-    let Some(slug) = SUFFIXES.iter().find_map(|suffix| rest.strip_suffix(suffix)) else {
-        return false;
-    };
+fn scratch_slug<'a>(name: &'a str, dev: &str) -> Option<&'a str> {
+    let rest = name.strip_prefix(dev)?.strip_prefix('_')?;
+    let slug = SUFFIXES
+        .iter()
+        .find_map(|suffix| rest.strip_suffix(suffix))?;
     let well_formed = !slug.is_empty()
         && slug
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-    well_formed && !live.iter().any(|live| live == slug)
+    well_formed.then_some(slug)
+}
+
+fn is_scratch(name: &str, dev: &str, live: &[String]) -> bool {
+    scratch_slug(name, dev).is_some_and(|slug| !live.iter().any(|live| live == slug))
 }
 
 fn slug_of(folder: &str) -> String {
@@ -193,7 +223,7 @@ mod tests {
                 .unwrap();
         }
 
-        let found = find_scratch(&db, &dev, &[]).await.unwrap();
+        let found = find_scratch(&db, &dev, &[], None).await.unwrap();
         assert_eq!(found, vec![scratch.clone()]);
         report(Mode::Drop, &found, &db).await;
 
@@ -203,6 +233,46 @@ mod tests {
             assert!(left.contains(name), "{name} was kept");
             query_drop_database(name, &db).await.unwrap();
         }
+    }
+
+    #[sqlx::test]
+    async fn naming_a_worktree_drops_only_that_worktrees_copies(db: PgPool) {
+        let dev = format!("wsnamed{}", std::process::id());
+        let chosen = [format!("{dev}_probe_build"), format!("{dev}_probe_test")];
+        let kept = [
+            dev.clone(),
+            format!("{dev}_test"),
+            format!("{dev}_other_test"),
+            format!("{dev}_probe_x_test"),
+        ];
+        for name in kept.iter().chain(&chosen) {
+            sqlx::query(AssertSqlSafe(format!("CREATE DATABASE \"{name}\"")))
+                .execute(&db)
+                .await
+                .unwrap();
+        }
+
+        let only = chosen_worktree("probe", &[]).unwrap();
+        let found = find_scratch(&db, &dev, &[], Some(&only)).await.unwrap();
+        assert_eq!(found, chosen.to_vec());
+        report(Mode::Drop, &found, &db).await;
+
+        let left = query_database_names(&db).await.unwrap();
+        for name in &chosen {
+            assert!(!left.contains(name), "{name} was dropped");
+        }
+        for name in &kept {
+            assert!(left.contains(name), "{name} was kept");
+            query_drop_database(name, &db).await.unwrap();
+        }
+    }
+
+    #[test]
+    fn a_live_or_empty_worktree_name_is_refused() {
+        let live = vec!["agent_abc".to_string()];
+        assert_eq!(chosen_worktree("Agent-ABC", &[]).unwrap(), "agent_abc");
+        assert!(chosen_worktree("agent-abc", &live).is_err());
+        assert!(chosen_worktree("--", &[]).is_err());
     }
 
     #[test]

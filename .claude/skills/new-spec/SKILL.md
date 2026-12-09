@@ -218,8 +218,8 @@ All in this window; give the user a one-line milestone as each step finishes.
    backs out the build and its scenarios stop running again), then remove the worktree (`git worktree
    unlock` first if it's locked; if it refuses because of leftover files, look at them
    first, never `--force` blindly: uncommitted `.sqlx/` files go back to the builder) and
-   branch, drop its databases (`scripts/scratch-databases.sh drop`: every scratch
-   database whose worktree is gone)
+   branch, drop its databases (`scripts/scratch-databases.sh drop <worktree>`: only
+   that worktree's; without a name, every scratch database whose worktree is gone)
    If the branch isn't based on the current HEAD, rerun `check` on the merged result and
    revert if it's red. Then land it (`scripts/land.py`; `--rebase-merges` keeps the merge
    commit); it applies a new migration to the dev database, so restart `topcoat dev` after.
