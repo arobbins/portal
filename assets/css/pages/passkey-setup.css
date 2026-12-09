@@ -1,17 +1,3 @@
 .p-passkey-setup__skip {
   margin-top: var(--space-3);
 }
-
-.p-passkey-setup__decline-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--color-text-muted);
-  text-decoration: underline;
-  cursor: pointer;
-
-  &:hover {
-    color: var(--color-text);
-  }
-}

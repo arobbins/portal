@@ -11,6 +11,7 @@ pub enum ButtonVariant {
     Primary,
     Secondary,
     Danger,
+    Text,
 }
 
 impl ButtonVariant {
@@ -19,6 +20,7 @@ impl ButtonVariant {
             Self::Primary => "a-button--primary",
             Self::Secondary => "a-button--secondary",
             Self::Danger => "a-button--danger",
+            Self::Text => "a-button--text",
         }
     }
 }

@@ -150,6 +150,35 @@
   }
 }
 
+.a-button--text {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+
+  &:hover:not(:disabled) {
+    color: var(--color-text);
+    background-color: transparent;
+  }
+
+  &:active {
+    transform: none;
+  }
+
+  &:disabled {
+    background-color: transparent;
+  }
+
+  &.a-button--is-busy {
+    padding-inline-end: 1.6em;
+    --button-spinner-end: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .a-button:active {
     transform: none;

@@ -15,7 +15,7 @@ paths:
   Import components by module path: `components::button::{button, ButtonSize}`
   (`#[component]` generates a module named after the function; a
   multi-file component such as `form` re-exports its parts with `pub use`). Available: `button` (Primary /
-  Secondary / Danger; `needs_js: true` hides it without JavaScript; pass `href` to render it as a link, sized to its content, which ignores
+  Secondary / Danger / Text, an underlined button in the surrounding colour; `needs_js: true` hides it without JavaScript; pass `href` to render it as a link, sized to its content, which ignores
   `busy`, `disabled` and `button_type`), `form` controls (`form_field` / `form_input` take
   `max_length`; `form_field(hide_label: true)` keeps the label for screen
   readers only, for a search box with a placeholder; modal forms use `DialogForm` + `dialog_input`,

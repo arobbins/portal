@@ -10,10 +10,11 @@ use crate::components::button::{ButtonSize, ButtonVariant, button};
 use crate::components::icon::{IconName, icon};
 use crate::components::label::{LabelSize, label};
 
-const VARIANTS: [(ButtonVariant, &str); 3] = [
+const VARIANTS: [(ButtonVariant, &str); 4] = [
     (ButtonVariant::Primary, "Primary"),
     (ButtonVariant::Secondary, "Secondary"),
     (ButtonVariant::Danger, "Danger"),
+    (ButtonVariant::Text, "Text"),
 ];
 
 #[component]

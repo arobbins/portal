@@ -16,7 +16,7 @@ use crate::account::tabs::AccountSection;
 use crate::action::{ForPage, require_browser_caller};
 use crate::auth::handoff::destination_after_sign_in;
 use crate::auth::session::require_user;
-use crate::components::button::{ButtonType, ButtonVariant, button};
+use crate::components::button::{ButtonSize, ButtonType, ButtonVariant, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
 use crate::components::icon::IconName;
 use crate::components::panel::{PanelMark, panel, panel_footer, panel_header, panel_text};
@@ -99,13 +99,13 @@ pub async fn passkey_setup_page(cx: &Cx) -> Result<impl View> {
                     form(
                         submitting: Some(&is_declining),
                         attrs: attributes! { method="post" action=(href!(decline_passkey_prompt)) },
-                        <button
-                            class="p-passkey-setup__decline-button"
-                            type="submit"
-                            :disabled=$(is_declining.get())
-                        >
+                        button(
+                            variant: ButtonVariant::Text,
+                            size: ButtonSize::Sm,
+                            button_type: ButtonType::Submit,
+                            busy: $(is_declining.get()),
                             "Don't ask again"
-                        </button>
+                        )
                     )
                 )
             )
