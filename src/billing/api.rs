@@ -25,7 +25,7 @@ impl ApiAction for ListPlansAction {
     const METHOD: HttpMethod = HttpMethod::Get;
     const PATH: &'static str = "/api/v1/billing/plans";
     const SUMMARY: &'static str = "List the plans";
-    const DESCRIPTION: &'static str = "Lists every paid plan's prices, cheapest first. Every account starts on Free, which isn't listed. Pass a price id to start-checkout to put the account on that plan.";
+    const DESCRIPTION: &'static str = "Lists every paid plan's prices, cheapest first. Every account starts on Free, which isn't listed. To put the account on a plan, pass one of its price ids to Start a checkout (`start-checkout`, MCP tool `start_checkout`), which needs a token with the `billing:write` scope.";
     const PERMISSION: Permission = Permission::ViewPlans;
     const EFFECT: Effect = Effect::Reads;
 
@@ -148,3 +148,6 @@ impl ApiAction for StartCheckoutAction {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

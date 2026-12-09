@@ -327,6 +327,9 @@ until the user adds a card in the portal (R9); no special handling.
   R22)
 
 ## Changes
+- 2026-12-09: R14: `list_plans` names Start a checkout by its operation id and MCP tool
+  name and says it needs `billing:write`, so an agent without that scope knows why the
+  tool is missing (fbk_173N3E6pwtOdYkt9w11d); wording, server-tested.
 - 2026-12-04: the Plan and payment page is now called Plan (wording).
 - 2026-12-04: R8, R9: the Your plan card shows a status badge in its header, the plan name large, one "what's next" line and checked features; See plans moved to the header. Built UI-only.
 - 2026-12-04: approved R6 and R22.
