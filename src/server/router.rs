@@ -18,6 +18,7 @@ use crate::web::{CanonicalHost, attach_remote_addr, inject_globals, redirect_to_
 
 const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
 const FONTS_PATH: &str = "/assets/fonts";
+const BUNDLED_ASSETS_PATH: &str = "/_topcoat/assets/{*file}";
 const FONT_CACHE: &str = "public, max-age=31536000, immutable";
 
 #[expect(
@@ -29,11 +30,12 @@ pub fn router(app: App, assets: AssetBundle) -> Router {
     let canonical_host =
         CanonicalHost::from_base_url(app.config.origin()).expect("Config validated APP_BASE_URL");
     let health = health::router(app.db.clone());
-    let pages = crate::app::router(app.clone(), assets);
+    let pages = TowerService::new(crate::app::router(app.clone(), assets));
 
     let site = Router::new()
-        .fallback_service(TowerService::new(pages))
+        .fallback_service(pages.clone())
         .layer(middleware::from_fn_with_state(app, inject_globals))
+        .route_service(BUNDLED_ASSETS_PATH, pages)
         .nest_service(FONTS_PATH, fonts())
         .layer(middleware::from_fn(attach_remote_addr))
         .layer(middleware::from_fn_with_state(

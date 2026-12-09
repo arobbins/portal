@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { createAccount } from "../support/flows";
 import { expect, test } from "../support/test";
 
 const KB = 1024;
@@ -62,6 +63,18 @@ test("styles and scripts have a fingerprinted address browsers can keep for good
 
   for (const download of stylesAndScripts) {
     expect(download.path, download.path).toMatch(/-[0-9a-f]{16}\.(css|js)$/);
+    expect(download.cache, download.path).toBe("public, max-age=31536000, immutable");
+  }
+});
+
+test("signed-in browsers can keep styles and scripts for good too", async ({ page }, testInfo) => {
+  await createAccount(page, testInfo, "Asset Cacher");
+
+  const downloads = await downloadsFor(page, "/account");
+  const stylesAndScripts = downloads.filter((download) => ["stylesheet", "script"].includes(download.type));
+
+  expect(stylesAndScripts.length).toBeGreaterThan(1);
+  for (const download of stylesAndScripts) {
     expect(download.cache, download.path).toBe("public, max-age=31536000, immutable");
   }
 });
