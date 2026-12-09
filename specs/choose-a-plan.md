@@ -208,8 +208,8 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
 - The remembered price is only a price id, never trusted: it's checked against the
   offered prices when Checkout starts. It never changes which account pays.
 - Starting Checkout (page, API or MCP) or the portal is limited to 10 times per hour per
-  account; the public plans list to 60 requests per minute per IP (server-tested; the
-  e2e server relaxes rate limits).
+  account; the public plans list (API and MCP) to 60 requests per minute per IP; the
+  Pricing page isn't limited (server-tested; the e2e server relaxes rate limits).
 - Account billing pages are personal data and are never cached (`Cache-Control:
   no-store`); the signed-out Pricing page may be cached briefly.
 - No re-authentication: Stripe handles payment authentication (3-D Secure).
@@ -327,6 +327,8 @@ until the user adds a card in the portal (R9); no special handling.
   R22)
 
 ## Changes
+- 2026-12-09: the Pricing page no longer shares the API's 60-a-minute plans-list limit,
+  so busy networks still see every plan.
 - 2026-12-09: R14: `list_plans` names Start a checkout by its operation id and MCP tool
   name and says it needs `billing:write`, so an agent without that scope knows why the
   tool is missing (fbk_173N3E6pwtOdYkt9w11d); wording, server-tested.

@@ -5,7 +5,9 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer};
 
+use crate::billing::actions::{PlansProblem, UNAVAILABLE, list_plans};
 use crate::billing::testing::{FakeStripe, price, price_every};
+use crate::rate_limit::PLAN_LISTS_PER_IP_PER_MINUTE;
 use crate::server::router::router;
 
 async fn pricing_html(db: PgPool, stripe: &FakeStripe, path: &str) -> String {
@@ -151,4 +153,23 @@ async fn a_signed_out_visitor_can_choose_free_with_a_plain_link_to_register(db: 
     assert_eq!(html.matches(">Choose Free</a>").count(), 1);
     assert!(html.contains("href=\"/register\""));
     assert!(!html.contains("Current plan"));
+}
+
+#[sqlx::test]
+async fn pricing_still_lists_the_plans_after_the_api_limit_runs_out(db: PgPool) {
+    let stripe = FakeStripe::start().await;
+    let app = stripe.app(&db);
+    let visitor = app.env(None);
+    for _ in 0..PLAN_LISTS_PER_IP_PER_MINUTE {
+        list_plans(&visitor).await.unwrap().unwrap();
+    }
+    assert_eq!(
+        list_plans(&visitor).await.unwrap(),
+        Err(PlansProblem::TooManyRequests)
+    );
+
+    let html = pricing_html(db, &stripe, "/pricing").await;
+
+    assert!(html.contains("Choose Pro"));
+    assert!(!html.contains(UNAVAILABLE));
 }

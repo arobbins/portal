@@ -14,7 +14,7 @@ use super::plan_offers::plan_offers;
 use super::pricing_periods::{offer_prices, picked_period};
 use super::routes::take_billing_problem;
 use crate::action::browser_caller;
-use crate::billing::actions::{Billing, BillingPage, UNAVAILABLE, get_billing, list_plans};
+use crate::billing::actions::{Billing, BillingPage, UNAVAILABLE, get_billing, offered_plans};
 use crate::billing::catalog::PaidPrice;
 use crate::billing::catalog::{FREE_PLAN_KEY, FREE_PLAN_NAME};
 use crate::billing::money::money;
@@ -42,7 +42,7 @@ impl NodeViewParts for JsonLd {
 #[page("/pricing", with(Metadata::new().title(page_title("Pricing"))))]
 pub async fn pricing_page(cx: &Cx) -> Result<impl View> {
     let env = env(cx);
-    let (plans, unavailable) = match list_plans(&env).await? {
+    let (plans, unavailable) = match offered_plans(&env).await {
         Ok(list) => (list.data, false),
         Err(_) => (Vec::new(), true),
     };

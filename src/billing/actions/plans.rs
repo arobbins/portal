@@ -44,24 +44,29 @@ pub async fn list_plans(env: &Env<'_>) -> Outcome<PlanList, PlansProblem> {
     if !env.limits().allow_plan_list(env.ip).await? {
         return fail(PlansProblem::TooManyRequests);
     }
+    match offered_plans(env).await {
+        Ok(list) => Ok(Ok(list)),
+        Err(Unavailable) => fail(PlansProblem::Unavailable),
+    }
+}
+
+pub async fn offered_plans(env: &Env<'_>) -> Result<PlanList, Unavailable> {
     let Some(stripe) = env.stripe() else {
-        return Ok(Ok(PlanList {
+        return Ok(PlanList {
             data: Vec::new(),
             next_cursor: None,
-        }));
+        });
     };
-    let catalog = match load_catalog(stripe).await {
-        Ok(catalog) => catalog,
+    match load_catalog(stripe).await {
+        Ok(catalog) => Ok(PlanList {
+            data: catalog.prices,
+            next_cursor: None,
+        }),
         Err(error) => {
             tracing::warn!("plans unavailable: {error}");
-            return fail(PlansProblem::Unavailable);
+            Err(Unavailable)
         }
-    };
-
-    Ok(Ok(PlanList {
-        data: catalog.prices,
-        next_cursor: None,
-    }))
+    }
 }
 
 #[cfg(test)]
