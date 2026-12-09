@@ -7,11 +7,13 @@ use topcoat::{
     context::Cx,
     router::{error::see_other, href, request},
 };
-use tower_sessions::Session;
+use tower_sessions::{Expiry, Session};
 
 use crate::auth::pages::login::login_page;
 use crate::devices::known::{known_device_cookie, known_device_token, recognize_device};
-use crate::devices::lifecycle::{SignInMethod, end_device, keep_device, load_device, start_device};
+use crate::devices::lifecycle::{
+    DEVICE_IDLE_LIMIT, SignInMethod, end_device, keep_device, load_device, start_device,
+};
 use crate::env::{App, Env};
 use crate::ids::UserId;
 use crate::passkeys::prompt_grant::revoke_passkey_prompt;
@@ -34,15 +36,24 @@ pub async fn load_signed_in_user(session: &Session, app: &App) -> Result<Option<
     let Some(auth) = session.get::<SessionAuth>(SESSION_AUTH).await? else {
         return Ok(None);
     };
-    let user = load_device(app, auth.user_id, &auth.device).await?;
+    let device = load_device(app, auth.user_id, &auth.device).await?;
 
-    match user {
-        Some(user) if user.session_version == auth.session_version => Ok(Some(Arc::new(user))),
+    match device {
+        Some(device) if device.user.session_version == auth.session_version => {
+            if device.touched {
+                session.set_expiry(Some(session_expiry()));
+            }
+            Ok(Some(Arc::new(device.user)))
+        }
         _ => {
             session.flush().await?;
             Ok(None)
         }
     }
+}
+
+pub fn session_expiry() -> Expiry {
+    Expiry::OnInactivity(DEVICE_IDLE_LIMIT)
 }
 
 pub async fn current_device(session: &Session) -> Result<Option<String>> {
@@ -147,13 +158,14 @@ async fn remember(session: &Session, user: &User, device: String) -> Result<()> 
 mod tests {
     use super::*;
     use crate::auth::password::hash_password;
+    use crate::env::Clock;
     use crate::passkeys::prompt_grant::{grant_passkey_prompt, passkey_prompt_granted};
     use crate::user::queries::{
         NewUser, query_get_user_by_id, query_insert_user, query_update_password,
     };
     use crate::user::testing::active_user;
     use sqlx::PgPool;
-    use time::OffsetDateTime;
+    use time::{Duration, OffsetDateTime};
     use tower_sessions::MemoryStore;
 
     #[sqlx::test]
@@ -254,6 +266,41 @@ mod tests {
 
         assert!(load_signed_in_user(&session, &app).await.unwrap().is_none());
         assert!(session.is_empty().await);
+    }
+
+    #[sqlx::test]
+    async fn a_session_is_saved_again_when_its_device_is_seen(db: PgPool) {
+        let user = active_user("tester@example.test", &db).await;
+        let app = App::for_tests(db.clone());
+        let store = Arc::new(MemoryStore::default());
+        let expiry = Some(session_expiry());
+        let session = Session::new(None, store.clone(), expiry);
+        start_session(&app.env(None), &session, &user, "", SignInMethod::Password)
+            .await
+            .unwrap();
+        session.save().await.unwrap();
+
+        let moments_later = Session::new(session.id(), store.clone(), expiry);
+        assert!(
+            load_signed_in_user(&moments_later, &app)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(!moments_later.is_modified());
+
+        let later_that_day = App {
+            clock: Clock::Fixed(app.clock.now() + Duration::hours(23)),
+            ..app.clone()
+        };
+        let still_active = Session::new(session.id(), store, expiry);
+        assert!(
+            load_signed_in_user(&still_active, &later_that_day)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(still_active.is_modified());
     }
 
     #[sqlx::test]

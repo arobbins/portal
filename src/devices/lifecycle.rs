@@ -64,20 +64,29 @@ pub async fn start_device(
     Ok(public_id)
 }
 
+pub struct LoadedDevice {
+    pub user: User,
+    pub touched: bool,
+}
+
 pub async fn load_device(
     app: &App,
     user_id: UserId,
     public_id: &str,
-) -> Result<Option<User>, sqlx::Error> {
+) -> Result<Option<LoadedDevice>, sqlx::Error> {
     let Some(device) = query_get_signed_in_device(user_id, public_id, &app.db).await? else {
         return Ok(None);
     };
     let now = app.clock.now();
-    if now - device.last_seen_at >= LAST_SEEN_PRECISION {
+    let touched = now - device.last_seen_at >= LAST_SEEN_PRECISION;
+    if touched {
         query_touch_device(public_id, now, &app.db).await?;
     }
 
-    Ok(Some(device.user))
+    Ok(Some(LoadedDevice {
+        user: device.user,
+        touched,
+    }))
 }
 
 pub async fn keep_device(

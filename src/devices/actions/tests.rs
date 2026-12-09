@@ -149,7 +149,7 @@ async fn signing_out_other_devices_keeps_this_one_and_bumps_the_session_version(
         load_device(&app, user.id, &here)
             .await
             .unwrap()
-            .map(|u| u.session_version),
+            .map(|device| device.user.session_version),
         Some(updated.session_version)
     );
     assert!(load_device(&app, user.id, &phone).await.unwrap().is_none());

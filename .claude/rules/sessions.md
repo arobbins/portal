@@ -17,7 +17,10 @@ paths:
 - **Signed-in state**: the session stores one `SessionAuth { user_id,
   session_version, device }` value (never separate keys) and every signed-in
   browser has a `user_devices` row (`devices/`, `dev_…` public id, user agent,
-  IP, `last_seen_at` written at most every 5 minutes). A session is valid only
+  IP, `last_seen_at` written at most every 5 minutes). Sessions expire after
+  a day idle (`session_expiry()`); tower-sessions only saves a modified
+  session, so writing `last_seen_at` also marks the session modified, which
+  slides its expiry and cookie. A session is valid only
   while its device row exists and both versions match the user's, so **any
   query that changes a password (or should log out every device) must do
   `session_version = session_version + 1`**. Sign in only through

@@ -40,14 +40,14 @@ use tokio::net::TcpListener;
 use topcoat::asset::AssetBundle;
 use tower::Layer;
 use tower_http::normalize_path::NormalizePathLayer;
+use tower_sessions::SessionManagerLayer;
 use tower_sessions::cookie::SameSite;
-use tower_sessions::{Expiry, SessionManagerLayer};
 use tower_sessions_sqlx_store::PostgresStore;
 
 use crate::auth::actions::{EmailChangeJob, PasswordResetJob, RegistrationJob};
+use crate::auth::session::session_expiry;
 use crate::billing::jobs::{CancelStripeSubscription, UpdateStripeCustomerEmail};
 use crate::config::{Config, database_url};
-use crate::devices::lifecycle::DEVICE_IDLE_LIMIT;
 use crate::env::App;
 use crate::jobs::{Handler, Worker};
 use crate::mail::SendEmail;
@@ -154,7 +154,7 @@ fn session_layer(config: &Config, sessions: PostgresStore) -> SessionManagerLaye
         .with_secure(config.is_https())
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
-        .with_expiry(Expiry::OnInactivity(DEVICE_IDLE_LIMIT))
+        .with_expiry(session_expiry())
 }
 
 async fn listener(bind_address: &str) -> TcpListener {
