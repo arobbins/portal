@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 CHECK = ["scripts/check-summary.sh", "--changed"]
+MIGRATE = ["sqlx", "migrate", "run"]
 WAIT = 30 * 60
 
 
@@ -86,11 +87,25 @@ def update_main_checkout(main_checkout, sha, say):
     if result is None or result.returncode != 0:
         say(f"The main checkout ({main_checkout}) couldn't fast-forward: it isn't on main or has "
             "uncommitted changes in the same files. Run `git merge --ff-only origin/main` there when it's free.")
-    else:
-        say("The main checkout is up to date; topcoat dev on :3000 rebuilds with it.")
+        return False
+    say("The main checkout is up to date; topcoat dev on :3000 rebuilds with it.")
+    return True
 
 
-def land(path, check=CHECK, say=print, wait=WAIT):
+def apply_migrations(main_checkout, updated, migrate, say):
+    command = " ".join(MIGRATE)
+    if not updated:
+        say(f"This landing adds migrations: once the main checkout has it, run `{command}` there "
+            "before topcoat dev builds.")
+        return
+    if subprocess.run(migrate, cwd=main_checkout).returncode != 0:
+        say(f"The new migrations didn't apply to the dev database: run `{command}` in {main_checkout} "
+            "before topcoat dev builds (its queries are checked against that database).")
+        return
+    say("Applied the new migrations to the dev database; restart topcoat dev.")
+
+
+def land(path, check=CHECK, say=print, wait=WAIT, migrate=MIGRATE):
     root, common_dir = worktree_root(Path(path))
     dirty = out(root, "status", "--porcelain")
     if dirty:
@@ -106,13 +121,16 @@ def land(path, check=CHECK, say=print, wait=WAIT):
         if behind:
             rebase(root, behind, check, say)
         subjects = out(root, "log", "--format=  %h %s", "origin/main..HEAD")
+        migrations = out(root, "diff", "--name-only", "origin/main..HEAD", "--", "migrations")
         sha = out(root, "rev-parse", "HEAD")
         pushed = git(root, "push", "--quiet", "origin", "HEAD:main", check=False)
         if pushed.returncode != 0:
             raise LandError(f"The push failed, so nothing landed:\n{pushed.stderr.strip()}\n"
                             "If origin/main moved (a push outside land.py), run land again.")
         say(f"Landed on main at {sha[:7]}:\n{subjects}")
-        update_main_checkout(common_dir.parent, sha, say)
+        updated = update_main_checkout(common_dir.parent, sha, say)
+        if migrations:
+            apply_migrations(common_dir.parent, updated, migrate, say)
 
 
 def main():

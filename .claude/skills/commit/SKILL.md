@@ -46,8 +46,8 @@ only when something in step 1 or 2 is off.
 
 - In a worktree: `scripts/land.py`, in the background (it may wait for
   another session's landing). If `main` moved it rebases and reruns `check
-  --changed`, then pushes to `main`, fast-forwards the main checkout and
-  prints the landed sha. Docs or config only → `--skip-check`. A conflict or
+  --changed`, then pushes to `main`, fast-forwards the main checkout, applies
+  any new migration to the dev database there, and prints the landed sha. Docs or config only → `--skip-check`. A conflict or
   a red recheck lands nothing: fix it in the worktree, commit, land again.
   Never push to `main` by hand.
 - Multi-day work: `git push -u origin <branch>` keeps it on GitHub; land it

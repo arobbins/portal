@@ -12,6 +12,7 @@ from worktree_fixture import Repos, commit, git, write
 
 PASS = ["true"]
 FAIL = ["false"]
+MIGRATE = [sys.executable, "-c", "open('migrated', 'a').write('ran\\n')"]
 
 
 class LandTest(unittest.TestCase):
@@ -22,15 +23,52 @@ class LandTest(unittest.TestCase):
         self.tree = self.repos.worktree("task")
         self.said = []
 
-    def land(self, worktree=None, check=PASS):
-        return land.land(worktree or self.tree, check=check, say=self.said.append)
+    def land(self, worktree=None, check=PASS, migrate=MIGRATE):
+        return land.land(worktree or self.tree, check=check, say=self.said.append, migrate=migrate)
 
     def land_elsewhere(self, path, text):
         other = self.repos.worktree(f"other-{len(self.said)}-{time.monotonic_ns()}")
         write(other / path, text)
         sha = commit(other, f"Change {path} elsewhere")
-        land.land(other, check=PASS, say=lambda _: None)
+        land.land(other, check=PASS, say=lambda _: None, migrate=MIGRATE)
         return sha
+
+
+class Migrations(LandTest):
+    def test_landing_a_migration_runs_it_in_the_main_checkout(self):
+        write(self.tree / "migrations" / "1_add.sql", "SELECT 1;\n")
+        commit(self.tree, "Add a migration")
+
+        self.land()
+
+        self.assertEqual((self.main / "migrated").read_text(), "ran\n")
+        self.assertIn("Applied the new migrations", "\n".join(self.said))
+
+    def test_landing_without_a_migration_runs_none(self):
+        write(self.tree / "feature.txt", "done\n")
+        commit(self.tree, "Add the feature")
+
+        self.land()
+
+        self.assertFalse((self.main / "migrated").exists())
+
+    def test_a_failed_migration_still_lands_and_says_how_to_run_it(self):
+        write(self.tree / "migrations" / "1_add.sql", "SELECT 1;\n")
+        sha = commit(self.tree, "Add a migration")
+
+        self.land(migrate=FAIL)
+
+        self.assertEqual(self.repos.remote_main(), sha)
+        self.assertIn("migrate run", "\n".join(self.said))
+
+    def test_no_migration_runs_when_the_main_checkout_cannot_fast_forward(self):
+        write(self.main / "migrations" / "1_add.sql", "local edit\n")
+        write(self.tree / "migrations" / "1_add.sql", "SELECT 1;\n")
+        commit(self.tree, "Add a migration")
+
+        self.land()
+
+        self.assertFalse((self.main / "migrated").exists())
 
 
 class Landing(LandTest):

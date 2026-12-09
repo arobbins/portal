@@ -222,7 +222,7 @@ All in this window; give the user a one-line milestone as each step finishes.
    database whose worktree is gone)
    If the branch isn't based on the current HEAD, rerun `check` on the merged result and
    revert if it's red. Then land it (`scripts/land.py`; `--rebase-merges` keeps the merge
-   commit); the dev server applies a new migration when it restarts with the landed code.
+   commit); it applies a new migration to the dev database, so restart `topcoat dev` after.
    Should-fix findings become a follow-up the user decides on; they don't block.
 5. Take screenshots from this worktree (`cd e2e && npm run screenshot`) and report:
    the merge commit, how to revert it, the screenshots, should-fix follow-ups, and any

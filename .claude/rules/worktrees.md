@@ -37,7 +37,10 @@ paths:
   --changed` with `CHANGED_SINCE=origin/main`, so the branch's committed
   files count; a red recheck resets the branch to before the rebase, so the
   next landing checks again. Then it pushes `HEAD:main` and fast-forwards the main
-  checkout, or says why it couldn't. `--skip-check` is for docs or config only.
+  checkout, or says why it couldn't. When the landed commits add a migration it
+  runs it there too: `topcoat dev` checks every query against the dev database
+  while compiling, so it can't build until the database has the new schema.
+  `--skip-check` is for docs or config only.
 - After landing, the worktree can take the next task (land rebases again) or
   go: `ExitWorktree` with `remove`, or the prompt at session exit.
   `scripts/scratch-databases.sh drop` removes databases whose worktree is gone.
