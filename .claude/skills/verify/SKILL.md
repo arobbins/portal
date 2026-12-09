@@ -14,9 +14,11 @@ Find the spec for the feature (`ls e2e/tests`; one spec per feature, e.g. profil
 `profile.spec.ts`, theme → `theme.spec.ts`, layout → `mobile.spec.ts`). Then:
 
 ```sh
-cd e2e && npx playwright test <spec-name> --project=chromium --reporter=line
+cd e2e && npx playwright test tests/<spec-name>.spec.ts --project=chromium --reporter=line
 ```
 
+- Give the spec's path, not a bare name: the filter matches the whole path, so `pricing`
+  in a worktree named `pricing-…` runs every spec.
 - Add `-g "<test title>"` to run one test.
 - The first run builds into `target/e2e` and starts its own server on :3100 with the test
   database, so it's slow once and fast afterwards. It never touches the dev server or data.
