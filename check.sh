@@ -88,30 +88,8 @@ if runs rust; then
 
   step "Rust tests (with coverage)"
   topcoat asset bundle
-  rust_tests() {
-    rm -f target/state-machines/*.json target/state-machines/walks/*.json
-    cargo llvm-cov --json --summary-only --output-path target/coverage.json 2>&1 | tee target/rust-tests.log
-  }
-  only_test_db_collisions() {
-    python3 - target/rust-tests.log <<'PY'
-import re, sys
-lines = open(sys.argv[1], errors="replace").read().splitlines()
-failed = {m[1] for line in lines if (m := re.match(r"test (\S+) \.\.\. FAILED$", line))}
-collided = {
-    m[1]
-    for line, message in zip(lines, lines[1:])
-    if (m := re.match(r"thread '([^']+)' .*panicked at", line))
-    and message.startswith("failed to connect to setup test database")
-    and '"55006"' in message
-}
-sys.exit(0 if failed and failed <= collided else 1)
-PY
-  }
-  if ! rust_tests; then
-    only_test_db_collisions || { python3 scripts/state_machine_report.py; exit 1; }
-    echo "Rerunning Rust tests once: every failure was a test database that another worktree's run was using"
-    rust_tests || { python3 scripts/state_machine_report.py; exit 1; }
-  fi
+  rm -f target/state-machines/*.json target/state-machines/walks/*.json
+  cargo llvm-cov --json --summary-only --output-path target/coverage.json || { python3 scripts/state_machine_report.py; exit 1; }
 
   step "Coverage (Rust tests: all code, actions, queries)"
   python3 scripts/coverage.py
