@@ -4,6 +4,11 @@ paths:
   - "e2e/support/environment.ts"
   - "e2e/support/serve.ts"
   - "scripts/scratch-databases.sh"
+  - "src/scratch_databases.rs"
+  - "scripts/drop-scratch-databases-in-background.sh"
+  - ".claude/hooks/worktree-removed.sh"
+  - "scripts/worktree_removed_test.py"
+  - "scripts/sweep-scratch-databases.sh"
 ---
 
 # The e2e server and its databases
@@ -16,6 +21,15 @@ or dev data. A git worktree gets its own port, `…_<worktree>_test` database
 and 25% of the cores (main 75%; `support/environment.ts`), so parallel
 agents never collide or overload the machine; override with `E2E_PORT` /
 `TEST_DATABASE_URL` / `E2E_WORKERS`. A scratch database is always `<dev
-db>_<slug>_test` or `_build` (slug: lowercase letters, digits, `_`), so
-`scripts/scratch-databases.sh drop` can remove it; two e2e servers never
-share one test database (emailed links name whichever server sent them).
+db>_<slug>_test` or `_build` (slug: lowercase letters, digits, `_`); two
+e2e servers never share one test database (emailed links name whichever
+server sent them).
+
+Scratch databases are dropped automatically, in the background (log:
+`target/scratch-databases.log`): `worktree-removed.sh` (PostToolUse on
+`ExitWorktree` `remove`) drops that worktree's, and every main-checkout
+session start (`sweep-scratch-databases.sh`) drops those of worktrees removed any
+other way. Both go through `scripts/drop-scratch-databases-in-background.sh`.
+By hand: `scripts/scratch-databases.sh [list|drop] [<worktree>]`; it never
+drops a live worktree's or the dev database, and reads the database list
+before the worktree list, so a worktree set up meanwhile keeps its own.

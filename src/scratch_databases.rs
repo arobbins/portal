@@ -27,9 +27,8 @@ pub async fn run(database_url: &str, args: &[String]) {
     if args.len() > 2 {
         usage();
     }
-    let live = live_worktree_slugs();
     let only = args.get(1).map(|name| {
-        chosen_worktree(name, &live).unwrap_or_else(|problem| {
+        chosen_worktree(name, &live_worktree_slugs()).unwrap_or_else(|problem| {
             eprintln!("{problem}");
             std::process::exit(2);
         })
@@ -38,7 +37,7 @@ pub async fn run(database_url: &str, args: &[String]) {
     let db = PgPool::connect(database_url)
         .await
         .expect("could not connect to DATABASE_URL");
-    let scratch = find_scratch(&db, &dev, &live, only.as_deref())
+    let scratch = find_scratch(&db, &dev, async || live_worktree_slugs(), only.as_deref())
         .await
         .expect("could not list databases");
     report(mode, &scratch, &db).await;
@@ -65,13 +64,14 @@ fn chosen_worktree(name: &str, live: &[String]) -> Result<String, String> {
 async fn find_scratch(
     db: &PgPool,
     dev: &str,
-    live: &[String],
+    live: impl AsyncFnOnce() -> Vec<String>,
     only: Option<&str>,
 ) -> Result<Vec<String>, sqlx::Error> {
     let names = query_database_names(db).await?;
+    let live = live().await;
     Ok(names
         .into_iter()
-        .filter(|name| is_scratch(name, dev, live))
+        .filter(|name| is_scratch(name, dev, &live))
         .filter(|name| only.is_none_or(|slug| scratch_slug(name, dev) == Some(slug)))
         .collect())
 }
@@ -212,6 +212,37 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn a_worktree_set_up_during_a_sweep_keeps_its_databases(db: PgPool) {
+        let dev = format!("wsrace{}", std::process::id());
+        let gone = format!("{dev}_gone_test");
+        let fresh = format!("{dev}_fresh_build");
+        let create = async |name: &str| {
+            sqlx::query(AssertSqlSafe(format!("CREATE DATABASE \"{name}\"")))
+                .execute(&db)
+                .await
+                .unwrap();
+        };
+        create(&gone).await;
+
+        let found = find_scratch(
+            &db,
+            &dev,
+            async || {
+                create(&fresh).await;
+                Vec::new()
+            },
+            None,
+        )
+        .await
+        .unwrap();
+
+        for name in [&gone, &fresh] {
+            query_drop_database(name, &db).await.unwrap();
+        }
+        assert_eq!(found, vec![gone]);
+    }
+
+    #[sqlx::test]
     async fn drop_removes_only_scratch_copies(db: PgPool) {
         let dev = format!("wsprobe{}", std::process::id());
         let scratch = format!("{dev}_probe_test");
@@ -223,7 +254,9 @@ mod tests {
                 .unwrap();
         }
 
-        let found = find_scratch(&db, &dev, &[], None).await.unwrap();
+        let found = find_scratch(&db, &dev, async || Vec::new(), None)
+            .await
+            .unwrap();
         assert_eq!(found, vec![scratch.clone()]);
         report(Mode::Drop, &found, &db).await;
 
@@ -253,7 +286,9 @@ mod tests {
         }
 
         let only = chosen_worktree("probe", &[]).unwrap();
-        let found = find_scratch(&db, &dev, &[], Some(&only)).await.unwrap();
+        let found = find_scratch(&db, &dev, async || Vec::new(), Some(&only))
+            .await
+            .unwrap();
         assert_eq!(found, chosen.to_vec());
         report(Mode::Drop, &found, &db).await;
 

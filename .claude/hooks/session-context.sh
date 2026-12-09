@@ -52,11 +52,7 @@ main_checkout_services() {
     echo "- Dev database: NOT reachable (sqlx migrate info failed). Builds still work with SQLX_OFFLINE=true (uses .sqlx/), but new or changed queries need Postgres; ask the user to start it."
   fi
 
-  scratch=$(with_timeout 15 scripts/scratch-databases.sh list 2>/dev/null)
-  if [[ $? -eq 0 && -n "$scratch" && "$scratch" != "No scratch databases." ]]; then
-    count=$(wc -l <<<"$scratch" | tr -d ' ')
-    echo "- Scratch databases left over: $count (\`scripts/scratch-databases.sh\` lists them, \`scripts/scratch-databases.sh drop\` removes them)"
-  fi
+  scripts/sweep-scratch-databases.sh
 
   if lsof -nP -iTCP:3000 -sTCP:LISTEN >/dev/null 2>&1; then
     echo "- topcoat dev: something is listening on :3000 (don't start a second server; use http://localhost:3000)"
