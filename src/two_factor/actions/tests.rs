@@ -2,16 +2,24 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use super::*;
 use crate::auth::password::CurrentPasswordProblem;
-use crate::env::App;
+use crate::env::{App, Clock};
 use crate::two_factor::codes::{code_at, new_secret};
 use crate::user::model::User;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
+fn pinned_app(db: &PgPool) -> App {
+    App {
+        clock: Clock::Fixed(OffsetDateTime::now_utc()),
+        ..App::for_tests(db.clone())
+    }
+}
+
 async fn with_two_factor(email: &str, db: &PgPool) -> (Arc<User>, String) {
-    let app = App::for_tests(db.clone());
+    let app = pinned_app(db);
     let env = app.env(None);
     let user = active_user(email, db).await;
     let secret = new_secret();
@@ -58,7 +66,7 @@ async fn subjects(email: &str, db: &PgPool) -> Vec<String> {
 
 #[sqlx::test]
 async fn turning_on_needs_the_password_and_a_code_from_the_app(db: PgPool) {
-    let app = App::for_tests(db.clone());
+    let app = pinned_app(&db);
     let env = app.env(None);
     let user = active_user("totp-on@example.test", &db).await;
     let caller = Caller::browser(user.clone());
@@ -124,7 +132,7 @@ async fn turning_on_needs_the_password_and_a_code_from_the_app(db: PgPool) {
 
 #[sqlx::test]
 async fn each_app_code_and_recovery_code_works_once(db: PgPool) {
-    let app = App::for_tests(db.clone());
+    let app = pinned_app(&db);
     let env = app.env(None);
     let user = active_user("totp-use@example.test", &db).await;
     let caller = Caller::browser(user.clone());
@@ -164,7 +172,7 @@ async fn each_app_code_and_recovery_code_works_once(db: PgPool) {
 
 #[sqlx::test]
 async fn new_recovery_codes_replace_the_old_ones_and_turning_off_removes_everything(db: PgPool) {
-    let app = App::for_tests(db.clone());
+    let app = pinned_app(&db);
     let env = app.env(None);
     let user = active_user("totp-off@example.test", &db).await;
     let caller = Caller::browser(user.clone());
@@ -214,7 +222,7 @@ const AT_ONCE_WITHIN_THE_PASSWORD_LIMIT: usize = 4;
 
 #[sqlx::test]
 async fn concurrent_new_recovery_codes_leave_exactly_ten(db: PgPool) {
-    let app = App::for_tests(db.clone());
+    let app = pinned_app(&db);
     let (user, _) = with_two_factor("totp-regen-race@example.test", &db).await;
     let mut replaces = tokio::task::JoinSet::new();
     for _ in 0..AT_ONCE_WITHIN_THE_PASSWORD_LIMIT {
@@ -240,7 +248,7 @@ async fn concurrent_new_recovery_codes_leave_exactly_ten(db: PgPool) {
 
 #[sqlx::test]
 async fn wrong_codes_lock_the_second_step_even_after_a_correct_password(db: PgPool) {
-    let app = App::for_tests(db.clone());
+    let app = pinned_app(&db);
     let env = app.env(None);
     let user = active_user("totp-guess@example.test", &db).await;
     let caller = Caller::browser(user.clone());
@@ -277,7 +285,7 @@ async fn wrong_codes_lock_the_second_step_even_after_a_correct_password(db: PgPo
 
 #[sqlx::test]
 async fn concurrent_wrong_codes_are_checked_at_most_five_times(db: PgPool) {
-    let app = App::for_tests(db.clone());
+    let app = pinned_app(&db);
     let (user, secret) = with_two_factor("totp-race@example.test", &db).await;
     let mut guesses = tokio::task::JoinSet::new();
     for _ in 0..10 {
@@ -309,7 +317,7 @@ async fn concurrent_wrong_codes_are_checked_at_most_five_times(db: PgPool) {
 
 #[sqlx::test]
 async fn codes_from_one_address_are_limited_across_accounts(db: PgPool) {
-    let app = App::for_tests(db.clone());
+    let app = pinned_app(&db);
     let env = app.env(from(3));
     let mut users = Vec::new();
     for name in ["one", "two", "three"] {
@@ -339,7 +347,7 @@ async fn a_correct_password_alone_never_signs_in_an_account_with_two_factor(db: 
     use crate::auth::actions::{PasswordSignIn, SignIn, sign_in_with_password};
     let (protected, _) = with_two_factor("protected@example.test", &db).await;
     let plain = active_user("plain@example.test", &db).await;
-    let app = App::for_tests(db);
+    let app = pinned_app(&db);
     let answer = async |email: &str| {
         let input = SignIn {
             email: email.to_string(),
