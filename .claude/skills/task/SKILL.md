@@ -86,8 +86,14 @@ Waiting on: nothing | <what, about how long>
 Other sessions: <n> commits landed meanwhile; files in common: none | <files> | n/a (main hadn't moved); nothing overwritten
 Worktree: removed | kept (<why>)
 Needs you: nothing | <the question>
+Can I close this tab yet? yes | yes (CI result goes to the nightly report) | no: <why>
 ```
 
 CI runs once per push to `main` (never per rebase) and nothing waits for it,
 so "Waiting on" leaves it out; when it finishes, one line if green, the
-failure if red.
+failure if red. "Can I close this tab yet?" is yes once nothing waits,
+nothing needs you and any unlanded work is in a kept worktree; it doesn't
+wait for CI. Until CI finishes, say "(CI result goes to the nightly
+report)": a closed tab's result reaches the 03:00 nightly (`follow_ci.py
+--all`), which reverts a red lint-only landing and reports any other red
+one to fix the next day.
