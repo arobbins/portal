@@ -192,7 +192,8 @@ use the full steps below.
 All in this window; give the user a one-line milestone as each step finishes.
 
 1. Worktrees start from `origin/main`, not the local branch. Land the approval commit
-   first (`scripts/land.py`; the user authorised this). Then spawn the `spec-builder` agent with
+   first: `scripts/check-summary.sh --changed` (lint, and its scenarios, which pass as
+   expected failures while `unbuilt`), then `scripts/land.py`; the user authorised this. Then spawn the `spec-builder` agent with
    `isolation: "worktree"` and the spec path; it first checks the approval commit is there. It works
    in its own git worktree (own e2e port, test database and compile database from
    `scripts/worktree-database.sh`, so its migrations never reach the shared dev
@@ -220,8 +221,9 @@ All in this window; give the user a one-line milestone as each step finishes.
    first, never `--force` blindly: uncommitted `.sqlx/` files go back to the builder) and
    branch, drop its databases (`scripts/scratch-databases.sh drop <worktree>`: only
    that worktree's; without a name, every scratch database whose worktree is gone)
-   If the branch isn't based on the current HEAD, rerun `check` on the merged result and
-   revert if it's red. Then land it (`scripts/land.py`; `--rebase-merges` keeps the merge
+   The builder's full check covers the merge commit, which differs from its branch only
+   in the spec (`landing.md`). If the branch isn't based on the current HEAD, the merge
+   holds more than the build: rerun `check` on the merged result and revert if it's red. Then land it (`scripts/land.py`; `--rebase-merges` keeps the merge
    commit); it applies a new migration to the dev database, so restart `topcoat dev` after.
    Should-fix findings become a follow-up the user decides on; they don't block.
 5. Take screenshots from this worktree (`cd e2e && npm run screenshot`) and report:

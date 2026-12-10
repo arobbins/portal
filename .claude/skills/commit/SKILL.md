@@ -13,10 +13,11 @@ something in step 1 or 2 is off.
 
 ## 1. Confirm it's green
 
-- Code changed since the last check in this session → run the check
-  `scripts/task_score.py` names for the task (`--quick`, `--changed`, or no
-  flag) in the background and wait; CI runs everything after the push.
-  Pure config → skip, and say so.
+- Run the check `scripts/task_score.py` names, in the background, once edits
+  have stopped. Its pass is recorded for exactly the files it checked and
+  `land.py` refuses without one, so commit those files and nothing else; an
+  edit after it means checking again. Docs only: land with `--skip-check`
+  instead. CI runs everything after the push.
 - A page, form, component or flow changed → the `verify` skill passed after
   the last edit.
 - `convention-reviewer` reported no must-fix (skip only for docs-only changes).
@@ -45,16 +46,10 @@ something in step 1 or 2 is off.
 ## 4. Land
 
 - In a worktree: `scripts/land.py`, in the background (it may wait for
-  another session's landing). If `main` moved it rebases and rechecks:
-  format, conventions, clippy and, if the branch changed Rust-side files,
-  the Rust tests (no Playwright) when the
-  branch and the newly landed work share no files and leave the build and
-  core alone, else `check --changed`. Then it
-  pushes to `main`, fast-forwards the main checkout, applies any new
-  migration to the dev database there, and prints the landed sha, what
-  landed meanwhile and that nothing was overwritten. A conflict or a red recheck lands nothing: fix it in the
-  worktree, commit, land again. `--skip-check` is refused unless only docs
-  changed. Never push to `main` by hand.
+  another session's landing). It prints the landed sha, what landed
+  meanwhile and that nothing was overwritten; every refusal lands nothing
+  and says what to do (fix it in the worktree, commit, land again). How it
+  works: `landing.md`. Never push to `main` by hand.
 - Landed → `ExitWorktree` with `remove` (scratch databases go with it)
   before watching CI; keep it only if the user said so or work is unlanded.
   It counts the landed commits as unmerged (it compares with where the

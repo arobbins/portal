@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_passes
 import land
 from worktree_fixture import Repos, commit, git, write
 
@@ -24,12 +25,18 @@ class LandTest(unittest.TestCase):
         self.said = []
 
     def land(self, worktree=None, check=PASS, light=PASS, migrate=MIGRATE):
-        return land.land(worktree or self.tree, check=check, light=light, say=self.said.append, migrate=migrate)
+        tree = worktree or self.tree
+        self.checked(tree)
+        return land.land(tree, check=check, light=light, say=self.said.append, migrate=migrate)
+
+    def checked(self, tree, level="full"):
+        check_passes.record(tree, level, check_passes.working_tree(tree))
 
     def land_elsewhere(self, path, text):
         other = self.repos.worktree(f"other-{len(self.said)}-{time.monotonic_ns()}")
         write(other / path, text)
         sha = commit(other, f"Change {path} elsewhere")
+        self.checked(other)
         land.land(other, check=PASS, light=PASS, say=lambda _: None, migrate=MIGRATE)
         return sha
 
@@ -119,6 +126,89 @@ class Refusing(LandTest):
         self.assertEqual(self.repos.remote_main(), before)
 
 
+class Gate(LandTest):
+    def land_unchecked(self, skip=False):
+        return land.land(self.tree, check=PASS, light=PASS, say=self.said.append, migrate=MIGRATE, skip=skip)
+
+    def test_refuses_without_a_passing_check_of_these_files(self):
+        before = self.repos.remote_main()
+        write(self.tree / "feature.txt", "done\n")
+        commit(self.tree, "Add the feature")
+
+        with self.assertRaisesRegex(land.LandError, "check-summary.sh --quick"):
+            self.land_unchecked()
+
+        self.assertEqual(self.repos.remote_main(), before)
+
+    def test_lands_with_a_pass_recorded_before_committing(self):
+        write(self.tree / "feature.txt", "done\n")
+        self.checked(self.tree, "quick")
+        sha = commit(self.tree, "Add the feature")
+
+        self.land_unchecked()
+
+        self.assertEqual(self.repos.remote_main(), sha)
+        self.assertIn("passed on exactly these files", "\n".join(self.said))
+
+    def test_refuses_when_the_commit_differs_from_what_passed(self):
+        write(self.tree / "feature.txt", "checked\n")
+        self.checked(self.tree)
+        write(self.tree / "feature.txt", "edited after the check\n")
+        commit(self.tree, "Add the feature")
+
+        with self.assertRaisesRegex(land.LandError, "No passing check"):
+            self.land_unchecked()
+
+    def test_refuses_a_pass_below_what_the_files_need(self):
+        write(self.tree / "scripts" / "tool.py", "changed\n")
+        self.checked(self.tree, "quick")
+        commit(self.tree, "Change a script")
+
+        with self.assertRaisesRegex(land.LandError, r"--quick.*check-summary.sh --changed"):
+            self.land_unchecked()
+
+    def test_the_core_needs_the_full_check(self):
+        write(self.tree / "src" / "routes.rs", "changed\n")
+        self.checked(self.tree, "changed")
+        commit(self.tree, "Change a route")
+
+        with self.assertRaisesRegex(land.LandError, "src/routes.rs"):
+            self.land_unchecked()
+
+    def test_a_builders_pass_covers_its_merged_branch(self):
+        builder = self.repos.worktree("builder")
+        write(builder / "built.txt", "built\n")
+        commit(builder, "Build the spec")
+        self.checked(builder)
+        git(self.tree, "merge", "--no-ff", "-q", "-m", "Merge the spec", "worktree-builder")
+
+        self.land_unchecked()
+
+        self.assertEqual(git(self.main, "log", "-1", "--format=%s"), "Merge the spec")
+
+    def test_a_builders_pass_covers_the_merge_that_edits_its_spec(self):
+        builder = self.repos.worktree("builder")
+        write(builder / "built.txt", "built\n")
+        commit(builder, "Build the spec")
+        self.checked(builder)
+        git(self.tree, "merge", "--no-ff", "--no-commit", "-q", "worktree-builder")
+        write(self.tree / "specs" / "plans.md", "status: approved\n")
+        commit(self.tree, "Merge plans")
+
+        self.land_unchecked()
+
+        self.assertEqual(git(self.main, "log", "-1", "--format=%s"), "Merge plans")
+        self.assertIn("apart from edits to specs/plans.md", "\n".join(self.said))
+
+    def test_docs_landed_with_skip_check_need_no_pass(self):
+        write(self.tree / "docs" / "deploy.md", "changed\n")
+        sha = commit(self.tree, "Change the docs")
+
+        self.land_unchecked(skip=True)
+
+        self.assertEqual(self.repos.remote_main(), sha)
+
+
 class AfterOthersLanded(LandTest):
     def test_rebases_onto_their_work_and_checks_again(self):
         theirs = self.land_elsewhere("theirs.txt", "theirs\n")
@@ -160,6 +250,7 @@ class AfterOthersLanded(LandTest):
         theirs = self.land_elsewhere("README.md", "theirs\n")
         write(self.tree / "README.md", "mine\n")
         mine = commit(self.tree, "Change the readme")
+        self.checked(self.tree)
 
         with self.assertRaisesRegex(land.LandError, "README.md"):
             self.land()
@@ -224,6 +315,10 @@ class Rechecking(LandTest):
         self.assertFalse(light.exists())
         self.assertIn("Cargo.lock", "\n".join(self.said))
 
+    def test_any_core_file_elsewhere_needs_the_full_recheck(self):
+        for core in ("src/config.rs", "src/routes.rs", "src/jobs/runner.rs", "src/layout/shell.rs"):
+            self.assertTrue(core.startswith(land.BUILD), core)
+
     def test_core_rust_elsewhere_needs_the_full_recheck(self):
         self.land_elsewhere("src/web.rs", "changed\n")
         write(self.tree / "src" / "pages" / "home.rs", "mine\n")
@@ -243,6 +338,7 @@ class Rechecking(LandTest):
         write(self.tree / "scripts" / "land.py", "changed\n")
         commit(self.tree, "Change landing")
 
+        self.checked(self.tree)
         with self.assertRaisesRegex(land.LandError, "scripts/land.py"):
             land.land(self.tree, check=PASS, light=PASS, say=self.said.append, skip=True)
 

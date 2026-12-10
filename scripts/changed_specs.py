@@ -57,8 +57,11 @@ AREA_SCENARIOS = {
     "src/activity/": ["recent-activity"],
     "src/terms/": ["terms-and-privacy"],
 }
-EVERYTHING = ("src/web", "src/server", "src/app", "src/env", "src/action", "src/main",
-              "migrations/", "Cargo", "build.rs", "e2e/support/", "e2e/playwright", "assets/js/")
+CORE = ("src/web", "src/server", "src/app", "src/env", "src/config", "src/action", "src/routes", "src/jobs",
+        "src/layout", "src/main")
+BUILD = ("Cargo", "build.rs", "rust-toolchain.toml", ".cargo/config", "migrations/", "e2e/support/", "e2e/playwright",
+         "e2e/package", "assets/js/")
+EVERYTHING = tuple(prefix for prefix in CORE if prefix not in AREAS) + BUILD
 STEP_TRIGGERS = {
     "deps": ("Cargo.toml", "Cargo.lock", "deny.toml", ".cargo/"),
     "scripts": ("scripts/", ".claude/hooks/", ".claude/settings.json"),

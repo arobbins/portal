@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import fcntl
+import functools
 import os
 import subprocess
 import sys
@@ -8,14 +9,13 @@ import time
 from pathlib import Path
 
 import changed_specs
+import check_passes
+import task_score
 
 CHECK = ["scripts/check-summary.sh", "--changed"]
 LIGHT = ["scripts/check-summary.sh", "--quick", "--part", "lint,rust"]
 SKIP = ["true"]
-BUILD = ("Cargo.toml", "Cargo.lock", "deny.toml", "build.rs", "rust-toolchain.toml", ".cargo/", "migrations/",
-         "check.sh", "scripts/check-summary.sh", "e2e/support/", "e2e/playwright.config.ts", "e2e/package",
-         "src/web", "src/server", "src/app", "src/env", "src/action", "src/main", "assets/js/",
-         ".claude/state-machines.md")
+BUILD = changed_specs.CORE + changed_specs.BUILD + changed_specs.EVERY_STEP + ("deny.toml", ".claude/state-machines.md")
 DOCS = ("docs/", "README")
 NAMED = 5
 MIGRATE = ["sqlx", "migrate", "run"]
@@ -140,6 +140,26 @@ def apply_migrations(main_checkout, updated, migrate, say):
     say("Applied the new migrations to the dev database; restart topcoat dev.")
 
 
+def require_pass(root, say):
+    paths = sorted(changed(root, "origin/main...HEAD"))
+    lines = functools.partial(task_score.diff_lines, root=root, since="origin/main")
+    value, reasons = task_score.floor(paths, lines)
+    needed = task_score.check_for(value, paths, lines)
+    tree = out(root, "rev-parse", "HEAD^{tree}")
+    covered = check_passes.covering(root, tree, needed)
+    if covered:
+        level, edits = covered
+        where = f"apart from edits to {named(edits)}" if edits else "on exactly these files"
+        say(f"`{check_passes.COMMANDS[level]}` passed {where}.")
+        return
+    found = check_passes.passed(root, tree)
+    recorded = f"; the pass recorded for them was `{check_passes.COMMANDS[found]}`" if found else ""
+    why = f" ({reasons[0]})" if reasons else ""
+    raise LandError(f"No passing check covers exactly these files{recorded}. They need "
+                    f"`{check_passes.COMMANDS[needed]}`{why}: run it in this worktree, commit exactly what it "
+                    "checked, then land again. Nothing landed.")
+
+
 def refuse_skip(root):
     files = changed(root, "origin/main...HEAD")
     needs = {path for path in files if not path.startswith(DOCS)} | (files if changed_specs.steps(files) else set())
@@ -163,6 +183,8 @@ def land(path, check=CHECK, light=LIGHT, say=print, wait=WAIT, migrate=MIGRATE, 
         if skip:
             refuse_skip(root)
             check = light = SKIP
+        else:
+            require_pass(root, say)
         behind = int(out(root, "rev-list", "--count", "HEAD..origin/main"))
         if behind:
             rebase(root, behind, {"full": check, "light": light}, say)

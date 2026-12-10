@@ -1,7 +1,5 @@
 ---
 paths:
-  - "scripts/land.py"
-  - "scripts/land_test.py"
   - "scripts/worktree-setup.sh"
   - "scripts/worktree_fixture.py"
   - "scripts/worktree_guard_test.py"
@@ -33,19 +31,8 @@ paths:
   <name>` sessions get the same from `session-context.sh`.
 - Hooks find the session's checkout from their input's `cwd`:
   `CLAUDE_PROJECT_DIR` stays the main checkout after `EnterWorktree`.
-- `scripts/land.py` (the `commit` skill) lands one session at a time: it
-  takes `<git common dir>/land.lock` (a waiting session says who holds it
-  and gives up after 30 minutes), fetches, and if `origin/main` moved, rebases with `--rebase-merges` (a
-  conflict aborts and lands nothing) and rechecks with
-  `CHANGED_SINCE=origin/main`: `--quick --part lint,rust` (no Playwright;
-  Rust tests only if the branch changed Rust-side files) when the branch and
-  the new commits share no file and neither touches the
-  build or core (`BUILD`), else `--changed`; a red recheck resets the branch to before the rebase, so the
-  next landing checks again. It names what landed meanwhile. Then it pushes `HEAD:main` and fast-forwards the main
-  checkout, or says why it couldn't. When the landed commits add a migration it
-  runs it there too: `topcoat dev` checks every query against the dev database
-  while compiling, so it can't build until the database has the new schema.
-  `--skip-check` is for docs only (refused otherwise).
+- `scripts/land.py` (the `commit` skill) lands one session at a time, only
+  with a check pass covering exactly what it lands (`landing.md`).
 - After landing, the `commit` skill removes the worktree (`ExitWorktree` with
   `remove`) unless the user keeps it for a next task (land rebases again).
   Its scratch databases are dropped automatically (`e2e-server.md`).

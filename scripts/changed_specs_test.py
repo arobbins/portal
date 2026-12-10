@@ -57,5 +57,23 @@ class Steps(unittest.TestCase):
         self.assertEqual(changed_specs.steps(["check.sh"]), {"deps", "scripts", "rust"})
 
 
+class Specs(unittest.TestCase):
+    def test_core_files_without_their_own_specs_run_every_spec(self):
+        for path in ("src/web.rs", "src/config.rs", "src/routes.rs", "src/jobs/runner.rs", "src/main.rs"):
+            self.assertIsNone(changed_specs.specs_for(path), path)
+
+    def test_a_core_area_with_its_own_specs_keeps_them(self):
+        self.assertEqual(changed_specs.specs_for("src/layout/shell.rs"), set(changed_specs.AREAS["src/layout"]))
+
+    def test_build_and_test_setup_files_run_every_spec(self):
+        for path in ("Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml", "e2e/package.json",
+                     "e2e/support/fixtures.ts", "assets/js/app.js"):
+            self.assertIsNone(changed_specs.specs_for(path), path)
+
+    def test_every_core_prefix_is_either_mapped_or_runs_everything(self):
+        for prefix in changed_specs.CORE:
+            self.assertTrue(prefix in changed_specs.AREAS or prefix in changed_specs.EVERYTHING, prefix)
+
+
 if __name__ == "__main__":
     unittest.main()

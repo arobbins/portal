@@ -6,6 +6,14 @@ log=target/check.log
 mkdir -p target
 rm -rf e2e/test-results
 
+level=$(python3 scripts/check_passes.py level "$@" 2>/dev/null)
+started=""
+[[ -z "$level" ]] || started=$(python3 scripts/check_passes.py tree 2>/dev/null)
+
+record_pass() {
+  [[ -z "$started" ]] || python3 scripts/check_passes.py record "$level" "$started"
+}
+
 ./check.sh "$@" >"$log" 2>&1
 status=$?
 
@@ -24,6 +32,7 @@ if [[ $status -ne 0 && "$step" == Behavior* ]]; then
     echo "Full log: $log"
     grep -E '^(Skipped \(|Step times: )' "$log"
     grep '^State machine report:' "$log" | tail -1
+    record_pass
     exit 0
   fi
   grep -Eq "$environment" "$log" && echo "ENVIRONMENT FAILURE (not the code): the browser or test server didn't start. Rerun when the machine is less busy."
@@ -35,6 +44,7 @@ if [[ $status -eq 0 ]]; then
   echo "All checks passed${tests:+ ($tests)}. Full log: $log"
   grep -E '^(Skipped \(|Step times: )' "$log"
   grep '^State machine report:' "$log" | tail -1
+  record_pass
   exit 0
 fi
 

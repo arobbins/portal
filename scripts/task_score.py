@@ -16,13 +16,11 @@ WORKFLOW = "how every session works or is checked"
 ALWAYS_ASK = (
     ("migrations, dependencies, CI or the check itself",
      ("migrations/", "Cargo.toml", "Cargo.lock", "deny.toml", "build.rs", "rust-toolchain.toml", ".cargo/",
-      ".github/", "check.sh")),
+      ".github/") + changed_specs.EVERY_STEP),
     (WORKFLOW,
      ("CLAUDE.md", ".claude/skills/", ".claude/rules/", ".claude/agents/", ".claude/hooks/", ".claude/settings.json",
       "scripts/")),
-    ("the server, config or authorization core",
-     ("src/web", "src/server", "src/app", "src/env", "src/config", "src/action", "src/routes", "src/jobs",
-      "src/layout")),
+    ("the server, config or authorization core", changed_specs.CORE),
 )
 SPEC = ("specs/", "e2e/scenarios/")
 CODE = ("src/", "assets/js/", "e2e/support/", "e2e/playwright.config.ts")
@@ -65,11 +63,11 @@ def score(path, lines_of):
     return 1, "styles, docs or browser tests"
 
 
-def diff_lines(path):
-    root = changed_specs.ROOT
+def diff_lines(path, root=None, since=None):
+    root = root or changed_specs.ROOT
     if not (root / path).exists():
         return []
-    since = os.environ.get("CHANGED_SINCE")
+    since = since or os.environ.get("CHANGED_SINCE")
     base = ["--merge-base", since] if since else ["HEAD"]
     tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path], cwd=root, capture_output=True).returncode == 0
     if not tracked:
@@ -93,7 +91,13 @@ def band(value):
 
 def workflow_only(final, paths, lines_of):
     top = {reason for value, reason in (score(path, lines_of) for path in paths) if value == 70}
-    return final == 70 and top == {WORKFLOW} and not any(path.startswith(changed_specs.EVERY_STEP) for path in paths)
+    return final == 70 and top == {WORKFLOW}
+
+
+def check_for(final, paths, lines_of=diff_lines):
+    if final >= 70:
+        return "changed" if workflow_only(final, paths, lines_of) else "full"
+    return "changed" if final >= 10 else "quick"
 
 
 def verdict(declared, paths, lines_of=diff_lines):
@@ -103,7 +107,7 @@ def verdict(declared, paths, lines_of=diff_lines):
         why = f"raised from {declared} by " + "; ".join(reasons[:3])
     else:
         why = f"as declared; the files changed allow it ({len(paths)} file(s))"
-    text = WORKFLOW_ONLY if workflow_only(final, paths, lines_of) else band(final)
+    text = WORKFLOW_ONLY if final >= 70 and check_for(final, paths, lines_of) == "changed" else band(final)
     return f"Score {final} ({why}).\nBand {text}"
 
 

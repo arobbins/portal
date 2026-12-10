@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import changed_specs
 import task_score
 
 
@@ -33,6 +34,11 @@ class Floor(unittest.TestCase):
     def test_layout_and_the_audit_trail_always_ask(self):
         self.assertEqual(self.floor("src/layout/shell.rs"), 70)
         self.assertEqual(self.floor("src/activity/actions.rs"), 70)
+
+    def test_the_core_is_the_one_changed_specs_names(self):
+        for prefix in changed_specs.CORE:
+            self.assertEqual(self.floor(f"{prefix}.rs"), 70, prefix)
+        self.assertEqual(self.floor("src/main.rs"), 70)
 
     def test_every_script_always_asks(self):
         self.assertEqual(self.floor("scripts/check_conventions.py"), 70)
@@ -97,6 +103,26 @@ class Verdict(unittest.TestCase):
     def test_a_declared_score_above_70_gets_the_full_check(self):
         self.assertIn("no flag", task_score.verdict(75, ["src/pages/home.rs"], lambda _: []))
         self.assertIn("no flag", task_score.verdict(90, ["scripts/land.py"], lambda _: []))
+
+
+class CheckFor(unittest.TestCase):
+    def check(self, final, *paths):
+        return task_score.check_for(final, list(paths), lambda _: [])
+
+    def test_each_band_names_its_check(self):
+        self.assertEqual(self.check(6, "assets/css/components/card.css"), "quick")
+        self.assertEqual(self.check(18, "src/pages/home.rs"), "changed")
+        self.assertEqual(self.check(45, "specs/plans.md"), "changed")
+        self.assertEqual(self.check(70, "src/auth/actions.rs"), "full")
+
+    def test_workflow_files_alone_need_the_changed_check(self):
+        self.assertEqual(self.check(70, "scripts/land.py", ".claude/rules/worktrees.md"), "changed")
+
+    def test_files_that_decide_what_the_check_runs_need_the_full_check(self):
+        self.assertEqual(self.check(70, "scripts/land.py", "scripts/changed_specs.py"), "full")
+
+    def test_a_score_above_70_needs_the_full_check(self):
+        self.assertEqual(self.check(75, "scripts/land.py"), "full")
 
 
 if __name__ == "__main__":

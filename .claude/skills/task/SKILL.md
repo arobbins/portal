@@ -5,18 +5,18 @@ description: The entry point for every change the user asks for (bug fix, wordin
 
 # Task: score, build, prove, land
 
-The score decides how much process a change gets, so a button label lands in
+The score decides how much process a change gets, so a colour change lands in
 minutes and a token change gets the full check and the user's go-ahead.
 
 ## 1. Score it before the first edit
 
-Say the score and one line of why in your first reply ("Score 6: one label on
+Say the score and one line of why in your first reply ("Score 12: one label on
 the sign-in page"), then `EnterWorktree`.
 
 | Score | Anchors in this app |
 | --- | --- |
-| 1-9 | a label, a colour, spacing, a typo, docs, a browser test alone |
-| 10-39 | a contained bug fix, a validation message, page logic, a flaky test |
+| 1-9 | a colour, spacing, other CSS, docs, a browser test alone |
+| 10-39 | a label or wording in a page (Rust), a contained bug fix, a validation message, page logic, a flaky test |
 | 40-69 | a new capability, a change other features feel, a refactor, anything a spec's rules cover |
 | 70-100 | auth, sessions, tokens, passkeys, two-factor, OAuth or billing logic; migrations, dependencies, CI, hooks; skills, rules or CLAUDE.md |
 
@@ -24,17 +24,11 @@ Within a band, go higher for more files or areas, more users affected, and
 anything harder to undo. A change that contradicts a project rule (CLAUDE.md
 wording, a spec) gets one question before you start, whatever its score.
 
-`python3 scripts/task_score.py <score>` turns the score into the band's process
-and raises it, never lowers it, from the files actually changed: logic in a
-security-sensitive feature (on its pages too, when the changed lines touch a
-procedure, session, token or action), migrations, CI, scripts or workflow
-files make it at least 70; specs or scenarios 40; any code 10. Run it whenever the change grows, and
-always before landing. A raised score means the higher band's checks, not a
-question. A final 70 that comes only from workflow files (skills, rules,
-hooks, scripts) still asks before landing, but its check is `--changed`: the
-full check's extra steps can't see those files. Declaring above 70, or
-changing `check.sh`, `check-summary.sh` or `changed_specs.py` (they decide
-what `--changed` runs), keeps the full check.
+`python3 scripts/task_score.py <score>` raises the score, never lowers it,
+from the files actually changed, says why, and names the band's check and
+process. It is the one place those rules live: run it whenever the change
+grows, and always before landing. A raised score means the higher band's
+checks, not a question.
 
 ## 2. Ask what changes the result, when it comes up
 
@@ -47,17 +41,16 @@ what `--changed` runs), keeps the full check.
 
 ## 3. Build and check the band's way
 
-Follow CLAUDE.md's steps and the matching skills; the band from
-`task_score.py` names the check (`check-summary.sh --quick`, `--changed`, or no
-flag) and whether `convention-reviewer`, `verify` and `security-review` run.
+Follow CLAUDE.md's steps and the matching skills; `task_score.py`'s band names
+the check and whether `convention-reviewer`, `verify` and `security-review` run.
 
 ## 4. The evidence for landing without asking
 
 Land without asking only when every line holds:
 
 - `task_score.py`'s final score is under 70.
-- The band's check passed after the last edit (a test that passed only on a
-  rerun is named, not hidden).
+- The band's check passed on exactly the files being committed (`land.py`
+  refuses otherwise; a test that passed only on a rerun is named, not hidden).
 - A behaviour change has a test that failed before the fix and passes now.
 - A page, form or component change passed `verify`; show the screenshots.
 - `convention-reviewer` reported no must-fix (skip it only for docs-only changes).

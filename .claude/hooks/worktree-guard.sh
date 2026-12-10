@@ -10,7 +10,7 @@ cwd=$(jq -r '.cwd // empty' <<<"$input")
 cwd=${cwd:-$PWD}
 
 MAIN="Blocked: Claude never changes the main checkout, so parallel sessions can't overwrite each other's work. Reading and answering need nothing; for a change, call EnterWorktree with a short task name (e.g. login-copy), then make it at the same path inside the worktree. Finished work lands on main through the commit skill (scripts/land.py)."
-PUSH="Blocked: work reaches main only through scripts/land.py (the commit skill), which takes the landing lock, rebases, rechecks and fast-forwards the main checkout. Push your own branch if you need it on GitHub."
+PUSH="Blocked: work reaches main only through scripts/land.py (the commit skill), which takes the landing lock, requires a recorded check pass, rebases, rechecks and fast-forwards the main checkout. Push your own branch if you need it on GitHub."
 DEV_DATABASE="Blocked: from a worktree, .env's DATABASE_URL is the shared dev database. check.sh, the Rust hook and scripts/sqlx-prepare.sh use this worktree's own database; for a manual sqlx command, prefix DATABASE_URL=<the URL scripts/worktree-database.sh prints>."
 
 WORD='(^|[^[:alnum:]_./-])'
