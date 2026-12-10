@@ -95,18 +95,8 @@ if runs lint; then
   python3 scripts/check_conventions.py
 
   if [[ "$wanted" == *" scripts "* ]]; then
-    step "Script tests (session recall, progress log, e2e waits, feedback triage, worktrees, landing, test lock, database cleanup, task scores)"
-    python3 scripts/recall_test.py
-    python3 scripts/progress_test.py
-    python3 scripts/e2e_waits_test.py
-    python3 scripts/feedback_triage_test.py
-    python3 scripts/worktree_guard_test.py
-    python3 scripts/land_test.py
-    python3 scripts/changed_specs_test.py
-    python3 scripts/tail_worktrees_test.py
-    python3 scripts/test_runner_test.py
-    python3 scripts/worktree_removed_test.py
-    python3 scripts/task_score_test.py
+    step "Script tests (every scripts/*_test.py, in parallel)"
+    python3 scripts/script_tests.py
   fi
 
   step "Clippy (warnings are errors)"

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 import re
 import sys
+from functools import lru_cache
 from pathlib import Path
+
+from file_text import read
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -24,13 +27,14 @@ def is_test_file(path):
     return path.name in ("tests.rs", "testing.rs")
 
 
+@lru_cache(maxsize=None)
 def production_lines(path):
-    text = path.read_text()
+    text = read(path)
     if is_test_file(path):
-        return []
+        return ()
     match = TEST_MODULE.search(text)
     lines = (text[: match.start()] if match else text).split("\n")
-    return without_test_items(lines)
+    return tuple(without_test_items(lines))
 
 
 def without_test_items(lines):
@@ -122,7 +126,7 @@ def enum_variants(code, name):
 def code_before_tests(path):
     if is_test_file(path):
         return ""
-    text = path.read_text()
+    text = read(path)
     match = TEST_MODULE.search(text)
     return text[: match.start()] if match else text
 

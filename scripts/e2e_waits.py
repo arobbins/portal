@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+from file_text import read
+
 ROOT = Path(__file__).resolve().parent.parent
 FOLDERS = ("e2e/tests", "e2e/scenarios", "e2e/support")
 ACTION = re.compile(r"\.(click|dblclick|tap|press|check|uncheck|setChecked|selectOption)\(")
@@ -15,9 +17,20 @@ BLOCK_KEYWORDS = ("else", "try", "finally", "do")
 REGEX_AFTER = "(,=:[!&|?{};"
 
 
+def _stripped_end(text, index):
+    while index > 0 and text[index - 1].isspace():
+        index -= 1
+    return index
+
+
+def _char_before(text, index):
+    end = _stripped_end(text, index)
+    return text[end - 1 : end]
+
+
 def _block_starts(text, index):
-    before = text[:index].rstrip()
-    return before[-1:] in BLOCK_AFTER or before.endswith(BLOCK_KEYWORDS)
+    end = _stripped_end(text, index)
+    return text[end - 1 : end] in BLOCK_AFTER or text.endswith(BLOCK_KEYWORDS, 0, end)
 
 
 def _skip_string(text, index):
@@ -55,9 +68,10 @@ def items(text):
             index = _skip_string(text, index)
             continue
         if text.startswith("//", index):
-            index = text.find("\n", index) if "\n" in text[index:] else len(text)
+            newline = text.find("\n", index)
+            index = newline if newline != -1 else len(text)
             continue
-        if char == "/" and text[:index].rstrip()[-1:] in REGEX_AFTER:
+        if char == "/" and _char_before(text, index) in REGEX_AFTER:
             index = _skip_regex(text, index)
             continue
         if char == "{" and _block_starts(text, index):
@@ -83,14 +97,15 @@ def items(text):
 
 
 def _function_name(text):
-    match = FUNCTION.search(text or "")
+    if not text or "async" not in text:
+        return None
+    match = FUNCTION.search(text)
     return match and (match.group(1) or match.group(2))
 
 
-def navigating_helpers(files):
+def navigating_helpers(parsed_files):
     names = set()
-    for text in files.values():
-        parsed = items(text)
+    for parsed in parsed_files.values():
         for position, (kind, _, _) in enumerate(parsed[1:-1], start=1):
             header, first = parsed[position - 1], parsed[position + 1]
             name = header[0] == "stmt" and _function_name(header[2])
@@ -100,12 +115,13 @@ def navigating_helpers(files):
 
 
 def scan(files):
-    helpers = navigating_helpers(files)
+    parsed_files = {path: items(text) for path, text in files.items()}
+    helpers = navigating_helpers(parsed_files)
     calls = re.compile(r"\b(" + "|".join(sorted(helpers)) + r")\(") if helpers else None
     problems = []
-    for path, text in sorted(files.items()):
+    for path, parsed in sorted(parsed_files.items()):
         functions, previous, header = [], None, None
-        for kind, line, statement in items(text):
+        for kind, line, statement in parsed:
             if kind == "open":
                 functions.append(_function_name(header))
                 if not (header and CONTROL.match(header)):
@@ -140,5 +156,5 @@ def problems():
     files = {}
     for folder in FOLDERS:
         for path in sorted((ROOT / folder).rglob("*.ts")):
-            files[path.relative_to(ROOT).as_posix()] = path.read_text()
+            files[path.relative_to(ROOT).as_posix()] = read(path)
     return scan(files)

@@ -6,6 +6,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 import clean_code
+from file_text import read
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -34,7 +35,7 @@ def module_path(path):
 def test_modules(files):
     tests = set()
     for path, module in files.items():
-        for name in TEST_MOD.findall(path.read_text()):
+        for name in TEST_MOD.findall(read(path)):
             tests.add(module + (name,))
     return tests
 

@@ -327,7 +327,7 @@ class OneAtATime(LandTest):
             worker.join(timeout=1)
             self.assertTrue(worker.is_alive())
             self.assertNotEqual(self.repos.remote_main(), sha)
-        worker.join(timeout=10)
+        worker.join(timeout=60)
 
         self.assertEqual(self.repos.remote_main(), sha)
         self.assertIn("other-task", "\n".join(self.said))

@@ -3,6 +3,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from file_text import read
+
 ROUTE_PREFIXES = (
     "account", "login", "logout", "register", "reset-password", "verify-email",
     "passkey-setup", "passkeys", "docs", "api", "styleguide", "about", "theme",
@@ -19,9 +23,11 @@ for path in sorted((ROOT / "src").rglob("*.rs")):
     relative = path.relative_to(ROOT).as_posix()
     if path.name in ("tests.rs", "testing.rs"):
         continue
-    text = path.read_text()
+    text = read(path)
     code = text.split("#[cfg(test)]\nmod tests", 1)[0]
     has_limit_test = bool(LIMIT_TEST.search(text))
+    if not (ROUTE_LITERAL.search(code) or LIMIT_LITERAL.search(code)):
+        continue
     in_attribute = False
     for number, line in enumerate(code.splitlines(), start=1):
         stripped = line.strip()
@@ -43,11 +49,11 @@ for path in sorted((ROOT / "src").rglob("*.rs")):
 
 COMPONENTS_DOC = ROOT / ".claude/rules/components.md"
 STYLEGUIDE = ROOT / "src/pages/styleguide"
-APP_CSS = (ROOT / "assets/css/app.css").read_text()
-components_doc = COMPONENTS_DOC.read_text()
-styleguide_code = "\n".join(path.read_text() for path in STYLEGUIDE.rglob("*.rs"))
+APP_CSS = read(ROOT / "assets/css/app.css")
+components_doc = read(COMPONENTS_DOC)
+styleguide_code = "\n".join(read(path) for path in STYLEGUIDE.rglob("*.rs"))
 for path in sorted((ROOT / "src/components").glob("*.rs")):
-    if "#[component]" not in path.read_text():
+    if "#[component]" not in read(path):
         continue
     module = path.stem
     css = f"components/{module.replace('_', '-')}.css"
@@ -62,7 +68,7 @@ for path in sorted((ROOT / "src/components").glob("*.rs")):
         problems.append(f"{relative}: component isn't listed in .claude/rules/components.md")
 
 events_code = "".join(
-    (ROOT / "src/user" / name).read_text().split("#[cfg(test)]\nmod tests", 1)[0]
+    read(ROOT / "src/user" / name).split("#[cfg(test)]\nmod tests", 1)[0]
     for name in ("events.rs", "event_groups.rs")
 )
 plain_kinds = re.findall(r"^    ([A-Z]\w+),$", events_code.split("pub enum AccountEventKind {", 1)[1].split("}", 1)[0], re.M)
@@ -73,7 +79,7 @@ event_kinds |= set(re.findall(r'=> "([a-z_]+)"', events_code))
 def listed_kinds(table):
     listed = set()
     for path in sorted((ROOT / "migrations").glob("*.sql")):
-        for values in re.findall(rf"INSERT INTO {table} \(kind\) VALUES(.*?);", path.read_text(), re.S):
+        for values in re.findall(rf"INSERT INTO {table} \(kind\) VALUES(.*?);", read(path), re.S):
             listed.update(re.findall(r"'([a-z_]+)'", values))
     return listed
 
@@ -86,17 +92,17 @@ for kind in sorted(stored_event_kinds - event_kinds):
 
 job_kinds = set()
 for path in (ROOT / "src").rglob("*.rs"):
-    job_kinds.update(re.findall(r'const KIND: &\'static str = "([a-z_]+)";', path.read_text()))
+    job_kinds.update(re.findall(r'const KIND: &\'static str = "([a-z_]+)";', read(path)))
 for kind in sorted(job_kinds - listed_kinds("job_kinds")):
     problems.append(f"job kind `{kind}` isn't in job_kinds; add a migration: INSERT INTO job_kinds (kind) VALUES ('{kind}');")
 
 documented = set()
 for path in (ROOT / "src").rglob("*.rs"):
-    text = path.read_text()
+    text = read(path)
     for method, api_path in re.findall(r'const METHOD: HttpMethod = HttpMethod::(\w+);\s*const PATH: &\'static str = "([^"]+)"', text):
         documented.add((method.upper(), api_path))
 for path in sorted((ROOT / "src/api/v1").rglob("*.rs")):
-    for method, api_path in re.findall(r'#\[route\((GET|POST|PATCH|PUT|DELETE) "(/api/v1/[^"]+)"', path.read_text()):
+    for method, api_path in re.findall(r'#\[route\((GET|POST|PATCH|PUT|DELETE) "(/api/v1/[^"]+)"', read(path)):
         if api_path == "/api/v1/openapi.json":
             continue
         if (method, api_path) not in documented:
@@ -107,7 +113,7 @@ RULE_BROAD_GLOBS = {"**", "**/*", "src/**", "src/**/*.rs", "migrations/**", "mig
 RULE_REPO_WIDE = {"layout.md", "topcoat.md"}
 for path in sorted((ROOT / ".claude/rules").glob("*.md")):
     relative = path.relative_to(ROOT).as_posix()
-    text = path.read_text()
+    text = read(path)
     size = len(text.encode())
     if size > RULE_MAX_BYTES:
         problems.append(f"{relative}: {size} bytes; rule files stay under {RULE_MAX_BYTES} (split it by topic)")
@@ -119,7 +125,6 @@ for path in sorted((ROOT / ".claude/rules").glob("*.md")):
         for glob in sorted(set(globs) & RULE_BROAD_GLOBS):
             problems.append(f"{relative}: glob `{glob}` loads it for unrelated files; name the files the topic governs")
 
-sys.path.insert(0, str(ROOT / "scripts"))
 import changed_specs
 import clean_code
 import e2e_waits
@@ -142,8 +147,8 @@ for path in sorted((ROOT / "specs").glob("*.md")):
     name = path.name.removesuffix(".md")
     unbuilt = changed_specs.spec_unbuilt(name)
     scenario_file = ROOT / "e2e/scenarios" / f"{name}.spec.ts"
-    written = set(re.findall(r"\b\w*[tT]est\w*\(\s*[\"'`](S\d+)\b", scenario_file.read_text())) if scenario_file.exists() else set()
-    specced = set(re.findall(r"^- (S\d+)\b", path.read_text(), re.M))
+    written = set(re.findall(r"\b\w*[tT]est\w*\(\s*[\"'`](S\d+)\b", read(scenario_file))) if scenario_file.exists() else set()
+    specced = set(re.findall(r"^- (S\d+)\b", read(path), re.M))
     if scenario_file.exists() and specced != written:
         problems.append(f"specs/{path.name}: scenarios {sorted(specced ^ written)} are in the spec or in e2e/scenarios/{name}.spec.ts, not both")
     if unbuilt and status != "approved":
@@ -165,14 +170,20 @@ for path in changed:
 INLINE_STYLE = re.compile(r'(^|[\s<])style\s*=\s*["\'(]', re.M)
 for pattern in ("src/**/*.rs", "assets/icons/*.svg", "assets/js/*.js"):
     for path in sorted(ROOT.glob(pattern)):
-        for number, line in enumerate(path.read_text().splitlines(), 1):
+        text = read(path)
+        if not INLINE_STYLE.search(text):
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
             if INLINE_STYLE.search(line):
                 problems.append(f"{path.relative_to(ROOT).as_posix()}:{number}: inline style; put it in a stylesheet and use a class")
 
 PUSH_BLOCKED_KEY = re.compile(r"\b[rs]k_live_[A-Za-z0-9]{10,}")
 for pattern in ("src/**/*.rs", "e2e/tests/*.ts", "e2e/scenarios/*.ts", "e2e/support/*.ts", "scripts/*.py", "assets/js/*.js"):
     for path in sorted(ROOT.glob(pattern)):
-        for number, line in enumerate(path.read_text().splitlines(), 1):
+        text = read(path)
+        if not PUSH_BLOCKED_KEY.search(text):
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
             if PUSH_BLOCKED_KEY.search(line):
                 problems.append(f"{path.relative_to(ROOT).as_posix()}:{number}: a Stripe live-key shape, which GitHub push protection refuses; use a made-up value without the prefix")
 

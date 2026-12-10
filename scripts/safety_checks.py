@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+from file_text import read
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 STYLEGUIDE = "src/pages/styleguide/"
@@ -10,6 +12,7 @@ FUNCTION = re.compile(r"^(?:pub(?:\([a-z]+\))? )?(?:async )?fn (\w+)", re.M)
 PROBLEM_IMPL = re.compile(r"impl ActionProblem for (\w+)")
 ENUM = re.compile(r"pub(?:\([a-z]+\))? enum (\w+) \{(.*?)\n\}", re.S)
 UNIT_VARIANT = re.compile(r"^    (\w+),", re.M)
+NAMED_VARIANT = re.compile(r"(?=\b(\w+)::(\w+)\b)")
 TEST_SPLIT = "#[cfg(test)]"
 
 
@@ -27,7 +30,7 @@ def sources():
     code, tests = {}, []
     for path in sorted(SRC.rglob("*.rs")):
         relative = path.relative_to(ROOT).as_posix()
-        text = path.read_text()
+        text = read(path)
         if is_test_file(relative):
             tests.append(text)
             continue
@@ -68,13 +71,14 @@ def unguarded_entries(code):
 
 def untested_problems(code, tests):
     problem_enums = {name for text in code.values() for name in PROBLEM_IMPL.findall(text)}
+    named = set(NAMED_VARIANT.findall(tests))
     found = []
     for relative, text in code.items():
         for name, body in ENUM.findall(text):
             if name not in problem_enums:
                 continue
             for variant in UNIT_VARIANT.findall(body):
-                if not re.search(rf"\b{name}::{variant}\b", tests):
+                if (name, variant) not in named:
                     found.append(
                         f"{relative}: no Rust test names {name}::{variant}; "
                         "add a test that makes the action return it"
