@@ -68,7 +68,8 @@ multiple choice (fix it first, land anyway, keep the worktree for later).
 
 The `commit` skill commits and runs `scripts/land.py`. Once it prints "Landed",
 remove the worktree (`ExitWorktree` with `remove`; the user's standing
-request), then follow CI from the main checkout in the background. Keep the
+request; the `commit` skill says how to answer its "unmerged commit"
+refusal once the work is on `origin/main`), then follow CI from the main checkout in the background. Keep the
 worktree only when work is unlanded, landing failed, or the user said so.
 
 ## 6. Status, every time

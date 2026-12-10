@@ -57,6 +57,11 @@ something in step 1 or 2 is off.
   changed. Never push to `main` by hand.
 - Landed → `ExitWorktree` with `remove` (scratch databases go with it)
   before watching CI; keep it only if the user said so or work is unlanded.
+  It counts the landed commits as unmerged (it compares with where the
+  worktree started) and refuses: `git fetch origin main`, then if `git
+  rev-parse HEAD` equals `origin/main` and `git status --short` is empty,
+  nothing is lost, so call it again with `discard_changes: true` without
+  asking (the user's standing request to clean up). Otherwise keep it.
 - Multi-day work: `git push -u origin <branch>` keeps it on GitHub; land it
   when the user says it's done.
 - In the main checkout (only when the user turned the guard off):
