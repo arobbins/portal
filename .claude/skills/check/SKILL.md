@@ -15,8 +15,9 @@ scripts/check-summary.sh
   script change, Rust tests when no Rust-side file changed, Playwright when no spec matches.
   In a worktree "changed" means the whole branch since `origin/main` plus uncommitted files.
   `--quick` is `--changed` with the Rust tests run without coverage, for scores under 10.
-  Run without a flag for 70 and up (`scripts/task_score.py` names the one to use); CI runs the
-  full set after every push.
+  Run without a flag for 70 and up, except `--changed` when only workflow files changed (not
+  `check.sh`, `check-summary.sh` or `changed_specs.py`; `scripts/task_score.py` names the one
+  to use); CI runs the full set after every push.
 - `scripts/sqlx-prepare.sh` skips when the `.rs`, migration, Cargo and `.sqlx/` files and the
   database URL match its last run; a migration applied by hand without its file isn't seen.
 - Passing prints the skipped steps and each step's time; quote the slowest when the check

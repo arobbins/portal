@@ -12,11 +12,12 @@ SENSITIVE = ("auth", "passkeys", "two_factor", "api_tokens", "oauth", "billing",
 DISPLAY = ("/pages/", "/pages.rs", "/emails.rs", "/emails/")
 LOGIC = re.compile(r"procedure|shard|signal|actions::|queries::|authorize!|session|caller|token|password|sqlx|"
                    r"redirect|cookie", re.I)
+WORKFLOW = "how every session works or is checked"
 ALWAYS_ASK = (
     ("migrations, dependencies, CI or the check itself",
      ("migrations/", "Cargo.toml", "Cargo.lock", "deny.toml", "build.rs", "rust-toolchain.toml", ".cargo/",
       ".github/", "check.sh")),
-    ("how every session works or is checked",
+    (WORKFLOW,
      ("CLAUDE.md", ".claude/skills/", ".claude/rules/", ".claude/agents/", ".claude/hooks/", ".claude/settings.json",
       "scripts/")),
     ("the server, config or authorization core",
@@ -36,6 +37,10 @@ BANDS = (
     (1, "1-9: `check-summary.sh --quick`, convention-reviewer unless docs only, `verify` for a page; lands "
         "without asking when the evidence passes."),
 )
+
+WORKFLOW_ONLY = ("70-100, workflow files only: `check-summary.sh --changed` (it runs every step these files can "
+                 "affect; the full check's other steps can't see them), convention-reviewer; always ask before "
+                 "landing.")
 
 
 def sensitive_logic(path, lines_of):
@@ -86,6 +91,11 @@ def band(value):
     return next(text for low, text in BANDS if value >= low)
 
 
+def workflow_only(final, paths, lines_of):
+    top = {reason for value, reason in (score(path, lines_of) for path in paths) if value == 70}
+    return final == 70 and top == {WORKFLOW} and not any(path.startswith(changed_specs.EVERY_STEP) for path in paths)
+
+
 def verdict(declared, paths, lines_of=diff_lines):
     value, reasons = floor(paths, lines_of)
     final = max(declared, value)
@@ -93,7 +103,8 @@ def verdict(declared, paths, lines_of=diff_lines):
         why = f"raised from {declared} by " + "; ".join(reasons[:3])
     else:
         why = f"as declared; the files changed allow it ({len(paths)} file(s))"
-    return f"Score {final} ({why}).\nBand {band(final)}"
+    text = WORKFLOW_ONLY if workflow_only(final, paths, lines_of) else band(final)
+    return f"Score {final} ({why}).\nBand {text}"
 
 
 def in_worktree():

@@ -15,8 +15,8 @@ something in step 1 or 2 is off.
 
 - Code changed since the last check in this session → run the check
   `scripts/task_score.py` names for the task (`--quick`, `--changed`, or no
-  flag for 70 and up) in the background and wait; CI runs everything after
-  the push. Pure config → skip, and say so.
+  flag) in the background and wait; CI runs everything after the push.
+  Pure config → skip, and say so.
 - A page, form, component or flow changed → the `verify` skill passed after
   the last edit.
 - `convention-reviewer` reported no must-fix (skip only for docs-only changes).

@@ -30,7 +30,11 @@ security-sensitive feature (on its pages too, when the changed lines touch a
 procedure, session, token or action), migrations, CI, scripts or workflow
 files make it at least 70; specs or scenarios 40; any code 10. Run it whenever the change grows, and
 always before landing. A raised score means the higher band's checks, not a
-question.
+question. A final 70 that comes only from workflow files (skills, rules,
+hooks, scripts) still asks before landing, but its check is `--changed`: the
+full check's extra steps can't see those files. Declaring above 70, or
+changing `check.sh`, `check-summary.sh` or `changed_specs.py` (they decide
+what `--changed` runs), keeps the full check.
 
 ## 2. Ask what changes the result, when it comes up
 

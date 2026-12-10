@@ -31,10 +31,10 @@ it lands without asking.
    decision meant to outlast the task, offer to put it in its spec, a rule
    file or memory; everything else stays searchable with `recall.py`.
 5. **Done** = the check `scripts/task_score.py` names passes (`--quick`
-   under 10, `--changed` under 70, no flag from 70; CI runs the full set
-   after push) and `convention-reviewer` has no must-fix. Under 70 with the
-   `task` skill's evidence, commit and land without asking (the user's
-   decision, 2026-12-09); otherwise ask.
+   under 10, `--changed` under 70 and for workflow-only changes, no flag
+   from 70; CI runs the full set after push) and `convention-reviewer` has
+   no must-fix. Under 70 with the `task` skill's evidence, commit and land
+   without asking (the user's decision, 2026-12-09); otherwise ask.
    Landing is the `commit` skill: stage, commit, `scripts/land.py`, remove
    the worktree, follow CI.
 
@@ -93,8 +93,10 @@ it lands without asking.
   only adds context, a question or a suggestion.
 - Checks: `scripts/check-summary.sh --changed` (Chromium, only the specs for
   changed areas, only the steps the change can affect) while iterating and
-  before commit; `--quick` for scores under 10; no flag from 70. Failed Playwright tests are rerun once
-  and reported as flaky or environment.
+  before commit; `--quick` for scores under 10; no flag from 70 unless only
+  workflow files changed (not `check.sh`, `check-summary.sh` or
+  `changed_specs.py`). Failed Playwright tests are rerun once and reported
+  as flaky or environment.
 - State machine report: `./check.sh` writes `target/state-machines/index.html`
   (how to model one: `.claude/state-machines.md`).
 - Format: `topcoat fmt --rustfmt $(find src -name "*.rs")`, never `leptosfmt`.

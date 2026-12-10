@@ -78,6 +78,26 @@ class Verdict(unittest.TestCase):
     def test_a_spec_build_always_asks(self):
         self.assertIn("spec-builder", task_score.verdict(50, [], lambda _: []))
 
+    def test_workflow_files_ask_but_check_only_what_they_can_affect(self):
+        text = task_score.verdict(15, ["scripts/tail_worktrees.py", ".claude/rules/worktree-board.md",
+                                       "src/pages/home.rs"], lambda _: [])
+        self.assertIn("Score 70", text)
+        self.assertIn("--changed", text)
+        self.assertIn("always ask", text)
+        self.assertNotIn("no flag", text)
+
+    def test_files_that_decide_what_the_check_runs_get_the_full_check(self):
+        for path in ("scripts/check-summary.sh", "scripts/changed_specs.py", "check.sh"):
+            self.assertIn("no flag", task_score.verdict(15, ["scripts/land.py", path], lambda _: []), path)
+
+    def test_workflow_files_beside_other_always_ask_files_get_the_full_check(self):
+        for path in ("src/auth/actions.rs", "migrations/20261209_add.sql", ".github/workflows/check.yml"):
+            self.assertIn("no flag", task_score.verdict(15, ["scripts/land.py", path], lambda _: []), path)
+
+    def test_a_declared_score_above_70_gets_the_full_check(self):
+        self.assertIn("no flag", task_score.verdict(75, ["src/pages/home.rs"], lambda _: []))
+        self.assertIn("no flag", task_score.verdict(90, ["scripts/land.py"], lambda _: []))
+
 
 if __name__ == "__main__":
     unittest.main()
