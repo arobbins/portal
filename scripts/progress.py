@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
@@ -12,15 +13,28 @@ from typing import NamedTuple, Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "target" / "check.log"
+RUN = ROOT / "target" / "check-progress.tsv"
 STATE = ROOT / "target" / "progress"
 CI_CACHE = STATE / "ci.json"
 CI_LOCK = STATE / "ci.lock"
-CHECK_RUN = STATE / "check-run.json"
-CHECK_HISTORY = STATE / "check-history.json"
 CI_MAX_AGE = 30
 CI_STALE = 300
 CELLS = 6
-CHECK_PROCESS = re.compile(r"^(?:\S*/)?(?:(?:ba|z)?sh\s+)?(?:\S*/)?check\.sh(?:\s|$)")
+CHECK_CELLS = 10
+RECENT_RUNS = 10
+HISTORY_ROWS = 200
+OBSERVED_AFTER = 0.1
+PLAYWRIGHT_STEPS = ("Behavior tests", "Rerun")
+PART_STEPS = {
+    "lint": ("Formatting", "Project conventions", "Clippy"),
+    "scripts": ("Script tests",),
+    "deps": ("Dependencies",),
+    "rust": ("sqlx offline query data", "Rust tests", "State machine report"),
+    "coverage": ("Coverage",),
+    "e2e": ("Building the e2e server", "Behavior tests", "State machine report"),
+    "mutants": ("Mutation testing",),
+}
+CHECK_PROCESS = re.compile(r"^(?:\S*/)?(?:(?:ba|z)?sh\s+)?(?:\S*/)?check(?:-summary)?\.sh(?:\s|$)")
 TEST_LINE = re.compile(r"^\s+\S+\s+(\d+) \[(?:chromium|firefox|webkit)\] ", re.M)
 ACTIVE = ("queued", "in_progress", "waiting", "pending", "requested")
 
@@ -29,6 +43,55 @@ class LogState(NamedTuple):
     step: Optional[str]
     tests_done: Optional[int]
     tests_total: Optional[int]
+
+
+class Run(NamedTuple):
+    started: float
+    parts: str
+    steps: tuple
+
+
+def parse_run(text):
+    started, parts, steps = None, "", []
+    for line in text.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 3 or not fields[1].isdigit():
+            continue
+        kind, at, value = fields[0], int(fields[1]), fields[2]
+        if kind == "plan":
+            started, parts, steps = at, value, []
+        elif kind == "step":
+            steps.append((value, at))
+    return None if started is None else Run(started, parts, tuple(steps))
+
+
+def planned_steps(parts):
+    return [step for part in parts.split() for step in PART_STEPS.get(part, ())]
+
+
+def playwright_tests(log_text):
+    found = re.search(r"^==> Behavior tests.*?^Running (\d+) tests?", log_text, re.M | re.S)
+    return int(found.group(1)) if found else None
+
+
+def timings(run_text, log_text, passed, started, end):
+    run = parse_run(run_text)
+    if run is None or run.started < started - 5:
+        return {}
+    marks = list(run.steps) + [("", end)]
+    steps = [[name, round(after - at)] for (name, at), (_, after) in zip(marks, marks[1:])]
+    if not passed:
+        steps = steps[:-1]
+    if run.steps and run.steps[-1][0] == "Rerun":
+        steps = [step for step in steps if step[0] != "Behavior tests"]
+    return {"parts": run.parts, "steps": steps, "tests": playwright_tests(log_text)}
+
+
+def run_timings(root, passed, seconds):
+    def text(path):
+        return path.read_text(errors="replace") if path.exists() else ""
+    target = Path(root) / "target"
+    return timings(text(target / RUN.name), text(target / LOG.name), passed, time.time() - seconds, time.time())
 
 
 def parse_log(text):
@@ -55,24 +118,63 @@ def minutes(seconds):
     return int(seconds / 60 + 0.5)
 
 
-def bar(fraction):
-    filled = max(0, min(CELLS, int(fraction * CELLS)))
-    return "█" * filled + "░" * (CELLS - filled)
+def bar(fraction, cells=CELLS):
+    filled = max(0, min(cells, int(fraction * cells)))
+    return "█" * filled + "░" * (cells - filled)
 
 
-def check_label(state, elapsed, playwright_started, typical_total):
-    if state.tests_total:
-        done, total = state.tests_done or 0, state.tests_total
-        label = f"chk {bar(done / total)} {done}/{total}"
-        if done and playwright_started is not None:
-            rate = (elapsed - playwright_started) / done
-            label += f" ~{minutes(rate * (total - done))}m"
-        return label
-    name = (state.step or "starting").split()[0]
-    if typical_total:
-        left = max(0, typical_total - elapsed)
-        return f"chk {bar(elapsed / typical_total)} {name} ~{minutes(left)}m"
-    return f"chk {name} {minutes(elapsed)}m"
+def step_seconds(history, name, parts):
+    same = [seconds for row in history if row.get("parts") == parts
+            for step, seconds in row.get("steps", []) if step == name]
+    every = [seconds for row in history for step, seconds in row.get("steps", []) if step == name]
+    found = (same or every)[-RECENT_RUNS:]
+    return median(found) if found else None
+
+
+def seconds_per_test(history):
+    rates = [seconds / row["tests"] for row in history if row.get("tests")
+             for step, seconds in row.get("steps", []) if step == "Behavior tests"][-RECENT_RUNS:]
+    return median(rates) if rates else None
+
+
+def playwright_left(in_step, done, total, usual):
+    own = in_step / done if done else None
+    if usual is None:
+        return own * (total - done) if own and done >= total * OBSERVED_AFTER else None
+    if own is None:
+        return max(usual * total - in_step, 0)
+    share = done / total
+    return max(total * (usual * (1 - share) + own * share) - in_step, 0)
+
+
+def step_left(name, in_step, state, history, parts):
+    if name in PLAYWRIGHT_STEPS and state.tests_total:
+        left = playwright_left(in_step, state.tests_done or 0, state.tests_total, seconds_per_test(history))
+        if left is not None:
+            return left
+    expected = step_seconds(history, name, parts)
+    return None if expected is None else max(expected - in_step, 0)
+
+
+def time_left(run, state, history, now):
+    later = Counter(planned_steps(run.parts)) - Counter(name for name, _ in run.steps)
+    estimates = [step_seconds(history, name, run.parts) for name in later.elements()]
+    if run.steps:
+        name, since = run.steps[-1]
+        estimates.append(step_left(name, now - since, state, history, run.parts))
+    return None if None in estimates else sum(estimates)
+
+
+def check_label(run, state, left, now):
+    elapsed = now - run.started
+    step = run.steps[-1][0] if run.steps else "Starting"
+    if step in PLAYWRIGHT_STEPS and state.tests_total:
+        step += f" {state.tests_done or 0}/{state.tests_total}"
+    if left is None:
+        return f"check {step} · {minutes(elapsed)}m so far"
+    fraction = elapsed / (elapsed + left) if elapsed + left > 0 else 1
+    when = "<1m left" if left < 60 else f"~{minutes(left)}m left"
+    return f"check {bar(fraction, CHECK_CELLS)} {int(fraction * 100)}% · {step} · {when}"
 
 
 def parse_time(stamp):
@@ -118,15 +220,6 @@ def write_json(path, value):
     os.replace(partial, path)
 
 
-def check_kind(args):
-    if "--changed" in args:
-        return "changed"
-    part = re.search(r"--part[ =](\w+)", args)
-    if part:
-        return part.group(1)
-    return "part" if "--part" in args else "full"
-
-
 def process_cwd(pid):
     output = subprocess.run(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"], capture_output=True, text=True, timeout=2).stdout
     return next((line[1:] for line in output.splitlines() if line.startswith("n")), None)
@@ -134,16 +227,12 @@ def process_cwd(pid):
 
 def running_check():
     output = subprocess.run(["ps", "-Ao", "pid=,etime=,args="], capture_output=True, text=True, timeout=2, check=True).stdout
+    elapsed = []
     for line in output.splitlines():
         pid, etime, args = (line.strip().split(None, 2) + ["", ""])[:3]
         if CHECK_PROCESS.search(args) and process_cwd(pid) == str(ROOT):
-            return {"pid": pid, "elapsed": etime_seconds(etime), "kind": check_kind(args)}
-    return None
-
-
-def typical_check(history, kind):
-    runs = history.get(kind)
-    return median(runs) if isinstance(runs, list) and runs else None
+            elapsed.append(etime_seconds(etime))
+    return max(elapsed, default=None)
 
 
 def log_is_current(log_mtime, now, elapsed):
@@ -156,31 +245,45 @@ def current_log_state(elapsed):
     return parse_log(LOG.read_text(errors="replace"))
 
 
-def run_total(run, log_mtime):
-    if "started_at" in run and log_mtime and log_mtime > run["started_at"]:
-        return max(run["elapsed"], int(log_mtime - run["started_at"]))
-    return run["elapsed"]
+def recent_rows(ledger, limit=HISTORY_ROWS):
+    window = limit * 1024
+    try:
+        with open(ledger, "rb") as file:
+            size = file.seek(0, os.SEEK_END)
+            file.seek(max(0, size - window))
+            lines = file.read().decode(errors="replace").splitlines()
+    except OSError:
+        return []
+    rows = []
+    for line in lines[1:] if size > window else lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("steps"):
+            rows.append(row)
+    return rows[-limit:]
+
+
+def check_history():
+    try:
+        common = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                capture_output=True, text=True, timeout=2).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return recent_rows(Path(common) / "check-runs.jsonl") if common else []
 
 
 def check_part():
-    process = running_check()
-    run = read_json(CHECK_RUN, {})
-    history = read_json(CHECK_HISTORY, {})
-    if not process:
-        if run.get("pid"):
-            log_mtime = LOG.stat().st_mtime if LOG.exists() else None
-            history[run["kind"]] = (history.get(run["kind"], []) + [run_total(run, log_mtime)])[-5:]
-            write_json(CHECK_HISTORY, history)
-            write_json(CHECK_RUN, {})
+    elapsed = running_check()
+    if elapsed is None:
         return None
-    if run.get("pid") != process["pid"]:
-        run = {"pid": process["pid"], "kind": process["kind"], "started_at": time.time() - process["elapsed"]}
-    run["elapsed"] = process["elapsed"]
-    state = current_log_state(process["elapsed"])
-    if state.tests_total and "playwright_started" not in run:
-        run["playwright_started"] = process["elapsed"]
-    write_json(CHECK_RUN, run)
-    return check_label(state, process["elapsed"], run.get("playwright_started"), typical_check(history, process["kind"]))
+    now = time.time()
+    state = current_log_state(elapsed)
+    run = parse_run(RUN.read_text(errors="replace")) if RUN.exists() else None
+    if run is None or run.started < now - elapsed - 5:
+        return f"check {(state.step or 'Starting').split(' (')[0]} · {minutes(elapsed)}m so far"
+    return check_label(run, state, time_left(run, state, check_history(), now), now)
 
 
 def refresh_ci():

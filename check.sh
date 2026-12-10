@@ -77,6 +77,7 @@ step() {
   end_step
   step_name=$1
   step_started=$SECONDS
+  printf 'step\t%s\t%s\n' "$(date +%s)" "${1%% (*}" >>target/check-progress.tsv
   printf '\n==> %s\n' "$1"
 }
 
@@ -86,6 +87,15 @@ for optional in scripts deps rust e2e; do
   [[ "$wanted" == *" $optional "* ]] || skipped+=("$optional")
 done
 [[ ${#skipped[@]} -eq 0 ]] || printf 'Skipped (nothing this change touches affects them): %s\n' "${skipped[*]}"
+
+planned=()
+for one in lint scripts deps rust e2e; do
+  if runs "$one"; then planned+=("$one"); fi
+done
+if runs rust && [[ $quick == 0 ]]; then planned+=(coverage); fi
+if [[ "$part" == mutants ]]; then planned+=(mutants); fi
+mkdir -p target
+printf 'plan\t%s\t%s\n' "$(date +%s)" "${planned[*]:-}" >target/check-progress.tsv
 
 if runs lint; then
   step "Formatting (cargo fmt + topcoat fmt)"

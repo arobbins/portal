@@ -26,6 +26,7 @@ if [[ $status -ne 0 && "$step" == Behavior* ]]; then
   first_failures=$(grep -E '^\s+[0-9]+\) \[' "$log" | sed 's/ ─*$//' | sort -u)
   cause="flaky"
   grep -Eq "$environment" "$log" && cause="environment (load average: $(sysctl -n vm.loadavg 2>/dev/null || cat /proc/loadavg 2>/dev/null))"
+  printf 'step\t%s\tRerun\n' "$(date +%s)" >>target/check-progress.tsv
   printf '\n==> Rerunning failed Playwright tests once\n' >>"$log"
   (cd e2e && npx playwright test --last-failed) >>"$log" 2>&1
   if [[ $? -eq 0 ]]; then
@@ -65,7 +66,7 @@ if [[ "$step" == Behavior* ]]; then
     ls "$(dirname "$context")"/*.png 2>/dev/null | head -1 | sed 's/^/screenshot: /'
   done | head -150
 else
-  section=$(sed -n "/^==> $step/,\$p" "$log")
+  section=$(awk -v start="==> $step" 'index($0, start) == 1 { on = 1 } on' "$log")
   errors=$(grep -E '^(error|warning)|-->|^\s+\||panicked|overflowed its stack|fatal runtime error|signal: [0-9]+|FAILED|failed|Convention|^  src/|left:|right:|^Diff in|would reformat|need formatting' <<<"$section" | head -60)
   if [[ -n "$errors" ]]; then
     printf '%s\n' "$errors"

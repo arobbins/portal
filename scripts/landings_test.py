@@ -82,9 +82,11 @@ class CheckRunsAreTimed(unittest.TestCase):
         self.addCleanup(repos.close)
         tree = repos.worktree("task")
         (tree / "scripts").mkdir(exist_ok=True)
-        for name in ("check-summary.sh", "check_passes.py", "landings.py"):
+        for name in ("check-summary.sh", "check_passes.py", "landings.py", "progress.py"):
             shutil.copy(SCRIPTS / name, tree / "scripts" / name)
-        write(tree / "check.sh", "#!/usr/bin/env bash\necho '==> Formatting'\nexit \"${FAIL:-0}\"\n")
+        write(tree / "check.sh", "#!/usr/bin/env bash\nnow=$(date +%s)\n"
+              "printf 'plan\\t%s\\tlint\\nstep\\t%s\\tFormatting\\n' $now $now >target/check-progress.tsv\n"
+              "echo '==> Formatting'\nexit \"${FAIL:-0}\"\n")
         (tree / "check.sh").chmod(0o755)
 
         passed = subprocess.run(["bash", "scripts/check-summary.sh", "--lint"], cwd=tree, capture_output=True,
@@ -97,6 +99,8 @@ class CheckRunsAreTimed(unittest.TestCase):
         runs = [json.loads(line) for line in landings.check_runs(common).read_text().splitlines()]
         self.assertEqual([(run["worktree"], run["passed"], run["args"]) for run in runs],
                          [("task", True, ["--lint"]), ("task", False, ["--lint"])])
+        self.assertEqual([(run["parts"], [name for name, _ in run["steps"]]) for run in runs],
+                         [("lint", ["Formatting"]), ("lint", [])])
 
 
 if __name__ == "__main__":

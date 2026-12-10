@@ -8,6 +8,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import progress
+
 LOW = 40
 WINDOW = 10
 TRIP = 2
@@ -129,7 +131,8 @@ def record_check_run(start, seconds, status, args):
     if common is None or not root:
         return
     append(check_runs(common), {"worktree": Path(root).name, "at": time.time() - seconds, "seconds": seconds,
-                                "passed": status == 0, "args": args})
+                                "passed": status == 0, "args": args,
+                                **progress.run_timings(root, status == 0, seconds)})
 
 
 def main(argv):
