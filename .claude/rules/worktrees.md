@@ -8,6 +8,8 @@ paths:
   - ".claude/hooks/session-context.sh"
   - "scripts/test_runner.py"
   - "scripts/test_runner_test.py"
+  - "scripts/worktree_postgres.py"
+  - "scripts/worktree_postgres_test.py"
   - ".cargo/config.toml"
 ---
 
@@ -40,11 +42,18 @@ paths:
 - Claude Code refuses git commands aimed outside the session's worktree,
   subagents included. Review uncommitted main-checkout changes from a
   session that hasn't entered a worktree.
-- Rust tests share one Postgres: `#[sqlx::test]` names each test's database
-  after the test alone, so two checkouts running the same test drop each
-  other's. `scripts/test_runner.py` (cargo's `runner`) holds
-  `<git common dir>/sqlx-test.lock` while a test binary runs; another
-  checkout's tests wait and say so. Other binaries pass straight through.
+- Rust tests in a worktree run on its own Postgres server: `#[sqlx::test]`
+  names each test's database after the test alone, so checkouts sharing a
+  server drop each other's. `scripts/test_runner.py` (cargo's `runner`)
+  points every test binary at `scripts/worktree_postgres.py`'s server,
+  made on first use in `target/postgres` (about 1 s: the newest
+  `/Library/PostgreSQL/N`, `--locale=C`, fsync off, a free port from 15433)
+  with `.env`'s role as a non-superuser that can create databases, like
+  CI's. A server that won't start fails the tests rather than share. The
+  main checkout's tests, compile databases and e2e databases stay on the
+  shared server. `worktree-removed.sh` stops it; a worktree removed any
+  other way stops its own within a minute (Postgres shuts down when its
+  data folder goes).
 - CPU: each worktree compiles in its own `target/`, and its e2e run uses 25%
   of the cores. Two or three worktrees building at once is comfortable;
   spec builders stay at two.

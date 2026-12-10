@@ -40,6 +40,6 @@ paths:
   of the state-machine tests need about 3 MiB. Boxing their futures doesn't
   help (the depth is in the poll chain); binaries started directly, like
   the e2e server, keep the 2 MiB default.
-- Its `runner` (`scripts/test_runner.py`) makes checkouts take turns
-  running Rust tests: `worktrees.md`.
+- Its `runner` (`scripts/test_runner.py`) runs a worktree's Rust tests on
+  the worktree's own Postgres server: `worktrees.md`.
 - CI jobs, its Postgres and pinned actions: `ci.md`.

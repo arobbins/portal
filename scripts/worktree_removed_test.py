@@ -30,6 +30,9 @@ class WorktreeRemovedHook(Checkout):
         self.calls = self.root / "calls"
         executable(self.root / "scripts" / "drop-scratch-databases-in-background.sh",
                    f'echo "$@" >> "{self.calls}"\n')
+        self.stops = self.root / "stops"
+        (self.root / "scripts" / "worktree_postgres.py").write_text(
+            f"import sys\nopen({str(self.stops)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n")
 
     def run_hook(self, action, worktree_path, project_dir=None):
         payload = {
@@ -53,9 +56,15 @@ class WorktreeRemovedHook(Checkout):
         context = json.loads(output)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("pricing-plan-limit", context)
 
+    def test_a_removed_worktree_has_its_postgres_server_stopped(self):
+        gone = self.root / ".claude" / "worktrees" / "pricing-plan-limit"
+        self.run_hook("remove", gone)
+        self.assertEqual(self.stops.read_text(), f"stop {gone}\n")
+
     def test_a_kept_worktree_keeps_its_databases(self):
         self.assertEqual(self.run_hook("keep", self.root / "gone"), "")
         self.assertEqual(self.calls_made(), "")
+        self.assertFalse(self.stops.exists())
 
     def test_a_refused_removal_keeps_the_databases(self):
         still_there = self.root / ".claude" / "worktrees" / "busy"

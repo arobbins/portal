@@ -68,8 +68,8 @@ STEP_TRIGGERS = {
 }
 NOT_RUST = ("e2e/", "specs/", "docs/", ".claude/", ".github/", "README", "CLAUDE.md", "SECURITY.md", "LICENSE",
             "scripts/")
-RUST_FILES = ("scripts/sqlx-prepare.sh", "scripts/test_runner.py", "scripts/coverage.py", "scripts/state_machine",
-              "scripts/worktree-database.sh", "docs/mcp-clients/", ".claude/state-machines.md")
+RUST_FILES = ("scripts/sqlx-prepare.sh", "scripts/test_runner.py", "scripts/worktree_postgres.py", "scripts/coverage.py",
+              "scripts/state_machine", "scripts/worktree-database.sh", "docs/mcp-clients/", ".claude/state-machines.md")
 EVERY_STEP = ("check.sh", "scripts/check-summary.sh", "scripts/changed_specs.py")
 IGNORED = (".claude/", "scripts/", "README", ".sqlx/", "e2e/screenshots/", "src/sql_console", "src/seed")
 

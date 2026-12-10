@@ -1,5 +1,3 @@
-import fcntl
-import os
 import shutil
 import subprocess
 import sys
@@ -9,13 +7,11 @@ from pathlib import Path
 
 RUNNER = Path(__file__).resolve().parent / "test_runner.py"
 FAKE_BINARY = """#!/usr/bin/env python3
-import fcntl, os, sys
-fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR)
-try:
-    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    print("lock free", *sys.argv[2:])
-except BlockingIOError:
-    print("lock held", *sys.argv[2:])
+import os, sys
+print(os.environ.get("DATABASE_URL", "unset"), *sys.argv[1:])
+"""
+FAKE_POSTGRES = """def url_for(start):
+    {body}
 """
 
 
@@ -23,13 +19,12 @@ class TestRunnerTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
-        self.checkout = self.root / "checkout"
-        (self.checkout / "scripts").mkdir(parents=True)
-        shutil.copy(RUNNER, self.checkout / "scripts" / "test_runner.py")
-        self.lock = self.checkout / ".git" / "sqlx-test.lock"
+        self.scripts = self.root / "checkout" / "scripts"
+        self.scripts.mkdir(parents=True)
+        shutil.copy(RUNNER, self.scripts / "test_runner.py")
 
-    def make_repo(self):
-        subprocess.run(["git", "init", "-q", str(self.checkout)], check=True)
+    def postgres(self, body):
+        (self.scripts / "worktree_postgres.py").write_text(FAKE_POSTGRES.format(body=body))
 
     def binary(self, name):
         path = self.root / name
@@ -39,47 +34,31 @@ class TestRunnerTest(unittest.TestCase):
 
     def run_runner(self, binary, *args):
         return subprocess.run(
-            [sys.executable, str(self.checkout / "scripts" / "test_runner.py"), str(binary), *args],
-            capture_output=True,
-            text=True,
-            check=True,
+            [sys.executable, str(self.scripts / "test_runner.py"), str(binary), *args],
+            capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "DATABASE_URL": "postgres://shared/dev"},
         )
 
-    def test_a_test_binary_runs_holding_the_shared_lock(self):
-        self.make_repo()
-        result = self.run_runner(self.binary("webserver-0123456789abcdef"), str(self.lock), "--exact")
-        self.assertEqual(result.stdout, "lock held --exact\n")
+    def test_a_test_binary_runs_against_the_worktrees_own_server(self):
+        self.postgres('return "postgres://localhost:15500/dev"')
+        result = self.run_runner(self.binary("webserver-0123456789abcdef"), "--exact")
+        self.assertEqual(result.stdout, "postgres://localhost:15500/dev --exact\n")
 
-    def test_a_test_binary_waits_while_another_checkout_holds_the_lock(self):
-        self.make_repo()
-        held = os.open(self.lock, os.O_CREAT | os.O_RDWR)
-        self.addCleanup(os.close, held)
-        fcntl.flock(held, fcntl.LOCK_EX)
-        waiting = subprocess.Popen(
-            [sys.executable, str(self.checkout / "scripts" / "test_runner.py"),
-             str(self.binary("webserver-0123456789abcdef")), str(self.lock)],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        self.addCleanup(waiting.kill)
-        self.assertIn("Waiting for another checkout's Rust tests", waiting.stderr.readline())
-        self.assertIsNone(waiting.poll())
+    def test_outside_a_worktree_a_test_binary_keeps_the_shared_server(self):
+        self.postgres("return None")
+        result = self.run_runner(self.binary("webserver-0123456789abcdef"))
+        self.assertEqual(result.stdout, "postgres://shared/dev\n")
 
-        fcntl.flock(held, fcntl.LOCK_UN)
-        self.assertEqual(waiting.stdout.read(), "lock held\n")
-        self.assertEqual(waiting.wait(), 0)
+    def test_any_other_binary_keeps_the_shared_server(self):
+        self.postgres('raise AssertionError("asked for a server")')
+        result = self.run_runner(self.binary("webserver"), "serve")
+        self.assertEqual(result.stdout, "postgres://shared/dev serve\n")
 
-    def test_any_other_binary_runs_without_the_lock(self):
-        self.make_repo()
-        result = self.run_runner(self.binary("webserver"), str(self.root / "unused.lock"), "serve")
-        self.assertEqual(result.stdout, "lock free serve\n")
-        self.assertFalse(self.lock.exists())
-
-    def test_outside_a_git_checkout_tests_run_without_a_lock(self):
-        result = self.run_runner(self.binary("webserver-0123456789abcdef"), str(self.root / "unused.lock"))
-        self.assertEqual(result.stdout, "lock free\n")
-        self.assertFalse(self.lock.exists())
+    def test_a_server_that_wont_start_fails_the_tests_instead_of_sharing(self):
+        self.postgres('raise RuntimeError("pg_ctl start failed")')
+        result = self.run_runner(self.binary("webserver-0123456789abcdef"))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("pg_ctl start failed", result.stderr)
 
 
 if __name__ == "__main__":
