@@ -38,6 +38,14 @@ else
   worktrees
 fi
 
+nightly_report() {
+  local common report
+  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return
+  report=$(find "$common/nightly" -maxdepth 1 -name '*.md' -mtime -2 2>/dev/null | sort | tail -1)
+  [[ -n "$report" ]] || return
+  echo "- Nightly report ($(basename "$report" .md)): $(head -1 "$report" | sed 's/^Summary: //') Tell the user and offer to go through it: $report"
+}
+
 main_checkout_services() {
   migrations=$(with_timeout 8 sqlx migrate info 2>&1)
   if [[ $? -eq 0 ]]; then
@@ -53,6 +61,7 @@ main_checkout_services() {
   fi
 
   scripts/sweep-scratch-databases.sh
+  nightly_report
 
   if lsof -nP -iTCP:3000 -sTCP:LISTEN >/dev/null 2>&1; then
     echo "- topcoat dev: something is listening on :3000 (don't start a second server; use http://localhost:3000)"

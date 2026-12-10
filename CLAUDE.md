@@ -95,6 +95,8 @@ it lands without asking.
   `--changed` while iterating (Chromium, only the specs and steps the change
   can affect). Failed Playwright tests are rerun once and reported as flaky
   or environment.
+- Nightly at 03:00 (`scripts/nightly.sh`, `nightly.md`): CI follow-up, mutation
+  testing and the `nightly` skill; its report shows at session start.
 - State machine report: `./check.sh` writes `target/state-machines/index.html`
   (how to model one: `.claude/state-machines.md`).
 - Format: `topcoat fmt --rustfmt $(find src -name "*.rs")`, never `leptosfmt`.
