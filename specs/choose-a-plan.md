@@ -94,7 +94,7 @@ Stripe, and lets AI agents discover plans and start a Checkout for their user.
   - The modal's accessible name is its current heading, and each state's heading and
     text sit in a `role="status"` region inside it, so screen readers announce each
     state as it changes. The 2 seconds count from when "Confirming your payment…"
-    appears. The check mark and glow are judged from screenshots, not tests.
+    appears. The check mark and glow are judged by eye on the live result, not tests.
 - R7 The plan changes only when Stripe sends a signed event. Unsigned, wrongly signed,
   or repeated events never change state. A subscription event applies the
   subscription's current state as Stripe reports it when the event is handled, whatever

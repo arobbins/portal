@@ -52,7 +52,7 @@ Land without asking only when every line holds:
 - The band's check passed on exactly the files being committed (`land.py`
   refuses otherwise; a test that passed only on a rerun is named, not hidden).
 - A behaviour change has a test that failed before the fix and passes now.
-- A page, form or component change passed `verify`; show the screenshots.
+- A page, form or component change passed `verify`.
 - `convention-reviewer` reported no must-fix (skip it only for docs-only changes).
 - No spec or scenario changed outside a `new-spec` the user approved, and it
   isn't a spec-builder build: those always ask (`spec-builds.md`).

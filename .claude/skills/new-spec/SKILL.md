@@ -47,7 +47,7 @@ spec is brought up to date once the UI works, so it stays the record.
 4. Spawn `scenario-writer` with the spec path, the changed scenarios and "after the
    build": it writes them from the spec and confirms they **pass**. A failure is a UI bug
    (fix it) or a spec gap (fix the spec, then rerun it); never edit its scenarios yourself.
-5. Spawn `convention-reviewer` on the diff, run `check --changed`, take screenshots.
+5. Spawn `convention-reviewer` on the diff and run `check --changed`.
 6. Final question as in step 6, listing what you filled in. On "build", commit the spec,
    scenarios and code together only when the user asks.
 
@@ -184,7 +184,7 @@ something already built; no new rule, state, limit, channel or security impact):
 interview, spec edit, scenarios and approval stay the same, but skip the builder and
 reviewer. The main session makes the change in its own worktree, test first, with the
 matching skills, runs `verify` and `check --changed` plus the spec's scenarios, then
-reports with screenshots and commits only when asked. If it grows past that, stop and
+reports and commits only when asked. If it grows past that, stop and
 use the full steps below.
 
 **Full build** (everything else):
@@ -226,6 +226,5 @@ All in this window; give the user a one-line milestone as each step finishes.
    holds more than the build: rerun `check` on the merged result and revert if it's red. Then land it (`scripts/land.py`; `--rebase-merges` keeps the merge
    commit); it applies a new migration to the dev database, so restart `topcoat dev` after.
    Should-fix findings become a follow-up the user decides on; they don't block.
-5. Take screenshots from this worktree (`cd e2e && npm run screenshot`) and report:
-   the merge commit, how to revert it, the screenshots, should-fix follow-ups, and any
-   wording you filled in. The user judges the live result on the dev server.
+5. Report the merge commit, how to revert it, should-fix follow-ups, and any wording
+   you filled in. The user judges the live result on the dev server.

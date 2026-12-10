@@ -28,7 +28,7 @@ BANDS = (
     (70, "70-100: full check (`check-summary.sh`, no flag), convention-reviewer, plus the `security-review` skill "
          "when a security-sensitive file changed; always ask before landing."),
     (40, "40-69: `new-spec`. A spec-builder build always asks before landing (`spec-builds.md`: full check, "
-         "screenshots, the user's go-ahead). The small-change path (`check-summary.sh --changed` with its scenarios, "
+         "the user's go-ahead). The small-change path (`check-summary.sh --changed` with its scenarios, "
          "convention-reviewer, `verify`) lands without asking when the evidence passes."),
     (10, "10-39: failing test first, `check-summary.sh --changed`, convention-reviewer, `verify` for a page; "
          "lands without asking when the evidence passes."),

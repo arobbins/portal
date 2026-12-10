@@ -19,7 +19,7 @@ port=$(cd e2e && node --experimental-strip-types --no-warnings -e 'import("./sup
 
 echo "This session works in worktree $(basename "$PWD") (branch $(git branch --show-current)):"
 echo "- Edit files under $PWD; Claude never changes the main checkout."
-echo "- Its own build cache and compile database ${database%%\?*} (check.sh, the Rust hook and scripts/sqlx-prepare.sh use it), and its own e2e server on :${port:-?} with its own test database (the verify skill's tests and screenshots)."
+echo "- Its own build cache and compile database ${database%%\?*} (check.sh, the Rust hook and scripts/sqlx-prepare.sh use it), and its own e2e server on :${port:-?} with its own test database (the verify skill's tests)."
 echo "- :3000 serves the main checkout, not this worktree: never run topcoat dev or migrate the dev database from here."
 echo "- Land finished work on main with the commit skill (scripts/land.py)."
 for problem in ${problems[@]+"${problems[@]}"}; do echo "- Setup problem: $problem"; done

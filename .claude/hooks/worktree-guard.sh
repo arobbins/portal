@@ -90,7 +90,7 @@ names_database() {
 
 guard_worktree_command() {
   runs 'topcoat[[:space:]]+dev([[:space:]]|$)' &&
-    block "Blocked: the dev server belongs to the main checkout (:3000) and migrates the shared dev database when it starts. Check this worktree with the verify skill (its own e2e server, database and screenshots); the user sees it on :3000 once it lands."
+    block "Blocked: the dev server belongs to the main checkout (:3000) and migrates the shared dev database when it starts. Check this worktree with the verify skill (its own e2e server and database); the user sees it on :3000 once it lands."
   if runs '(sqlx[[:space:]]+(migrate[[:space:]]+(run|revert)|database[[:space:]]+(create|drop|reset|setup))|cargo[[:space:]]+sqlx[[:space:]]+prepare)' &&
     ! names_database; then
     block "$DEV_DATABASE"

@@ -49,9 +49,6 @@ for the full suite and the `verify` skill for one spec.
   by its `id` (`page.locator("#passkeys")`, `#api-tokens`) is fine: card ids
   are stable anchors the account nav links to.
 - The full recipe is the `new-e2e-test` skill.
-- Screenshots: `npm run screenshot` (`screenshot.config.ts`, `SHOT_*` env
-  vars in the `verify` skill); a separate config `npm test` never runs,
-  output in the gitignored `e2e/.screenshots`.
 - `accessibility.spec.ts` runs axe (Chromium) on every page and its dialogs
   and menus, light and dark, at 390 and 1280px: `serious`/`critical` fail,
   `minor`/`moderate` are listed in its output and `accessibility.json`

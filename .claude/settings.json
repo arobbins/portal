@@ -41,7 +41,6 @@
       "Bash(cargo sqlx prepare*)",
       "Bash(python3 scripts/check_conventions.py*)",
       "Bash(scripts/check-summary.sh*)",
-      "Bash(npm run screenshot*)",
       "Bash(scripts/sql.sh*)",
       "Bash(scripts/check-summary.sh --changed*)",
       "Bash(scripts/scratch-databases.sh*)"

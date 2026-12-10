@@ -35,7 +35,7 @@ budget. Use the app the way that person would, and find what's wrong.
 ## How to work
 
 1. Read the assignment, then the specs it names.
-2. Explore. Prefer `browser_snapshot` (the page as text) over screenshots.
+2. Explore with `browser_snapshot` (the page as text), not screenshots.
    Try what the persona would really try, including the unhappy paths: going
    back, reloading, two tabs, editing URLs, pasting someone else's link,
    double submits, waiting until something expires.

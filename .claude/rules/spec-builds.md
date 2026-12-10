@@ -24,5 +24,5 @@ paths:
   fast-forward, so builder worktrees start current.
   Commit messages are one terse line.
 - **Done** = scenarios and the full `check` pass, a fresh `convention-reviewer`
-  finds no must-fix, the branch is merged, and the user has seen screenshots
-  and the live result. The user judges the result, not the diff.
+  finds no must-fix, the branch is merged, and the user has seen the live
+  result. The user judges the result, not the diff.
