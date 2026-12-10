@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import feedback_triage
 import landings
+import work_queue
 
 
 def run(command, timeout=TIMEOUT, cwd=ROOT):
@@ -76,6 +77,8 @@ def delivery():
         "agent_worktree_dirs": fact(agent_dirs, ".claude/worktrees/"),
         "head": fact(run(["git", "log", "-1", "--format=%h %cs %s"]).strip(), "git log -1"),
         "landings_7d": guarded("scripts/landings.py summary", lambda: fact(landing_summary(), "scripts/landings.py summary")),
+        "work_queue": guarded("scripts/work_queue.py list", lambda: fact(work_queue.listing(
+            work_queue.read(landings.common_dir(ROOT))).splitlines(), "scripts/work_queue.py list")),
     }
 
 

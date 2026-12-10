@@ -17,7 +17,8 @@ there), so parallel sessions can't collide: read and answer anywhere, but call `
 with a short task name before the first change. Setup is automatic
 (`worktrees.md`); `:3000` serves only landed work. Every change starts with
 the `task` skill: its 1-100 score sets the questions, the check and whether
-it lands without asking.
+it lands without asking. Several changes at once, or "queue this": the
+`intake` skill queues them for worker tabs (`next` skill, `work-queue.md`).
 
 1. **Test first.** Write the failing test (Rust next to the action, or a
    Playwright spec) and watch it fail for the right reason. Skip only for

@@ -11,7 +11,8 @@ minutes and a token change gets the full check and the user's go-ahead.
 ## 1. Score it before the first edit
 
 Say the score and one line of why in your first reply ("Score 12: one label on
-the sign-in page"), then `EnterWorktree`.
+the sign-in page"), then `EnterWorktree`. Several changes at once, or "queue
+this": the `intake` skill instead, which queues them for workers.
 
 | Score | Anchors in this app |
 | --- | --- |

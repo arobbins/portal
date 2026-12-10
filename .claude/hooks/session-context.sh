@@ -46,6 +46,13 @@ nightly_report() {
   echo "- Nightly report ($(basename "$report" .md)): $(head -1 "$report" | sed 's/^Summary: //') Tell the user and offer to go through it: $report"
 }
 
+work_queue() {
+  local open
+  open=$(python3 scripts/work_queue.py summary 2>/dev/null) || return
+  [[ -n "$open" ]] || return
+  echo "- Work queue: $open. Answer parked questions with the intake skill; scripts/workers.sh starts workers."
+}
+
 main_checkout_services() {
   migrations=$(with_timeout 8 sqlx migrate info 2>&1)
   if [[ $? -eq 0 ]]; then
@@ -62,6 +69,7 @@ main_checkout_services() {
 
   scripts/sweep-scratch-databases.sh
   nightly_report
+  work_queue
 
   if lsof -nP -iTCP:3000 -sTCP:LISTEN >/dev/null 2>&1; then
     echo "- topcoat dev: something is listening on :3000 (don't start a second server; use http://localhost:3000)"
