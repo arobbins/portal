@@ -265,6 +265,7 @@ test("a wrong password keeps the admin area locked", async ({ page }) => {
 
   await page.goto("/admin/users");
   await expect(page).toHaveURL("/admin/confirm");
+  await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
   await page.getByLabel("Current password").fill("not-the-password");
   await page.getByLabel("Current password").press("Enter");
 
@@ -293,7 +294,7 @@ test("confirming goes back to the admin page that was asked for", async ({
 
 test("the sidebar's admin links ask to confirm in a dialog, not a page", async ({ page }) => {
   await signInAsNewAdmin(page);
-  const dialog = page.getByRole("dialog", { name: "Admin area" });
+  const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
 
   await page
     .getByRole("navigation", { name: "Account" })
@@ -301,7 +302,9 @@ test("the sidebar's admin links ask to confirm in a dialog, not a page", async (
     .click();
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL("/account");
-  await expect(dialog).toContainText("It locks again after 15 minutes without activity.");
+  await expect(dialog).toContainText(
+    "You're opening the admin area. It locks again after 15 minutes without activity.",
+  );
   await dialog.getByLabel("Current password").fill("not-the-password");
   await dialog.getByLabel("Current password").press("Enter");
   await expect(dialog.getByRole("alert")).toHaveText("Your current password is incorrect.");
@@ -318,7 +321,7 @@ test("the admin dialog's form never puts the password in a URL", async ({ page }
     .getByRole("navigation", { name: "Account" })
     .getByRole("link", { name: "Admin log", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Admin area" });
+  const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
   await expect(dialog).toBeVisible();
 
   await expect(dialog.locator("form")).toHaveAttribute("method", "post");
@@ -348,6 +351,29 @@ test.describe("with a passkey-capable device", () => {
     const entry = page.getByRole("row", { name: new RegExp(email) });
     await expect(entry).toContainText("Made them an admin");
     await expect(entry).toContainText("Server console");
+  });
+
+  test("the admin dialog unlocks with a passkey", async ({
+    page,
+  }, testInfo) => {
+    await withoutPasskeyAutofill(page);
+    await addVirtualAuthenticator(page);
+    const email = await createAccount(page, testInfo, "Passkey Admin");
+    await addPasskeyToAccount(page);
+    grantAdmin(email);
+    await page.goto("/account");
+
+    await page
+      .getByRole("navigation", { name: "Account" })
+      .getByRole("link", { name: "Admin log", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
+    await expect(
+      dialog.getByText("We'll ask for your passkey when you continue."),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page).toHaveURL("/admin/log");
   });
 
   test("a disabled account can't sign in with its passkey", async ({

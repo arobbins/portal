@@ -10,6 +10,7 @@ use super::layout::{form, form_actions};
 use crate::action::FieldError;
 use crate::components::button::{ButtonType, ButtonVariant, button};
 use crate::components::modal::{modal, modal_cancel};
+use crate::components::panel::PanelMark;
 use crate::components::toaster::NO_TOAST;
 
 pub struct ModalSubmit<'a, P: TypedProcedure> {
@@ -65,6 +66,8 @@ pub async fn modal_form<P>(
     toast: &Signal<String>,
     submit: ModalSubmit<'_, P>,
     args: Expr<P::Args>,
+    #[default] mark: Option<PanelMark<'_>>,
+    #[default] intro: &str,
     #[default] saved: Option<&Signal<String>>,
     #[default] variant: ButtonVariant,
     #[default] on_success: ModalSuccess<'_>,
@@ -88,6 +91,8 @@ where
         modal(
             id: id,
             heading: heading,
+            mark: mark,
+            intro: intro,
             attrs: attributes! { open=(open) },
             dialog_submit_form(
                 form: form,

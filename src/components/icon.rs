@@ -19,13 +19,14 @@ pub enum IconName {
     Passkey,
     Plus,
     Settings,
+    Shield,
     Sun,
     User,
     UserSquare,
 }
 
 impl IconName {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Checkmark,
         Self::ChevronDown,
         Self::Code,
@@ -39,6 +40,7 @@ impl IconName {
         Self::Passkey,
         Self::Plus,
         Self::Settings,
+        Self::Shield,
         Self::Sun,
         Self::User,
         Self::UserSquare,
@@ -59,6 +61,7 @@ impl IconName {
             Self::Passkey => "Passkey",
             Self::Plus => "Plus",
             Self::Settings => "Settings",
+            Self::Shield => "Shield",
             Self::Sun => "Sun",
             Self::User => "User",
             Self::UserSquare => "User square",
@@ -80,6 +83,7 @@ impl IconName {
             Self::Passkey => include_str!("../../assets/icons/passkey.svg"),
             Self::Plus => include_str!("../../assets/icons/plus.svg"),
             Self::Settings => include_str!("../../assets/icons/settings.svg"),
+            Self::Shield => include_str!("../../assets/icons/shield.svg"),
             Self::Sun => include_str!("../../assets/icons/sun.svg"),
             Self::User => include_str!("../../assets/icons/user.svg"),
             Self::UserSquare => include_str!("../../assets/icons/user-square.svg"),

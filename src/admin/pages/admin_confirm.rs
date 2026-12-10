@@ -21,25 +21,37 @@ use crate::auth::pages::reauth_field::reauth_field;
 use crate::auth::reauth::ReauthProblem;
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
-use crate::components::panel::{panel, panel_header, panel_text};
+use crate::components::icon::IconName;
+use crate::components::panel::{PanelMark, panel, panel_header, panel_text};
 use crate::site::page_title;
 use crate::web::{env, failure, redisplay, session};
 
-#[page("/admin/confirm", with(Metadata::new().title(page_title("Confirm it's you"))))]
+pub const UNLOCK_HEADING: &str = "Confirm it's you";
+pub const UNLOCK_MARK: PanelMark<'static> = PanelMark::Icon(IconName::Shield);
+
+pub fn unlock_intro() -> String {
+    format!(
+        "You're opening the admin area. It locks again after {} minutes without activity.",
+        ADMIN_IDLE_LIMIT.whole_minutes()
+    )
+}
+
+#[page("/admin/confirm", with(Metadata::new().title(page_title(UNLOCK_HEADING))))]
 pub async fn admin_confirm_page(cx: &Cx) -> Result<impl View> {
     admin_caller(cx)?;
     let problem = failure::<ReauthProblem>(cx);
     let action = href!(admin_confirm_submit).resolve(cx);
     let is_submitting = signal(cx, || false);
-    let intro = format!(
-        "Confirm it's you to open the admin area. It locks again after {} minutes without activity.",
-        ADMIN_IDLE_LIMIT.whole_minutes()
-    );
+    let intro = unlock_intro();
 
     Ok(view! {
         <section class="l-contain">
             panel(
-                panel_header(heading: "Admin area", panel_text((intro)))
+                panel_header(
+                    heading: UNLOCK_HEADING,
+                    mark: Some(UNLOCK_MARK),
+                    panel_text((intro))
+                )
                 form(
                     variant: FormVariant::Panel,
                     submitting: Some(&is_submitting),

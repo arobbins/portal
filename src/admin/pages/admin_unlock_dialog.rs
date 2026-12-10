@@ -6,12 +6,11 @@ use topcoat::{
     view::{View, component, view},
 };
 
-use super::admin_access::ADMIN_IDLE_LIMIT;
-use super::admin_confirm::admin_confirm_submit;
+use super::admin_confirm::{UNLOCK_HEADING, UNLOCK_MARK, admin_confirm_submit, unlock_intro};
 use super::admin_unlock_routes::unlock_admin_js;
 use crate::auth::pages::reauth_field::reauth_field;
 use crate::auth::password::CURRENT_PASSWORD_FIELD;
-use crate::components::form::{DialogForm, ModalSubmit, ModalSuccess, form_group, modal_form};
+use crate::components::form::{DialogForm, ModalSubmit, ModalSuccess, modal_form};
 use crate::components::toaster::NO_TOAST;
 
 pub const ADMIN_UNLOCK_MODAL: &str = "admin-unlock";
@@ -38,10 +37,7 @@ pub async fn admin_unlock_dialog(
     drafts: &AdminUnlockDrafts,
 ) -> Result<impl View> {
     let AdminUnlockDrafts { password, next } = drafts;
-    let intro = format!(
-        "Confirm it's you to open the admin area. It locks again after {} minutes without activity.",
-        ADMIN_IDLE_LIMIT.whole_minutes()
-    );
+    let intro = unlock_intro();
     let toast = signal(cx, || NO_TOAST.to_string());
     let submit = ModalSubmit {
         procedure: unlock_admin_js,
@@ -54,13 +50,14 @@ pub async fn admin_unlock_dialog(
     Ok(view! {
         modal_form(
             id: ADMIN_UNLOCK_MODAL,
-            heading: "Admin area",
+            heading: UNLOCK_HEADING,
             form: form,
             toast: &toast,
             submit: submit,
             args: $((password.get(), next.get())),
+            mark: Some(UNLOCK_MARK),
+            intro: &intro,
             on_success: ModalSuccess::NavigateToResult,
-            form_group(<p>(intro)</p>)
             reauth_field(
                 id: "admin-unlock-password",
                 attrs: form.input(cx, CURRENT_PASSWORD_FIELD, password)

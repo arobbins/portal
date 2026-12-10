@@ -1,7 +1,7 @@
 use topcoat::{
     Result,
     context::Cx,
-    view::{Child, View, component, view},
+    view::{Child, View, ViewExt, component, view},
 };
 
 use super::icon::{IconName, IconSize, icon};
@@ -74,7 +74,7 @@ fn initial_of(name: &str) -> Option<String> {
 }
 
 #[component]
-async fn panel_marks(cx: &Cx, mark: PanelMark<'_>) -> Result<impl View> {
+pub async fn panel_marks(cx: &Cx, mark: PanelMark<'_>) -> Result<impl View> {
     let app = match mark {
         PanelMark::Connection(name) => Some(initial_of(name)),
         PanelMark::Site | PanelMark::Icon(_) => None,
@@ -102,7 +102,8 @@ async fn panel_marks(cx: &Cx, mark: PanelMark<'_>) -> Result<impl View> {
                 <span class="a-panel__mark">logo()</span>
             }
         </div>
-    })
+    }
+    .boxed())
 }
 
 #[cfg(test)]

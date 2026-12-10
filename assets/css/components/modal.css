@@ -17,11 +17,34 @@
   z-index: var(--z-toast);
 }
 
-.a-modal__heading {
-  font-size: var(--text-xl);
-  border-bottom: 1px solid var(--color-border-divider);
-  padding-bottom: var(--space-2-5);
+.a-modal__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   margin-bottom: var(--space-5);
+  padding-bottom: var(--space-2-5);
+  border-bottom: 1px solid var(--color-border-divider);
+}
+
+.a-modal__heading {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.a-modal__intro {
+  margin: 0;
+}
+
+.a-modal__header--marked {
+  align-items: center;
+  margin-bottom: var(--space-6);
+  padding: var(--space-2) var(--space-4) 0;
+  border-bottom: 0;
+  text-align: center;
+
+  .a-modal__heading {
+    font-size: var(--text-2xl);
+  }
 }
 
 .a-modal::backdrop {

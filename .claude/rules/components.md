@@ -45,7 +45,7 @@ paths:
   highlights it on the server via `src/syntax.rs`, its `<pre>` is focusable, `line_numbers: true`
   adds CSS-only line numbers that are never copied; its Copy button is
   its own dark-panel button, as `button` variants suit light surfaces),
-  `toaster` (`persistent: true` keeps it open until its own buttons close it), `modal` (`locked: $(…)` sets `closedby="none"`; `heading: ""` + `labelled_by` for a heading of your own; `open_modal_button(modal_id, about)` is the small button that opens one), `status_mark` (spinner, then a check: `done`), `confirm_dialog`
+  `toaster` (`persistent: true` keeps it open until its own buttons close it), `modal` (`locked: $(…)` sets `closedby="none"`; `mark` + `intro` centre its header like a panel's; `heading: ""` + `labelled_by` for a heading of your own; `open_modal_button(modal_id, about)` is the small button that opens one), `status_mark` (spinner, then a check: `done`), `confirm_dialog`
   (destructive confirmations), `notice`, `notice_body` (a message and its
   buttons inside a notice), `icon` (`IconSize::Lg`: 2rem), `logo` (the
   site's mark; `--logo-size`),

@@ -23,7 +23,7 @@ export async function openAdmin(page: Page): Promise<string> {
     .getByRole("navigation", { name: "Account" })
     .getByRole("link", { name: "Admin", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Admin area" });
+  const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Current password").fill(ACCOUNT_PASSWORD);
   await dialog.getByLabel("Current password").press("Enter");

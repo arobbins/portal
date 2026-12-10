@@ -49,7 +49,8 @@ paths:
   `--width-form`. A component restyled in another's context exposes
   `--<component>-*` custom properties instead (see `--button-busy-*`).
 - Headings are left-aligned; `page_heading` centres by default with
-  `l-page-heading--centered`. The styleguide's Tokens section lists every
+  `l-page-heading--centered`, and panel headers and marked modal headers
+  (`a-modal__header--marked`) centre. The styleguide's Tokens section lists every
   `--color-*`, `--space-*`, `--text-*` and `--radius-*` from `variables.css`;
   `build.rs` generates each one's sample class, so a new token shows up by itself.
 - Don't use cross-document view transitions (`@view-transition`): Chromium

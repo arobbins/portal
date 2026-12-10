@@ -16,7 +16,7 @@ paths:
   within the last 15 minutes (`ADMIN_IDLE_LIMIT`, sliding, bound to
   `session_version` and to `users.admin_granted_at`, which is set exactly
   while the role is admin, so revoking and granting again locks it; a locked GET is remembered and reopened after
-  confirming). While locked, the sidebar's Admin links open the "Admin area"
+  confirming). While locked, the sidebar's Admin links open the "Confirm it's you"
   dialog (`admin_unlock_dialog`, procedure `unlock_admin_js`) and go to the
   clicked page after confirming; `/admin/confirm` is only the fallback for
   direct URLs and no-JS. Actions (disable, enable, sign out everywhere, resend

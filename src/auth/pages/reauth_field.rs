@@ -83,9 +83,7 @@ async fn passkey_panel(cx: &Cx, id: &str) -> Result<impl View> {
         <div data-reauth-passkey="" hidden="">
             form_group(
                 <div class="a-form-label-row">
-                    <span class="a-label a-label--md a-form-label">
-                        "Confirm it's you"
-                    </span>
+                    <span class="a-label a-label--md a-form-label">"Passkey"</span>
                     <button
                         type="button"
                         class="a-form-label-row__link"
