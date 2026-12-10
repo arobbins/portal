@@ -6,6 +6,7 @@ import sys
 import time
 import unittest
 from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -160,6 +161,48 @@ class TailWorktreesTest(unittest.TestCase):
         self.repos.worktree("task")
         self.assertEqual(self.turn_and_title(), (None, None))
 
+    def test_time_spent_adds_every_finished_turn_of_every_session_once(self):
+        tree = self.repos.worktree("task")
+        self.session_log(tree, *finished_turn(90_000), name="older.jsonl")
+        self.session_log(tree, *finished_turn(30_000))
+        self.assertEqual(self.time_spent(), (120, None))
+        self.session_log(tree, *finished_turn(60_000))
+        self.assertEqual(self.time_spent(), (180, None))
+
+    def test_a_running_turn_counts_from_its_first_entry_until_it_waits(self):
+        tree = self.repos.worktree("task")
+        self.session_log(tree, *finished_turn(60_000), entry("user", "Go on", "01:00:00"), entry("assistant", "Bash", "01:00:05"))
+        started = datetime(2026, 12, 10, 1, tzinfo=timezone.utc).timestamp()
+        self.assertEqual(self.time_spent(), (60, started))
+        self.session_log(tree, entry("assistant", "AskUserQuestion", "01:02:00"))
+        self.assertEqual(self.time_spent(), (60, None))
+
+    def time_spent(self):
+        self.state = self.snapshot()
+        tree = self.state["trees"]["task"]
+        return tree["spent"], tree["started"]
+
+    def test_a_transcript_waits_for_a_whole_line_and_restarts_when_it_shrinks(self):
+        tree = self.repos.worktree("task")
+        log = self.session_log(tree, *finished_turn(30_000))
+        with log.open("a") as file:
+            file.write(json.dumps(finished_turn(60_000)[1]))
+        self.assertEqual(self.time_spent(), (30, None))
+        with log.open("a") as file:
+            file.write("\n")
+        self.assertEqual(self.time_spent(), (90, None))
+        log.write_text(json.dumps(finished_turn(5_000)[1]) + "\n")
+        self.assertEqual(self.time_spent(), (5, None))
+
+    def test_time_spent_reads_in_seconds_minutes_and_hours(self):
+        spent = tail_worktrees.spent
+        tree = {"spent": 0, "started": None}
+        self.assertEqual(spent(tree, 0, "working"), "–")
+        self.assertEqual(spent({**tree, "spent": 45.6}, 0, "open"), "45s")
+        self.assertEqual(spent({**tree, "spent": 600}, 0, "open"), "10m")
+        self.assertEqual(spent({**tree, "spent": 3600, "started": 100}, 220, "working"), "1h 02m")
+        self.assertEqual(spent({**tree, "spent": 3600, "started": 100}, 220, "needs input"), "1h 00m")
+
     def test_last_change_is_the_newest_uncommitted_edit(self):
         tree = self.repos.worktree("task")
         write(tree / "a.txt", "a\n")
@@ -187,9 +230,9 @@ class TailWorktreesTest(unittest.TestCase):
         self.assertEqual(lines, [
             f"Worktrees · main d8f536c · {clock} · every 2s · Ctrl-C quits",
             "",
-            "Worktree       Status           To land  Uncommitted  Last change  Task",
-            "task           working          1        2            1m ago       Fix the sign-in bug",
-            "other-session  no session       –        –            –",
+            "Worktree       Status           To land  Uncommitted  Last change  Time spent  Task",
+            "task           working          1        2            1m ago       1h 02m      Fix the sign-in bug",
+            "other-session  no session       –        –            –            –",
             "",
             "Recent",
             "17:00:00  main           landed abc1234 Add a (from task)",
@@ -235,10 +278,20 @@ class TailWorktreesTest(unittest.TestCase):
 
 def board(now):
     task = {"branch": "worktree-task", "dirty": {"a.txt", "b.txt"}, "commits": [("abc1234", "Add a")],
-            "activity": None, "session": True, "turn": "working", "title": "Fix the sign-in bug", "changed": now - 75}
+            "activity": None, "session": True, "turn": "working", "title": "Fix the sign-in bug", "changed": now - 75,
+            "spent": 3690, "started": now - 30}
     other = {"branch": "worktree-other-session", "dirty": set(), "commits": [], "activity": None,
-             "session": False, "turn": None, "title": None, "changed": None}
+             "session": False, "turn": None, "title": None, "changed": None, "spent": 0, "started": None}
     return {"main": "d8f536c0a1b2", "trees": {"task": task, "other-session": other}}
+
+
+def entry(kind, said, clock):
+    content = said if kind == "user" else [{"type": "tool_use", "name": said}]
+    return {"type": kind, "message": {"content": content}, "timestamp": f"2026-12-10T{clock}.000Z"}
+
+
+def finished_turn(milliseconds):
+    return [entry("user", "Do it", "00:00:00"), {"type": "system", "subtype": "turn_duration", "durationMs": milliseconds}]
 
 
 def commit_and_push(tree, name, subject):

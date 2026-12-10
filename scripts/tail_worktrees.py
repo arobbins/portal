@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from collections import deque
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,7 +23,7 @@ IDLE_TEXT = ("[Request interrupted", "<local-command-stdout>")
 COLOURS = {"landing": "1;35", "waiting to land": "34", "checking": "36", "working": "32",
            "needs input": "1;33", "open": None, "no session": "2", "missing": "31"}
 STATUS_WIDTH = max(map(len, COLOURS))
-COLUMNS = (("To land", 7), ("Uncommitted", 11), ("Last change", 11))
+COLUMNS = (("To land", 7), ("Uncommitted", 11), ("Last change", 11), ("Time spent", 10))
 BOLD, QUIET = "1", "2"
 RECENT = 200
 ENTER, LEAVE = "\x1b[?1049h\x1b[?25l", "\x1b[?25h\x1b[?1049l"
@@ -105,14 +106,14 @@ def activity(kinds, name, holder):
     return "checking" if "check" in kinds else None
 
 
-def latest_log(projects, path):
+def session_logs(projects, path):
     stamped = []
     for log in (projects / re.sub(r"[^A-Za-z0-9]", "-", str(path))).glob("*.jsonl"):
         try:
             stamped.append((log.stat().st_mtime, log))
         except OSError:
             pass
-    return max(stamped)[1] if stamped else None
+    return [log for _, log in sorted(stamped)]
 
 
 def tail_entries(log):
@@ -155,6 +156,57 @@ def transcript(log):
     return found
 
 
+def timestamp(entry):
+    try:
+        return datetime.fromisoformat(str(entry.get("timestamp")).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def tally(raw, milliseconds, started):
+    try:
+        entry = json.loads(raw)
+    except ValueError:
+        return milliseconds, started
+    if not isinstance(entry, dict):
+        return milliseconds, started
+    if entry.get("subtype") == "turn_duration" and isinstance(entry.get("durationMs"), (int, float)):
+        milliseconds += entry["durationMs"]
+    side = turn(entry)
+    if side == "waiting":
+        return milliseconds, None
+    return milliseconds, started or (timestamp(entry) if side == "working" else None)
+
+
+def complete_lines(file):
+    for raw in file:
+        if not raw.endswith(b"\n"):
+            return
+        yield raw
+
+
+def turn_time(log, known):
+    offset, milliseconds, started = known.get(log, (0, 0, None))
+    try:
+        with log.open("rb") as file:
+            if file.seek(0, 2) < offset:
+                offset, milliseconds, started = 0, 0, None
+            file.seek(offset)
+            for raw in complete_lines(file):
+                offset += len(raw)
+                milliseconds, started = tally(raw, milliseconds, started)
+    except OSError:
+        pass
+    return offset, milliseconds, started
+
+
+def time_spent(logs, known):
+    reads = {log: turn_time(log, known) for log in logs}
+    found = list(reads.values())
+    return {"reads": reads, "spent": sum(milliseconds for _, milliseconds, _ in found) / 1000,
+            "started": found[-1][2] if found else None}
+
+
 def last_change(path, dirty):
     stamp = out(path, "log", "-1", "--format=%ct", "origin/main..HEAD")
     times = [float(stamp)] if stamp else []
@@ -166,13 +218,15 @@ def last_change(path, dirty):
     return max(times, default=None)
 
 
-def read_tree(path, busy, holder, projects):
+def read_tree(path, busy, holder, projects, known):
     tree = {"branch": out(path, "branch", "--show-current"), "dirty": dirty_files(path), "commits": commits(path)}
     if None in tree.values():
         return None
     kinds = busy.get(path, set())
-    return {**tree, **transcript(latest_log(projects, path)), "activity": activity(kinds, path.name, holder),
-            "session": "session" in kinds, "changed": last_change(path, tree["dirty"])}
+    logs = session_logs(projects, path)
+    return {**tree, **transcript(logs[-1] if logs else None), **time_spent(logs, known),
+            "activity": activity(kinds, path.name, holder), "session": "session" in kinds,
+            "changed": last_change(path, tree["dirty"])}
 
 
 def snapshot(main, previous=None, running=running, projects=PROJECTS):
@@ -185,7 +239,8 @@ def snapshot(main, previous=None, running=running, projects=PROJECTS):
     holder = lock.read_text().strip() if lock.exists() else ""
     trees = {}
     for path in paths:
-        tree = read_tree(path, busy, holder, projects)
+        known = previous["trees"].get(path.name, {}).get("reads", {})
+        tree = read_tree(path, busy, holder, projects, known)
         if tree is None and path.name in previous["trees"]:
             tree = {**previous["trees"][path.name], "missing": True}
         if tree:
@@ -249,6 +304,16 @@ def ago(now, then):
     return f"{seconds}s ago"
 
 
+def spent(tree, now, state):
+    running = now - tree["started"] if state == "working" and tree["started"] else 0
+    seconds = int(tree["spent"] + max(0, running))
+    if not seconds:
+        return "–"
+    if seconds < 3600:
+        return f"{seconds // 60}m" if seconds >= 60 else f"{seconds}s"
+    return f"{seconds // 3600}h {seconds % 3600 // 60:02d}m"
+
+
 def pad(text, size):
     return text.ljust(size) + "  "
 
@@ -269,10 +334,11 @@ def line(cells, cols, colour):
 
 def row(name, tree, now, width):
     state = status(tree)
-    counts = (len(tree["commits"]), len(tree["dirty"]))
-    cells = [pad(str(number or "–"), size) for number, (_, size) in zip(counts, COLUMNS)]
-    return [(pad(name, width), None), (pad(state, STATUS_WIDTH), COLOURS[state]), ("".join(cells), None),
-            (pad(ago(now, tree["changed"]), COLUMNS[-1][1]), None), (tree["title"] or "", None)]
+    texts = (str(len(tree["commits"]) or "–"), str(len(tree["dirty"]) or "–"), ago(now, tree["changed"]),
+             spent(tree, now, state))
+    cells = "".join(pad(text, size) for text, (_, size) in zip(texts, COLUMNS))
+    return [(pad(name, width), None), (pad(state, STATUS_WIDTH), COLOURS[state]), (cells, None),
+            (tree["title"] or "", None)]
 
 
 def frame(state, log, now, size, colour, interval):

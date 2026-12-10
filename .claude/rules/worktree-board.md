@@ -9,9 +9,9 @@ paths:
 - `scripts/tail_worktrees.py` is a full-screen board (alternate screen,
   redrawn every poll; optional argument: seconds between polls). One row per
   worktree: status, commits to land, uncommitted files, last change (newest
-  uncommitted edit or commit to land) and the session's title; recent events
-  (edits, commits, checks, landings on `main`) fill the rest. Piped, it
-  prints the table once. `NO_COLOR` turns colour off.
+  uncommitted edit or commit to land), time spent and the session's title;
+  recent events (edits, commits, checks, landings on `main`) fill the rest.
+  Piped, it prints the table once. `NO_COLOR` turns colour off.
 - Status, first match wins: missing (git can't read it; the row keeps its
   last state), then checking / landing / waiting to land (from `ps` and
   `land.lock`), then the session. A `claude` process whose cwd is the
@@ -24,5 +24,11 @@ paths:
   `AskUserQuestion` / `ExitPlanMode` call is "needs input"; any other user or
   assistant entry is "working". A pending permission prompt still reads as
   working: the transcript doesn't record it.
+- Time spent is Claude's working time: every `turn_duration` `durationMs` in
+  all the worktree's transcripts, plus, while the status is working, the time
+  since the latest transcript's running turn started (its first working entry
+  after the last waiting one). Each row keeps every transcript's offset
+  (`reads`), so a poll parses only new, complete lines, and starts over
+  when a file shrinks.
 - Events come from comparing two snapshots (`events`); every git call passes
   `--no-optional-locks` so the board never takes another session's index lock.
