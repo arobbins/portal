@@ -78,6 +78,18 @@ class TailWorktreesTest(unittest.TestCase):
         git(tree, "rebase", "-q", "origin/main")
         self.assertEqual(self.changes(), [])
 
+    def test_events_name_the_worktree_by_its_task_cut_after_20_characters(self):
+        tree = self.repos.worktree("task")
+        self.session_log(tree, {"type": "ai-title", "aiTitle": "Fix the sign-in bug on mobile"})
+        write(tree / "a.txt", "a\n")
+        commit(tree, "Add a")
+        self.assertEqual(self.changes()[0], ("Fix the sign-in bug…", "new worktree on worktree-task"))
+        git(tree, "push", "-q", "origin", "HEAD:main")
+        sha = git(tree, "rev-parse", "--short", "HEAD")
+        self.assertEqual(self.changes(), [("main", f"landed {sha} Add a (from Fix the sign-in bug…)")])
+        self.assertEqual(tail_worktrees.label("task", {"title": "Fix\n\tthe  bug"}), "Fix the bug")
+        self.assertEqual(tail_worktrees.label("task", {"title": None}), "task")
+
     def test_landing_names_the_worktree_the_commit_came_from(self):
         tree = self.repos.worktree("task")
         write(tree / "a.txt", "a\n")
@@ -224,28 +236,28 @@ class TailWorktreesTest(unittest.TestCase):
 
     def test_the_board_has_a_row_per_worktree_and_recent_events(self):
         now = time.time()
-        lines = tail_worktrees.frame(board(now), deque([("17:00:00", "main", "landed abc1234 Add a (from task)")]),
+        lines = tail_worktrees.frame(board(now), deque([("17:00:00", "main", "landed abc1234 Add a")]),
                                      now, (100, 20), False, 2)
         clock = time.strftime("%H:%M:%S", time.localtime(now))
         self.assertEqual(lines, [
             f"Worktrees · main d8f536c · {clock} · every 2s · Ctrl-C quits",
             "",
-            "Worktree       Status           To land  Uncommitted  Last change  Time spent  Task",
-            "task           working          1        2            1m ago       1h 02m      Fix the sign-in bug",
-            "other-session  no session       –        –            –            –",
+            "Task                  Status           To land  Uncommitted  Last change  Time spent",
+            "Fix the sign-in bug…  working          1        2            1m ago       1h 02m",
+            "other-session         no session       –        –            –            –",
             "",
             "Recent",
-            "17:00:00  main           landed abc1234 Add a (from task)",
+            "17:00:00  main                  landed abc1234 Add a",
         ])
 
     def test_the_board_fits_the_terminal_and_colours_the_status(self):
         now = time.time()
-        lines = tail_worktrees.frame(board(now), deque([("17:00:00", "task", "editing a.txt")] * 50), now, (40, 12), True, 2)
+        lines = tail_worktrees.frame(board(now), deque([("17:00:00", "Fix the sign-in bug…", "editing a.txt")] * 50), now, (40, 12), True, 2)
         self.assertEqual(len(lines), 12)
         plain = [re.sub(r"\x1b\[[\d;]*m", "", line) for line in lines]
         self.assertTrue(all(len(line) <= 40 for line in plain))
         self.assertIn("\x1b[32mworking\x1b[0m", lines[3])
-        self.assertEqual(plain[-1], "17:00:00  task           editing a.txt")
+        self.assertEqual(plain[-1], "17:00:00  Fix the sign-in bug…  editing")
 
     def test_the_board_says_when_there_is_nothing_to_show(self):
         lines = tail_worktrees.frame({"main": None, "trees": {}}, None, time.time(), (80, 24), False, None)
@@ -278,7 +290,7 @@ class TailWorktreesTest(unittest.TestCase):
 
 def board(now):
     task = {"branch": "worktree-task", "dirty": {"a.txt", "b.txt"}, "commits": [("abc1234", "Add a")],
-            "activity": None, "session": True, "turn": "working", "title": "Fix the sign-in bug", "changed": now - 75,
+            "activity": None, "session": True, "turn": "working", "title": "Fix the sign-in bug on mobile", "changed": now - 75,
             "spent": 3690, "started": now - 30}
     other = {"branch": "worktree-other-session", "dirty": set(), "commits": [], "activity": None,
              "session": False, "turn": None, "title": None, "changed": None, "spent": 0, "started": None}

@@ -15,6 +15,7 @@ PROJECTS = Path.home() / ".claude" / "projects"
 SCRIPTS = {"land.py": "land", "check.sh": "check", "check-summary.sh": "check", "claude": "session"}
 INTERPRETER = re.compile(r"(python[\d.]*|bash|sh|zsh|node)", re.I)
 MANY = 5
+TASK_WIDTH = 20
 ENDED = {"checking": "check finished", "landing": "landing finished", "waiting to land": "stopped waiting"}
 TAIL_BYTES = 262144
 TURN_ENDS = {"turn_duration", "stop_hook_summary"}
@@ -248,6 +249,13 @@ def snapshot(main, previous=None, running=running, projects=PROJECTS):
     return {"main": out(main, "rev-parse", "origin/main") or previous["main"], "trees": trees}
 
 
+def label(name, tree):
+    title = " ".join((tree.get("title") or "").split())
+    if not title:
+        return name
+    return title if len(title) <= TASK_WIDTH else title[:TASK_WIDTH].rstrip() + "…"
+
+
 def edits(name, was, now):
     new = sorted(now - was)
     if len(new) > MANY:
@@ -256,7 +264,7 @@ def edits(name, was, now):
 
 
 def landed(main, before, after):
-    owners = {subject: name for name, tree in before["trees"].items() for _, subject in tree["commits"]}
+    owners = {subject: label(name, tree) for name, tree in before["trees"].items() for _, subject in tree["commits"]}
     found = []
     for line in (out(main, "log", "--reverse", "--format=%h %s", f"{before['main']}..{after['main']}") or "").splitlines():
         sha, _, subject = line.partition(" ")
@@ -269,16 +277,16 @@ def events(main, before, after):
     found = []
     empty = {"dirty": set(), "commits": [], "activity": None}
     for name, tree in after["trees"].items():
-        was = before["trees"].get(name)
+        was, who = before["trees"].get(name), label(name, tree)
         if was is None:
-            found.append((name, f"new worktree on {tree['branch'] or 'no branch'}"))
+            found.append((who, f"new worktree on {tree['branch'] or 'no branch'}"))
             was = empty
-        found += edits(name, was["dirty"], tree["dirty"])
+        found += edits(who, was["dirty"], tree["dirty"])
         seen = {subject for _, subject in was["commits"]}
-        found += [(name, f"committed {sha} {subject}") for sha, subject in tree["commits"] if subject not in seen]
+        found += [(who, f"committed {sha} {subject}") for sha, subject in tree["commits"] if subject not in seen]
         if tree["activity"] != was["activity"]:
-            found.append((name, tree["activity"] or ENDED[was["activity"]]))
-    found += [(name, "worktree removed") for name in before["trees"] if name not in after["trees"]]
+            found.append((who, tree["activity"] or ENDED[was["activity"]]))
+    found += [(label(name, tree), "worktree removed") for name, tree in before["trees"].items() if name not in after["trees"]]
     if before["main"] and after["main"] != before["main"]:
         found += landed(main, before, after)
     return found
@@ -337,19 +345,19 @@ def row(name, tree, now, width):
     texts = (str(len(tree["commits"]) or "–"), str(len(tree["dirty"]) or "–"), ago(now, tree["changed"]),
              spent(tree, now, state))
     cells = "".join(pad(text, size) for text, (_, size) in zip(texts, COLUMNS))
-    return [(pad(name, width), None), (pad(state, STATUS_WIDTH), COLOURS[state]), (cells, None),
-            (tree["title"] or "", None)]
+    return [(pad(name, width), None), (pad(state, STATUS_WIDTH), COLOURS[state]), (cells, None)]
 
 
 def frame(state, log, now, size, colour, interval):
     cols, rows = size
-    width = max([len("Worktree"), *map(len, state["trees"]), *(len(name) for _, name, _ in log or [])])
+    labels = {name: label(name, tree) for name, tree in state["trees"].items()}
+    width = max([len("Task"), *map(len, labels.values()), *(len(name) for _, name, _ in log or [])])
     header = ["Worktrees", f"main {(state['main'] or '?')[:7]}", time.strftime("%H:%M:%S", time.localtime(now))]
     header += [f"every {interval:g}s", "Ctrl-C quits"] if interval else []
-    titles = pad("Worktree", width) + pad("Status", STATUS_WIDTH) + "".join(pad(title, size) for title, size in COLUMNS)
+    titles = pad("Task", width) + pad("Status", STATUS_WIDTH) + "".join(pad(title, size) for title, size in COLUMNS)
     lines = [line([(" · ".join(header), BOLD)], cols, colour), ""]
-    lines += [line([(titles + "Task", BOLD)], cols, colour)] if state["trees"] else ["No worktrees yet."]
-    lines += [line(row(name, tree, now, width), cols, colour) for name, tree in state["trees"].items()]
+    lines += [line([(titles, BOLD)], cols, colour)] if state["trees"] else ["No worktrees yet."]
+    lines += [line(row(labels[name], tree, now, width), cols, colour) for name, tree in state["trees"].items()]
     room = rows - len(lines) - 2
     if log is not None and room > 0:
         recent = [[(f"{stamp}  ", QUIET), (pad(name, width), None), (message, None)] for stamp, name, message in log]

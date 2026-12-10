@@ -8,10 +8,12 @@ paths:
 
 - `scripts/tail_worktrees.py` is a full-screen board (alternate screen,
   redrawn every poll; optional argument: seconds between polls). One row per
-  worktree: status, commits to land, uncommitted files, last change (newest
-  uncommitted edit or commit to land), time spent and the session's title;
-  recent events (edits, commits, checks, landings on `main`) fill the rest.
-  Piped, it prints the table once. `NO_COLOR` turns colour off.
+  worktree, named by its session's title cut after 20 characters (the
+  worktree's name when there is none): status, commits to land, uncommitted
+  files, last change (newest uncommitted edit or commit to land) and time
+  spent. Recent events (edits, commits, checks, landings on `main`), named
+  the same way when they happen, fill the rest. Piped, it prints the table
+  once. `NO_COLOR` turns colour off.
 - Status, first match wins: missing (git can't read it; the row keeps its
   last state), then checking / landing / waiting to land (from `ps` and
   `land.lock`), then the session. A `claude` process whose cwd is the
