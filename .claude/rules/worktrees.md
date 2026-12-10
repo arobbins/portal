@@ -5,8 +5,6 @@ paths:
   - "scripts/worktree-setup.sh"
   - "scripts/worktree_fixture.py"
   - "scripts/worktree_guard_test.py"
-  - "scripts/tail_worktrees.py"
-  - "scripts/tail_worktrees_test.py"
   - ".claude/hooks/worktree-guard.sh"
   - ".claude/hooks/worktree-ready.sh"
   - ".claude/hooks/session-context.sh"
@@ -49,9 +47,7 @@ paths:
 - After landing, the worktree can take the next task (land rebases again) or
   go: `ExitWorktree` with `remove`, or the prompt at session exit.
   Its scratch databases are dropped automatically (`e2e-server.md`).
-- `scripts/tail_worktrees.py` follows every worktree live (edits, commits,
-  checks, waiting and landing, what reached `main`); optional argument:
-  seconds between polls. Activity comes from `ps` and `land.lock`.
+- `scripts/tail_worktrees.py` shows every worktree live (`worktree-board.md`).
 - Claude Code refuses git commands aimed outside the session's worktree,
   subagents included. Review uncommitted main-checkout changes from a
   session that hasn't entered a worktree.

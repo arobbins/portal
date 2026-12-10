@@ -1,6 +1,11 @@
+import json
+import os
+import re
 import shutil
 import sys
+import time
 import unittest
+from collections import deque
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -18,12 +23,20 @@ class TailWorktreesTest(unittest.TestCase):
         self.repos = Repos()
         self.addCleanup(self.repos.close)
         self.main = self.repos.main
+        self.projects = self.repos.root / "projects"
         self.busy = {}
         self.state = self.snapshot()
 
     def snapshot(self):
         return tail_worktrees.snapshot(self.main, self.state if hasattr(self, "state") else None,
-                                       running=lambda paths: self.busy)
+                                       running=lambda paths: self.busy, projects=self.projects)
+
+    def session_log(self, tree, *entries, name="session.jsonl"):
+        folder = self.projects / re.sub(r"[^A-Za-z0-9]", "-", str(tree))
+        folder.mkdir(parents=True, exist_ok=True)
+        with (folder / name).open("a") as log:
+            log.writelines(json.dumps(entry) + "\n" for entry in entries)
+        return folder / name
 
     def changes(self):
         after = self.snapshot()
@@ -87,6 +100,7 @@ class TailWorktreesTest(unittest.TestCase):
         self.changes()
         shutil.rmtree(tree)
         self.assertEqual(self.changes(), [])
+        self.assertEqual(tail_worktrees.status(self.state["trees"]["task"]), "missing")
         git(self.main, "worktree", "prune")
         self.assertEqual(self.changes(), [("task", "worktree removed")])
 
@@ -116,13 +130,85 @@ class TailWorktreesTest(unittest.TestCase):
         self.busy = {}
         self.assertEqual(self.changes(), [("first", "landing finished"), ("second", "stopped waiting")])
 
-    def test_the_summary_counts_what_is_left_to_land(self):
+    def test_a_session_transcript_gives_the_task_and_whose_turn_it_is(self):
+        tree = self.repos.worktree("task")
+        self.session_log(tree, {"type": "ai-title", "aiTitle": "Fix the sign-in bug"},
+                         {"type": "user", "message": {"role": "user", "content": "Fix it"}},
+                         {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash"}]}},
+                         {"type": "last-prompt", "lastPrompt": "Fix it"})
+        self.assertEqual(self.turn_and_title(), ("working", "Fix the sign-in bug"))
+        self.session_log(tree, {"type": "system", "subtype": "stop_hook_summary"},
+                         {"type": "system", "subtype": "turn_duration"}, {"type": "system", "subtype": "away_summary"})
+        self.assertEqual(self.turn_and_title(), ("waiting", "Fix the sign-in bug"))
+        self.session_log(tree, {"type": "user", "message": {"content": "Go on"}},
+                         {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "AskUserQuestion"}]}})
+        self.assertEqual(self.turn_and_title()[0], "waiting")
+        self.session_log(tree, {"type": "user", "message": {"content": [{"type": "tool_result"}]}})
+        self.assertEqual(self.turn_and_title()[0], "working")
+        self.session_log(tree, {"type": "user", "message": {"content": [{"type": "text", "text": "[Request interrupted by user]"}]}})
+        self.assertEqual(self.turn_and_title()[0], "waiting")
+        newer = self.session_log(tree, {"type": "ai-title", "aiTitle": "Next task"},
+                                 {"type": "user", "message": {"content": "Next"}}, name="newer.jsonl")
+        os.utime(newer, (time.time() + 60, time.time() + 60))
+        self.assertEqual(self.turn_and_title(), ("working", "Next task"))
+
+    def turn_and_title(self):
+        tree = self.snapshot()["trees"]["task"]
+        return tree["turn"], tree["title"]
+
+    def test_a_worktree_without_a_transcript_has_no_task(self):
+        self.repos.worktree("task")
+        self.assertEqual(self.turn_and_title(), (None, None))
+
+    def test_last_change_is_the_newest_uncommitted_edit(self):
         tree = self.repos.worktree("task")
         write(tree / "a.txt", "a\n")
-        commit(tree, "Add a")
         write(tree / "b.txt", "b\n")
-        summary = tail_worktrees.summary(self.snapshot()["trees"]["task"])
-        self.assertEqual(summary, "on worktree-task, 1 commit to land, 1 uncommitted file")
+        os.utime(tree / "a.txt", (1_000_000, 1_000_000))
+        os.utime(tree / "b.txt", (2_000_000, 2_000_000))
+        self.assertEqual(self.snapshot()["trees"]["task"]["changed"], 2_000_000)
+
+    def test_the_status_puts_checks_and_landings_before_the_session(self):
+        status = tail_worktrees.status
+        tree = {"activity": None, "session": True, "turn": "working"}
+        self.assertEqual(status(tree), "working")
+        self.assertEqual(status({**tree, "turn": "waiting"}), "needs input")
+        self.assertEqual(status({**tree, "turn": None}), "open")
+        self.assertEqual(status({**tree, "session": False}), "no session")
+        self.assertEqual(status({**tree, "activity": "checking"}), "checking")
+        self.assertEqual(status({**tree, "activity": "waiting to land"}), "waiting to land")
+        self.assertEqual(status({**tree, "missing": True, "activity": "landing"}), "missing")
+
+    def test_the_board_has_a_row_per_worktree_and_recent_events(self):
+        now = time.time()
+        lines = tail_worktrees.frame(board(now), deque([("17:00:00", "main", "landed abc1234 Add a (from task)")]),
+                                     now, (100, 20), False, 2)
+        clock = time.strftime("%H:%M:%S", time.localtime(now))
+        self.assertEqual(lines, [
+            f"Worktrees · main d8f536c · {clock} · every 2s · Ctrl-C quits",
+            "",
+            "Worktree       Status           To land  Uncommitted  Last change  Task",
+            "task           working          1        2            1m ago       Fix the sign-in bug",
+            "other-session  no session       –        –            –",
+            "",
+            "Recent",
+            "17:00:00  main           landed abc1234 Add a (from task)",
+        ])
+
+    def test_the_board_fits_the_terminal_and_colours_the_status(self):
+        now = time.time()
+        lines = tail_worktrees.frame(board(now), deque([("17:00:00", "task", "editing a.txt")] * 50), now, (40, 12), True, 2)
+        self.assertEqual(len(lines), 12)
+        plain = [re.sub(r"\x1b\[[\d;]*m", "", line) for line in lines]
+        self.assertTrue(all(len(line) <= 40 for line in plain))
+        self.assertIn("\x1b[32mworking\x1b[0m", lines[3])
+        self.assertEqual(plain[-1], "17:00:00  task           editing a.txt")
+
+    def test_the_board_says_when_there_is_nothing_to_show(self):
+        lines = tail_worktrees.frame({"main": None, "trees": {}}, None, time.time(), (80, 24), False, None)
+        self.assertEqual(lines[2:], ["No worktrees yet."])
+        lines = tail_worktrees.frame({"main": None, "trees": {}}, deque(), time.time(), (80, 24), False, 2)
+        self.assertEqual(lines[2:], ["No worktrees yet.", "", "Recent", "Nothing yet"])
 
     def test_processes_are_matched_to_the_worktree_they_run_in(self):
         tree = self.repos.worktree("task")
@@ -131,18 +217,28 @@ class TailWorktreesTest(unittest.TestCase):
                    "  103 python3 scripts/land_test.py\n"
                    "  104 vim scripts/land.py\n"
                    "  105 grep foo check.sh\n"
-                   "  106 cat ./check.sh\n")
-        cwds = "".join(f"p{pid}\nfcwd\nn{tree}\n" for pid in range(101, 107))
+                   "  106 cat ./check.sh\n"
+                   "  107 /Users/someone/.local/bin/claude --resume\n")
+        cwds = "".join(f"p{pid}\nfcwd\nn{tree}\n" for pid in range(101, 108))
         asked = []
         busy = tail_worktrees.match_processes(listing, lambda pids: asked.extend(pids) or cwds, [tree])
-        self.assertEqual(busy, {tree: {"land", "check"}})
-        self.assertEqual(asked, ["101", "102"])
+        self.assertEqual(busy, {tree: {"land", "check", "session"}})
+        self.assertEqual(asked, ["101", "102", "107"])
 
     def test_a_script_counts_when_run_directly_or_through_an_interpreter(self):
         self.assertEqual(tail_worktrees.script("./check.sh"), "check")
         self.assertEqual(tail_worktrees.script("python3 -u scripts/land.py --skip-check"), "land")
         self.assertIsNone(tail_worktrees.script("bash -c echo"))
         self.assertIsNone(tail_worktrees.script("less scripts/land.py"))
+        self.assertEqual(tail_worktrees.script("node /opt/homebrew/bin/claude"), "session")
+
+
+def board(now):
+    task = {"branch": "worktree-task", "dirty": {"a.txt", "b.txt"}, "commits": [("abc1234", "Add a")],
+            "activity": None, "session": True, "turn": "working", "title": "Fix the sign-in bug", "changed": now - 75}
+    other = {"branch": "worktree-other-session", "dirty": set(), "commits": [], "activity": None,
+             "session": False, "turn": None, "title": None, "changed": None}
+    return {"main": "d8f536c0a1b2", "trees": {"task": task, "other-session": other}}
 
 
 def commit_and_push(tree, name, subject):

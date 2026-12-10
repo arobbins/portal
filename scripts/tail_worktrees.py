@@ -1,15 +1,31 @@
 #!/usr/bin/env python3
+import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import time
+from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = {"land.py": "land", "check.sh": "check", "check-summary.sh": "check"}
-INTERPRETER = re.compile(r"(python[\d.]*|bash|sh|zsh)", re.I)
+PROJECTS = Path.home() / ".claude" / "projects"
+SCRIPTS = {"land.py": "land", "check.sh": "check", "check-summary.sh": "check", "claude": "session"}
+INTERPRETER = re.compile(r"(python[\d.]*|bash|sh|zsh|node)", re.I)
 MANY = 5
 ENDED = {"checking": "check finished", "landing": "landing finished", "waiting to land": "stopped waiting"}
+TAIL_BYTES = 262144
+TURN_ENDS = {"turn_duration", "stop_hook_summary"}
+ASKING_TOOLS = {"AskUserQuestion", "ExitPlanMode"}
+IDLE_TEXT = ("[Request interrupted", "<local-command-stdout>")
+COLOURS = {"landing": "1;35", "waiting to land": "34", "checking": "36", "working": "32",
+           "needs input": "1;33", "open": None, "no session": "2", "missing": "31"}
+STATUS_WIDTH = max(map(len, COLOURS))
+COLUMNS = (("To land", 7), ("Uncommitted", 11), ("Last change", 11))
+BOLD, QUIET = "1", "2"
+RECENT = 200
+ENTER, LEAVE = "\x1b[?1049h\x1b[?25l", "\x1b[?25h\x1b[?1049l"
 
 
 def git(cwd, *args):
@@ -89,14 +105,77 @@ def activity(kinds, name, holder):
     return "checking" if "check" in kinds else None
 
 
-def read_tree(path, busy, holder):
+def latest_log(projects, path):
+    stamped = []
+    for log in (projects / re.sub(r"[^A-Za-z0-9]", "-", str(path))).glob("*.jsonl"):
+        try:
+            stamped.append((log.stat().st_mtime, log))
+        except OSError:
+            pass
+    return max(stamped)[1] if stamped else None
+
+
+def tail_entries(log):
+    try:
+        with log.open("rb") as file:
+            size = file.seek(0, 2)
+            file.seek(max(0, size - TAIL_BYTES))
+            lines = file.read().decode(errors="replace").splitlines()
+    except (AttributeError, OSError):
+        return []
+    entries = []
+    for line in lines[1:] if size > TAIL_BYTES else lines:
+        try:
+            entries.append(json.loads(line))
+        except ValueError:
+            pass
+    return [entry for entry in entries if isinstance(entry, dict)]
+
+
+def turn(entry):
+    kind = entry.get("type")
+    if kind == "system":
+        return "waiting" if entry.get("subtype") in TURN_ENDS else None
+    if kind not in ("user", "assistant"):
+        return None
+    content = (entry.get("message") or {}).get("content")
+    parts = [part for part in content if isinstance(part, dict)] if isinstance(content, list) else [{"text": str(content)}]
+    asks = any(part.get("type") == "tool_use" and part.get("name") in ASKING_TOOLS for part in parts)
+    stopped = any(str(part.get("text", "")).startswith(IDLE_TEXT) for part in parts)
+    return "waiting" if asks or stopped else "working"
+
+
+def transcript(log):
+    found = {"title": None, "turn": None}
+    for entry in reversed(tail_entries(log)):
+        found["title"] = found["title"] or entry.get("customTitle") or entry.get("aiTitle")
+        found["turn"] = found["turn"] or turn(entry)
+        if all(found.values()):
+            break
+    return found
+
+
+def last_change(path, dirty):
+    stamp = out(path, "log", "-1", "--format=%ct", "origin/main..HEAD")
+    times = [float(stamp)] if stamp else []
+    for name in dirty:
+        try:
+            times.append((path / name).stat().st_mtime)
+        except OSError:
+            pass
+    return max(times, default=None)
+
+
+def read_tree(path, busy, holder, projects):
     tree = {"branch": out(path, "branch", "--show-current"), "dirty": dirty_files(path), "commits": commits(path)}
     if None in tree.values():
         return None
-    return {**tree, "activity": activity(busy.get(path, set()), path.name, holder)}
+    kinds = busy.get(path, set())
+    return {**tree, **transcript(latest_log(projects, path)), "activity": activity(kinds, path.name, holder),
+            "session": "session" in kinds, "changed": last_change(path, tree["dirty"])}
 
 
-def snapshot(main, previous=None, running=running):
+def snapshot(main, previous=None, running=running, projects=PROJECTS):
     previous = previous or {"main": None, "trees": {}}
     paths = worktree_paths(main)
     if paths is None:
@@ -106,7 +185,9 @@ def snapshot(main, previous=None, running=running):
     holder = lock.read_text().strip() if lock.exists() else ""
     trees = {}
     for path in paths:
-        tree = read_tree(path, busy, holder) or previous["trees"].get(path.name)
+        tree = read_tree(path, busy, holder, projects)
+        if tree is None and path.name in previous["trees"]:
+            tree = {**previous["trees"][path.name], "missing": True}
         if tree:
             trees[path.name] = tree
     return {"main": out(main, "rev-parse", "origin/main") or previous["main"], "trees": trees}
@@ -148,40 +229,89 @@ def events(main, before, after):
     return found
 
 
-def count(number, word):
-    return f"{number} {word}{'' if number == 1 else 's'}"
-
-
-def summary(tree):
-    parts = [f"on {tree['branch'] or 'no branch'}"]
-    if tree["commits"]:
-        parts.append(f"{count(len(tree['commits']), 'commit')} to land")
-    if tree["dirty"]:
-        parts.append(f"{count(len(tree['dirty']), 'uncommitted file')}")
+def status(tree):
+    if tree.get("missing"):
+        return "missing"
     if tree["activity"]:
-        parts.append(tree["activity"])
-    return ", ".join(parts)
+        return tree["activity"]
+    if not tree["session"]:
+        return "no session"
+    return {"working": "working", "waiting": "needs input"}.get(tree["turn"], "open")
 
 
-def show(name, message, width):
-    print(f"{time.strftime('%H:%M:%S')}  {name:<{width}}  {message}", flush=True)
+def ago(now, then):
+    if then is None:
+        return "–"
+    seconds = max(0, int(now - then))
+    for size, unit in ((86400, "d"), (3600, "h"), (60, "m")):
+        if seconds >= size:
+            return f"{seconds // size}{unit} ago"
+    return f"{seconds}s ago"
 
 
-def follow(main, interval):
-    state = snapshot(main)
-    print("Following worktrees: edits, commits, checks and landings (Ctrl-C stops)", flush=True)
-    width = max([4, *map(len, state["trees"])])
-    for name, tree in state["trees"].items():
-        show(name, summary(tree), width)
-    if not state["trees"]:
-        print("No worktrees yet.", flush=True)
-    while True:
-        time.sleep(interval)
-        new = snapshot(main, state)
-        width = max([width, *map(len, new["trees"])])
-        for name, message in events(main, state, new):
-            show(name, message, width)
-        state = new
+def pad(text, size):
+    return text.ljust(size) + "  "
+
+
+def paint(text, code, colour):
+    return f"\x1b[{code}m{text}\x1b[0m" if colour and code and text else text
+
+
+def line(cells, cols, colour):
+    parts, room = [], cols
+    for text, code in cells:
+        text = text[:max(room, 0)]
+        room -= len(text)
+        body = text.rstrip(" ")
+        parts.append(paint(body, code, colour) + text[len(body):])
+    return "".join(parts).rstrip()
+
+
+def row(name, tree, now, width):
+    state = status(tree)
+    counts = (len(tree["commits"]), len(tree["dirty"]))
+    cells = [pad(str(number or "–"), size) for number, (_, size) in zip(counts, COLUMNS)]
+    return [(pad(name, width), None), (pad(state, STATUS_WIDTH), COLOURS[state]), ("".join(cells), None),
+            (pad(ago(now, tree["changed"]), COLUMNS[-1][1]), None), (tree["title"] or "", None)]
+
+
+def frame(state, log, now, size, colour, interval):
+    cols, rows = size
+    width = max([len("Worktree"), *map(len, state["trees"]), *(len(name) for _, name, _ in log or [])])
+    header = ["Worktrees", f"main {(state['main'] or '?')[:7]}", time.strftime("%H:%M:%S", time.localtime(now))]
+    header += [f"every {interval:g}s", "Ctrl-C quits"] if interval else []
+    titles = pad("Worktree", width) + pad("Status", STATUS_WIDTH) + "".join(pad(title, size) for title, size in COLUMNS)
+    lines = [line([(" · ".join(header), BOLD)], cols, colour), ""]
+    lines += [line([(titles + "Task", BOLD)], cols, colour)] if state["trees"] else ["No worktrees yet."]
+    lines += [line(row(name, tree, now, width), cols, colour) for name, tree in state["trees"].items()]
+    room = rows - len(lines) - 2
+    if log is not None and room > 0:
+        recent = [[(f"{stamp}  ", QUIET), (pad(name, width), None), (message, None)] for stamp, name, message in log]
+        lines += ["", line([("Recent", BOLD)], cols, colour)]
+        lines += [line(cells, cols, colour) for cells in recent[-room:] or [[("Nothing yet", QUIET)]]]
+    return lines[:rows]
+
+
+def draw(lines):
+    sys.stdout.write("\x1b[H" + "".join(f"{text}\x1b[K\n" for text in lines[:-1]) + lines[-1] + "\x1b[K\x1b[J")
+    sys.stdout.flush()
+
+
+def watch(main, interval):
+    state, log = snapshot(main), deque(maxlen=RECENT)
+    colour = "NO_COLOR" not in os.environ
+    sys.stdout.write(ENTER)
+    try:
+        while True:
+            draw(frame(state, log, time.time(), shutil.get_terminal_size(), colour, interval))
+            time.sleep(interval)
+            new = snapshot(main, state)
+            stamp = time.strftime("%H:%M:%S")
+            log.extend((stamp, name, message) for name, message in events(main, state, new))
+            state = new
+    finally:
+        sys.stdout.write(LEAVE)
+        sys.stdout.flush()
 
 
 def main():
@@ -189,8 +319,12 @@ def main():
         interval = float(sys.argv[1]) if len(sys.argv) > 1 else 2
     except ValueError:
         sys.exit(f"usage: {sys.argv[0]} [seconds between polls]")
+    main = main_checkout(ROOT)
+    if not sys.stdout.isatty():
+        print("\n".join(frame(snapshot(main), None, time.time(), (1000, 1000), False, None)))
+        return
     try:
-        follow(main_checkout(ROOT), interval)
+        watch(main, interval)
     except KeyboardInterrupt:
         pass
 

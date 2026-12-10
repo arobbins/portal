@@ -1,0 +1,28 @@
+---
+paths:
+  - "scripts/tail_worktrees.py"
+  - "scripts/tail_worktrees_test.py"
+---
+
+# Worktree board
+
+- `scripts/tail_worktrees.py` is a full-screen board (alternate screen,
+  redrawn every poll; optional argument: seconds between polls). One row per
+  worktree: status, commits to land, uncommitted files, last change (newest
+  uncommitted edit or commit to land) and the session's title; recent events
+  (edits, commits, checks, landings on `main`) fill the rest. Piped, it
+  prints the table once. `NO_COLOR` turns colour off.
+- Status, first match wins: missing (git can't read it; the row keeps its
+  last state), then checking / landing / waiting to land (from `ps` and
+  `land.lock`), then the session. A `claude` process whose cwd is the
+  worktree is a session; none is "no session".
+- The session's transcript is the newest `*.jsonl` in
+  `~/.claude/projects/<worktree path, non-alphanumerics as ->/` (sessions that
+  enter a worktree move theirs there). Its tail gives the title
+  (`customTitle`, else `aiTitle`) and the turn: a `system` `turn_duration` or
+  `stop_hook_summary`, an interrupt, a local command's output, or an
+  `AskUserQuestion` / `ExitPlanMode` call is "needs input"; any other user or
+  assistant entry is "working". A pending permission prompt still reads as
+  working: the transcript doesn't record it.
+- Events come from comparing two snapshots (`events`); every git call passes
+  `--no-optional-locks` so the board never takes another session's index lock.
