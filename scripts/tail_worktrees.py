@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import math
 import os
 import re
 import shutil
@@ -317,9 +318,11 @@ def spent(tree, now, state):
     seconds = int(tree["spent"] + max(0, running))
     if not seconds:
         return "–"
+    if seconds < 60:
+        return f"{seconds}s"
     if seconds < 3600:
-        return f"{seconds // 60}m" if seconds >= 60 else f"{seconds}s"
-    return f"{seconds // 3600}h {seconds % 3600 // 60:02d}m"
+        return f"{seconds // 60}m {seconds % 60:02d}s"
+    return f"{seconds // 3600}h {seconds % 3600 // 60:02d}m {seconds % 60:02d}s"
 
 
 def pad(text, size):
@@ -371,18 +374,25 @@ def draw(lines):
     sys.stdout.flush()
 
 
+def pause(now, due):
+    return max(0, min(due, math.floor(now) + 1) - now)
+
+
 def watch(main, interval):
     state, log = snapshot(main), deque(maxlen=RECENT)
     colour = "NO_COLOR" not in os.environ
+    due = time.time() + interval
     sys.stdout.write(ENTER)
     try:
         while True:
             draw(frame(state, log, time.time(), shutil.get_terminal_size(), colour, interval))
-            time.sleep(interval)
+            time.sleep(pause(time.time(), due))
+            if time.time() < due:
+                continue
             new = snapshot(main, state)
             stamp = time.strftime("%H:%M:%S")
             log.extend((stamp, name, message) for name, message in events(main, state, new))
-            state = new
+            state, due = new, time.time() + interval
     finally:
         sys.stdout.write(LEAVE)
         sys.stdout.flush()

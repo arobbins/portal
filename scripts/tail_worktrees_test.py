@@ -211,9 +211,16 @@ class TailWorktreesTest(unittest.TestCase):
         tree = {"spent": 0, "started": None}
         self.assertEqual(spent(tree, 0, "working"), "–")
         self.assertEqual(spent({**tree, "spent": 45.6}, 0, "open"), "45s")
-        self.assertEqual(spent({**tree, "spent": 600}, 0, "open"), "10m")
-        self.assertEqual(spent({**tree, "spent": 3600, "started": 100}, 220, "working"), "1h 02m")
-        self.assertEqual(spent({**tree, "spent": 3600, "started": 100}, 220, "needs input"), "1h 00m")
+        self.assertEqual(spent({**tree, "spent": 247}, 0, "open"), "4m 07s")
+        self.assertEqual(spent({**tree, "spent": 600}, 0, "open"), "10m 00s")
+        self.assertEqual(spent({**tree, "spent": 3600, "started": 100}, 223, "working"), "1h 02m 03s")
+        self.assertEqual(spent({**tree, "spent": 3600, "started": 100}, 223, "needs input"), "1h 00m 00s")
+
+    def test_the_board_redraws_each_second_and_polls_on_its_interval(self):
+        pause = tail_worktrees.pause
+        self.assertAlmostEqual(pause(100.25, 102), 0.75)
+        self.assertAlmostEqual(pause(101.5, 101.8), 0.3)
+        self.assertEqual(pause(103, 102), 0)
 
     def test_last_change_is_the_newest_uncommitted_edit(self):
         tree = self.repos.worktree("task")
@@ -243,7 +250,7 @@ class TailWorktreesTest(unittest.TestCase):
             f"Worktrees · main d8f536c · {clock} · every 2s · Ctrl-C quits",
             "",
             "Task                  Status           To land  Uncommitted  Last change  Time spent",
-            "Fix the sign-in bug…  working          1        2            1m ago       1h 02m",
+            "Fix the sign-in bug…  working          1        2            1m ago       1h 02m 00s",
             "other-session         no session       –        –            –            –",
             "",
             "Recent",

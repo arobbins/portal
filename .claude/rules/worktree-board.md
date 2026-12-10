@@ -7,7 +7,8 @@ paths:
 # Worktree board
 
 - `scripts/tail_worktrees.py` is a full-screen board (alternate screen,
-  redrawn every poll; optional argument: seconds between polls). One row per
+  redrawn every second so the clock and a working row's time spent tick;
+  optional argument: seconds between polls). One row per
   worktree, named by its session's title cut after 20 characters (the
   worktree's name when there is none): status, commits to land, uncommitted
   files, last change (newest uncommitted edit or commit to land) and time
@@ -29,8 +30,8 @@ paths:
 - Time spent is Claude's working time: every `turn_duration` `durationMs` in
   all the worktree's transcripts, plus, while the status is working, the time
   since the latest transcript's running turn started (its first working entry
-  after the last waiting one). Each row keeps every transcript's offset
-  (`reads`), so a poll parses only new, complete lines, and starts over
-  when a file shrinks.
+  after the last waiting one), shown to the second (`4m 07s`, `1h 02m 03s`).
+  Each row keeps every transcript's offset (`reads`), so a poll parses only
+  new, complete lines, and starts over when a file shrinks.
 - Events come from comparing two snapshots (`events`); every git call passes
   `--no-optional-locks` so the board never takes another session's index lock.
