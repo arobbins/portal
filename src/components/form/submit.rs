@@ -21,7 +21,8 @@ pub struct ModalSubmit<'a, P: TypedProcedure> {
     pub unreachable: &'a str,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum ModalSuccess<'a> {
     #[default]
     Close,
@@ -32,16 +33,6 @@ pub enum ModalSuccess<'a> {
 }
 
 impl ModalSuccess<'_> {
-    fn mode(self) -> &'static str {
-        match self {
-            Self::Close => "close",
-            Self::Navigate(_) => "navigate",
-            Self::NavigateToResult => "navigate_to_result",
-            Self::DownloadFile => "download_file",
-            Self::KeepOpen => "keep_open",
-        }
-    }
-
     fn target(self) -> String {
         match self {
             Self::Navigate(path) => path.to_string(),
@@ -125,23 +116,15 @@ where
 {
     let (error_field, error_message) = (&form.error_field, &form.error_message);
     let is_submitting = &form.is_submitting;
-    let ModalSubmit {
-        procedure,
-        action,
-        label,
-        success_toast,
-        unreachable,
-    } = submit;
+    let (procedure, label, success_toast, failed) = submit.handler_parts();
     let (saved, blank, password) = success_signals(cx, &settings);
-    let success_toast = success_toast.to_string();
     let (modal_id, mode, target) = settings.after_success();
-    let failed: std::result::Result<String, FieldError> = Err(FieldError::general(unreachable));
 
     Ok(view! {
         form(
             attrs: attributes! {
                 method="post"
-                action=(&action)
+                action=(&submit.action)
                 @submit=$(async |e: Event| {
                     e.prevent_default();
                     is_submitting.set(true);
@@ -172,12 +155,7 @@ where
                 })
             },
             (child)
-            modal_form_footer(
-                form: form,
-                id: settings.modal_id,
-                label: label,
-                variant: variant
-            )
+            modal_form_footer(form: form, id: &modal_id, label: label, variant: variant)
         )
     })
 }
@@ -197,11 +175,19 @@ fn success_signals(
 
 impl SubmitSettings<'_> {
     fn after_success(&self) -> (String, String, String) {
-        (
-            self.modal_id.to_string(),
-            self.on_success.mode().to_string(),
-            self.on_success.target(),
-        )
+        let mode: &'static str = self.on_success.into();
+        let target = self.on_success.target();
+        (self.modal_id.to_string(), mode.to_string(), target)
+    }
+}
+
+type CallResult = std::result::Result<String, FieldError>;
+
+impl<'a, P: TypedProcedure + Copy> ModalSubmit<'a, P> {
+    fn handler_parts(&self) -> (P, &'a str, String, CallResult) {
+        let failed = Err(FieldError::general(self.unreachable));
+        let success_toast = self.success_toast.to_string();
+        (self.procedure, self.label, success_toast, failed)
     }
 }
 
@@ -227,4 +213,33 @@ async fn modal_form_footer(
             )
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_success_mode_keeps_the_name_the_script_reads() {
+        let modes: Vec<&'static str> = [
+            ModalSuccess::Close,
+            ModalSuccess::Navigate("/account"),
+            ModalSuccess::NavigateToResult,
+            ModalSuccess::DownloadFile,
+            ModalSuccess::KeepOpen,
+        ]
+        .into_iter()
+        .map(Into::into)
+        .collect();
+        assert_eq!(
+            modes,
+            [
+                "close",
+                "navigate",
+                "navigate_to_result",
+                "download_file",
+                "keep_open"
+            ]
+        );
+    }
 }

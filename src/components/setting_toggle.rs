@@ -33,16 +33,11 @@ where
         + Copy,
     <P as Surrogated>::Surrogate: serde::Serialize,
 {
-    let InlineSave {
-        procedure,
-        success_toast,
-        unreachable,
-    } = save;
+    let (procedure, success_toast, failed) = save.handler_parts();
+    let unreachable = save.unreachable;
     let saving = signal(cx, || false);
-    let success_toast = success_toast.to_string();
     let failed_toast = format!("{id}-failed");
     let input_id = id.to_string();
-    let failed: std::result::Result<String, FieldError> = Err(FieldError::general(unreachable));
 
     Ok(view! {
         <div
@@ -81,4 +76,11 @@ where
         </div>
         toaster(toast: toast, name: &failed_toast, tone: Tone::Error, (unreachable))
     })
+}
+
+impl<P: TypedProcedure + Copy> InlineSave<'_, P> {
+    fn handler_parts(&self) -> (P, String, std::result::Result<String, FieldError>) {
+        let failed = Err(FieldError::general(self.unreachable));
+        (self.procedure, self.success_toast.to_string(), failed)
+    }
 }

@@ -60,20 +60,27 @@ pub async fn cards_section(cx: &Cx) -> Result<impl View> {
                     <p>"The header keeps the same height when there's no button."</p>
                 )
             )
-            card(
-                card_header(title: "API tokens", level: CardHeadingLevel::H3)
-                card_body(
-                    empty_state(
-                        heading: "No API tokens yet",
-                        icon_name: Some(IconName::Settings),
-                        <p>
-                            "Create a token to access the API from scripts and other services."
-                        </p>
-                        button(
-                            size: ButtonSize::Sm,
-                            icon(name: IconName::Plus)
-                            "Create API token"
-                        )
+            empty_card()
+        )
+    })
+}
+
+#[component]
+async fn empty_card(cx: &Cx) -> Result<impl View> {
+    Ok(view! {
+        card(
+            card_header(title: "API tokens", level: CardHeadingLevel::H3)
+            card_body(
+                empty_state(
+                    heading: "No API tokens yet",
+                    icon_name: Some(IconName::Settings),
+                    <p>
+                        "Create a token to access the API from scripts and other services."
+                    </p>
+                    button(
+                        size: ButtonSize::Sm,
+                        icon(name: IconName::Plus)
+                        "Create API token"
                     )
                 )
             )

@@ -90,11 +90,7 @@ pub async fn delete_account_dialog(
         password,
     } = drafts;
     let login = href!(login_page).resolve(cx);
-    let cancelled = match browser_caller(cx) {
-        Some(caller) => subscription_to_cancel(&env(cx), &caller).await?,
-        None => None,
-    }
-    .map(|plan| format!("Your {plan} subscription is cancelled now, with no refund."));
+    let cancelled = cancelled_subscription(cx).await?;
     let submit = ModalSubmit {
         procedure: delete_account_js,
         action: href!(delete_account_submit).resolve(cx),
@@ -128,23 +124,42 @@ pub async fn delete_account_dialog(
                 form: export_form,
                 drafts: export_drafts
             )
-            form_field(
-                label: "Type DELETE to confirm",
-                id: "delete-account-confirmation",
-                name: CONFIRMATION_FIELD,
-                required: true,
-                attrs: attributes! {
-                    autofocus=""
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    spellcheck="false"
-                    (form.input(cx, CONFIRMATION_FIELD, confirmation))
-                }
-            )
+            confirmation_field(form: form, confirmation: confirmation)
             reauth_field(
                 id: "delete-account-password",
                 attrs: form.input(cx, CURRENT_PASSWORD_FIELD, password)
             )
+        )
+    })
+}
+
+async fn cancelled_subscription(cx: &Cx) -> Result<Option<String>> {
+    let plan = match browser_caller(cx) {
+        Some(caller) => subscription_to_cancel(&env(cx), &caller).await?,
+        None => None,
+    };
+    Ok(plan.map(|plan| format!("Your {plan} subscription is cancelled now, with no refund.")))
+}
+
+#[component]
+async fn confirmation_field(
+    cx: &Cx,
+    form: &DialogForm,
+    confirmation: &Signal<String>,
+) -> Result<impl View> {
+    Ok(view! {
+        form_field(
+            label: "Type DELETE to confirm",
+            id: "delete-account-confirmation",
+            name: CONFIRMATION_FIELD,
+            required: true,
+            attrs: attributes! {
+                autofocus=""
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                (form.input(cx, CONFIRMATION_FIELD, confirmation))
+            }
         )
     })
 }

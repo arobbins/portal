@@ -52,21 +52,8 @@ async fn store_feedback(
 ) -> topcoat::Result<String> {
     let public_id = PublicIdKind::Feedback.generate();
     let mut tx = env.db().begin().await?;
-    query_insert_api_feedback(
-        &NewFeedback {
-            public_id: &public_id,
-            user_id: caller.user.id,
-            api_token_id: caller.api_token_id(),
-            connection_id: connection_id(caller),
-            category,
-            endpoint: checked.endpoint.as_deref(),
-            problem_code: checked.problem_code.as_deref(),
-            request_id: checked.request_id.as_deref(),
-            message: &checked.message,
-        },
-        &mut *tx,
-    )
-    .await?;
+    let row = checked.row(&public_id, caller, category);
+    query_insert_api_feedback(&row, &mut *tx).await?;
     record_event(
         env,
         &EventSource::of(caller),
@@ -78,6 +65,27 @@ async fn store_feedback(
     tx.commit().await?;
 
     Ok(public_id)
+}
+
+impl CheckedFeedback {
+    fn row<'a>(
+        &'a self,
+        public_id: &'a str,
+        caller: &Caller,
+        category: FeedbackCategory,
+    ) -> NewFeedback<'a> {
+        NewFeedback {
+            public_id,
+            user_id: caller.user.id,
+            api_token_id: caller.api_token_id(),
+            connection_id: connection_id(caller),
+            category,
+            endpoint: self.endpoint.as_deref(),
+            problem_code: self.problem_code.as_deref(),
+            request_id: self.request_id.as_deref(),
+            message: &self.message,
+        }
+    }
 }
 
 fn connection_id(caller: &Caller) -> Option<ConnectionId> {

@@ -57,6 +57,13 @@ pub(super) async fn special_fields_demo(cx: &Cx) -> Result<impl View> {
                 name: "q"
             )
         )
+        copy_field_demos()
+    })
+}
+
+#[component]
+async fn copy_field_demos(cx: &Cx) -> Result<impl View> {
+    Ok(view! {
         <h3 class="p-styleguide__subheading">"Copy field"</h3>
         form(
             copy_field(

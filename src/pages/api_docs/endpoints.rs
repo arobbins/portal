@@ -20,9 +20,6 @@ pub(super) async fn endpoint_section(
 ) -> Result<impl View> {
     let request_fields = endpoint.request_fields();
     let response_fields = endpoint.response_fields();
-    let curl = endpoint.curl(origin);
-    let response = endpoint.example_response_text();
-    let request_title = format!("{} {}", endpoint.method.as_str(), endpoint.path);
     let heading_id = format!("{}-heading", endpoint.id);
 
     Ok(view! {
@@ -63,20 +60,31 @@ pub(super) async fn endpoint_section(
                 <h3 class="p-api-docs__subheading">"Errors"</h3>
                 error_list(errors: &endpoint.errors)
             </div>
-            <div class="l-docs__aside">
-                code_panel(
-                    title: &request_title,
-                    label: Some("cURL"),
-                    code_title: true,
-                    code_block(code: &curl, language: CodeLanguage::Shell)
-                )
-                code_panel(
-                    title: "Response",
-                    label: Some("JSON"),
-                    code_block(code: &response, language: CodeLanguage::Json)
-                )
-            </div>
+            endpoint_examples(endpoint: endpoint, origin: origin)
         </section>
+    })
+}
+
+#[component]
+async fn endpoint_examples(cx: &Cx, endpoint: &Endpoint, origin: &str) -> Result<impl View> {
+    let curl = endpoint.curl(origin);
+    let response = endpoint.example_response_text();
+    let request_title = format!("{} {}", endpoint.method.as_str(), endpoint.path);
+
+    Ok(view! {
+        <div class="l-docs__aside">
+            code_panel(
+                title: &request_title,
+                label: Some("cURL"),
+                code_title: true,
+                code_block(code: &curl, language: CodeLanguage::Shell)
+            )
+            code_panel(
+                title: "Response",
+                label: Some("JSON"),
+                code_block(code: &response, language: CodeLanguage::Json)
+            )
+        </div>
     })
 }
 

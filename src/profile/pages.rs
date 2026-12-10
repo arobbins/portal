@@ -1,3 +1,4 @@
+mod data_card;
 mod delete_account_card;
 mod delete_routes;
 mod email_card;

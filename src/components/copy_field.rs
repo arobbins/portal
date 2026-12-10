@@ -37,33 +37,14 @@ pub async fn copy_field(
     let button_label = button_label.unwrap_or("Copy");
 
     if variant == CopyFieldVariant::Text {
-        let label_id = format!("{id}-label");
         return Ok(view! {
-            <div class="a-form-group">
-                <p class=(LabelSize::Md.class()) id=(label_id.as_str())>(label)</p>
-                <div
-                    class="a-copy-field"
-                    role="group"
-                    aria-labelledby=(label_id.as_str())
-                >
-                    <code
-                        :class=$(if copied.get() {
-                            COPIED_TEXT_CLASS
-                        } else {
-                            TEXT_CLASS
-                        })
-                        id=(id)
-                    >
-                        $(shown.get())
-                    </code>
-                    copy_button(
-                        shown: &shown,
-                        copied: &copied,
-                        target: id,
-                        label: button_label
-                    )
-                </div>
-            </div>
+            copy_text(
+                label: label,
+                id: id,
+                shown: &shown,
+                copied: &copied,
+                button_label: button_label
+            )
         }
         .boxed());
     }
@@ -89,6 +70,38 @@ pub async fn copy_field(
         )
     }
     .boxed())
+}
+
+#[component]
+async fn copy_text(
+    cx: &Cx,
+    label: &str,
+    id: &str,
+    shown: &Signal<String>,
+    copied: &Signal<bool>,
+    button_label: &str,
+) -> Result<impl View> {
+    let label_id = format!("{id}-label");
+
+    Ok(view! {
+        <div class="a-form-group">
+            <p class=(LabelSize::Md.class()) id=(label_id.as_str())>(label)</p>
+            <div class="a-copy-field" role="group" aria-labelledby=(label_id.as_str())>
+                <code
+                    :class=$(if copied.get() { COPIED_TEXT_CLASS } else { TEXT_CLASS })
+                    id=(id)
+                >
+                    $(shown.get())
+                </code>
+                copy_button(
+                    shown: shown,
+                    copied: copied,
+                    target: id,
+                    label: button_label
+                )
+            </div>
+        </div>
+    })
 }
 
 #[component]

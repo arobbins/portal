@@ -1,6 +1,7 @@
 use crate::routes::ACCOUNT_PATH;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase")]
 pub enum AccountTab {
     Settings,
     Billing,
@@ -11,11 +12,7 @@ impl AccountTab {
     pub const ALL: [Self; 3] = [Self::Settings, Self::Billing, Self::Developer];
 
     pub fn slug(self) -> &'static str {
-        match self {
-            Self::Billing => "billing",
-            Self::Settings => "settings",
-            Self::Developer => "developer",
-        }
+        self.into()
     }
 
     pub fn from_slug(slug: &str) -> Option<Self> {
@@ -144,7 +141,8 @@ impl AccountPage {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case")]
 pub enum AccountSection {
     Password,
     Passkeys,
@@ -195,23 +193,7 @@ impl AccountSection {
     }
 
     pub fn anchor(self) -> &'static str {
-        match self {
-            Self::Password => "password",
-            Self::Passkeys => "passkeys",
-            Self::TwoFactor => "two-factor",
-            Self::SingleSignOn => "single-sign-on",
-            Self::Devices => "devices",
-            Self::Activity => "activity",
-            Self::YourPlan => "your-plan",
-            Self::Invoices => "invoices",
-            Self::Notifications => "notifications",
-            Self::Newsletters => "newsletters",
-            Self::TimeZone => "time-zone",
-            Self::ApiTokens => "api-tokens",
-            Self::ConnectedApps => "connected-apps",
-            Self::ExportData => "export-data",
-            Self::DeleteAccount => "delete-account",
-        }
+        self.into()
     }
 
     pub fn label(self) -> &'static str {
@@ -249,6 +231,35 @@ mod tests {
             assert_eq!(AccountTab::from_slug(tab.slug()), Some(tab));
         }
         assert_eq!(AccountTab::from_slug("nope"), None);
+        assert_eq!(AccountTab::Developer.slug(), "developer");
+    }
+
+    #[test]
+    fn every_section_keeps_its_anchor() {
+        let anchors: Vec<&str> = AccountSection::ALL
+            .into_iter()
+            .map(AccountSection::anchor)
+            .collect();
+        assert_eq!(
+            anchors,
+            [
+                "password",
+                "passkeys",
+                "two-factor",
+                "single-sign-on",
+                "devices",
+                "activity",
+                "your-plan",
+                "invoices",
+                "notifications",
+                "newsletters",
+                "time-zone",
+                "api-tokens",
+                "connected-apps",
+                "export-data",
+                "delete-account",
+            ]
+        );
     }
 
     #[test]

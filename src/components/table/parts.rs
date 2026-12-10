@@ -36,7 +36,6 @@ pub async fn table(
     } else {
         "a-table__head a-table__head--static"
     };
-    let span = columns.len().to_string();
     debug_assert!(
         sorting.is_none_or(|sorting| columns
             .iter()
@@ -58,21 +57,30 @@ pub async fn table(
                 </thead>
                 <tbody class="a-table__body" role="rowgroup">
                     if let Some(empty) = empty {
-                        <tr class="a-table__row" role="row">
-                            <td
-                                role="cell"
-                                class="a-table__cell a-table__cell--empty"
-                                colspan=(span.as_str())
-                            >
-                                empty_state(heading: empty)
-                            </td>
-                        </tr>
+                        empty_row(span: columns.len(), heading: empty)
                     } else {
                         (child)
                     }
                 </tbody>
             </table>
         </div>
+    })
+}
+
+#[component]
+async fn empty_row(cx: &Cx, span: usize, heading: &str) -> Result<impl View> {
+    let span = span.to_string();
+
+    Ok(view! {
+        <tr class="a-table__row" role="row">
+            <td
+                role="cell"
+                class="a-table__cell a-table__cell--empty"
+                colspan=(span.as_str())
+            >
+                empty_state(heading: heading)
+            </td>
+        </tr>
     })
 }
 

@@ -6,9 +6,8 @@ use topcoat::{
     view::{View, attributes, component, view},
 };
 
-use super::delete_account_card::{
-    DELETE_MODAL, DeleteDrafts, delete_account_dialog, delete_account_row,
-};
+use super::data_card::data_card;
+use super::delete_account_card::{DELETE_MODAL, DeleteDrafts, delete_account_dialog};
 use super::delete_routes::delete_account_problem;
 use super::email_card::{EMAIL_MODAL, EmailDrafts, change_email_dialog, email_row};
 use super::email_routes::take_email_change_failure;
@@ -23,9 +22,7 @@ use crate::components::form::{
 };
 use crate::components::icon::{IconName, icon};
 use crate::components::property_list::{property, property_list};
-use crate::data_export::pages::export_card::{
-    EXPORT_MODAL, ExportDrafts, export_dialog, export_row,
-};
+use crate::data_export::pages::export_card::{EXPORT_MODAL, ExportDrafts, export_dialog};
 use crate::data_export::pages::export_routes::export_problem;
 use crate::flash::{Flash, flash_toasts, take_flash};
 use crate::user::model::User;
@@ -61,9 +58,7 @@ pub async fn profile_tab(cx: &Cx, user: &User, display_name: &Signal<String>) ->
     let name_failure = failed.map(|failed| failed.problem.spec());
     let email_failed = take_email_change_failure(cx).await?;
     let email_failure = email_failed.as_ref().map(|failed| failed.problem.spec());
-    let typed_email = email_failed
-        .map(|failed| failed.new_email)
-        .unwrap_or_default();
+    let typed_email = email_failed.map_or_else(String::new, |failed| failed.new_email);
     let delete_failure = delete_account_problem(cx).map(ActionProblem::spec);
     let export_failure = export_problem(cx).map(ActionProblem::spec);
     let failure = name_failure.or(export_failure).or(delete_failure);
@@ -138,29 +133,6 @@ async fn details_card(
                 property_list(
                     name_row(display_name: display_name, form: form, drafts: drafts)
                     email_row(email: email, form: email_form, drafts: email_drafts)
-                )
-            )
-        )
-    })
-}
-
-#[component]
-async fn data_card(
-    cx: &Cx,
-    forms: (&DialogForm, &DialogForm),
-    drafts: (&ExportDrafts, &DeleteDrafts),
-) -> Result<impl View> {
-    let (export_form, delete_form) = forms;
-    let (export_drafts, delete_drafts) = drafts;
-
-    Ok(view! {
-        card(
-            id: Some("your-data"),
-            card_header(title: "Your data")
-            card_body(
-                property_list(
-                    export_row(form: export_form, drafts: export_drafts)
-                    delete_account_row(form: delete_form, drafts: delete_drafts)
                 )
             )
         )

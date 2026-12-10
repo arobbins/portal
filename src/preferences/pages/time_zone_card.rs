@@ -104,15 +104,7 @@ pub(super) async fn time_zone_dialog(
         value,
         draft,
     } = drafts;
-    let unlisted = (!Zone::is_listed(current)).then_some(current);
-    let choices: Vec<Choice<'_>> = unlisted
-        .into_iter()
-        .chain(Zone::names().iter().map(String::as_str))
-        .map(|name| Choice {
-            value: name,
-            label: name,
-        })
-        .collect();
+    let choices = zone_choices(current);
     let submit = ModalSubmit {
         procedure: save_time_zone,
         action: href!(update_time_zone_submit).resolve(cx),
@@ -120,7 +112,6 @@ pub(super) async fn time_zone_dialog(
         success_toast: Flash::TimeZoneSaved.name(),
         unreachable: UNREACHABLE,
     };
-    let select_id = SELECT_ID.to_string();
 
     Ok(view! {
         modal_form(
@@ -139,29 +130,51 @@ pub(super) async fn time_zone_dialog(
                 selected: Some(current),
                 attrs: dialog_input(cx, form, TIME_ZONE_FIELD, value, draft)
             )
-            button(
-                variant: ButtonVariant::Secondary,
-                size: ButtonSize::Sm,
-                button_type: ButtonType::Button,
-                needs_js: true,
-                attrs: attributes! {
-                    @click=$(|_e: Event| {
-                        let detected = raw!(
-                            "Intl.DateTimeFormat().resolvedOptions().timeZone",
-                            String::new(),
-                        );
-                        draft.set(detected);
-                        value.set("".to_owned());
-                        value.set(draft.get());
-                        let _zone = draft.get();
-                        raw!(
-                            "document.getElementById(String(${select_id})).value = String(${_zone})",
-                            (),
-                        );
-                    })
-                },
-                "Use this device's time zone"
-            )
+            device_zone_button(drafts: drafts)
+        )
+    })
+}
+
+fn zone_choices(current: &str) -> Vec<Choice<'_>> {
+    let unlisted = (!Zone::is_listed(current)).then_some(current);
+    unlisted
+        .into_iter()
+        .chain(Zone::names().iter().map(String::as_str))
+        .map(|name| Choice {
+            value: name,
+            label: name,
+        })
+        .collect()
+}
+
+#[component]
+async fn device_zone_button(cx: &Cx, drafts: &ZoneDrafts) -> Result<impl View> {
+    let ZoneDrafts { value, draft, .. } = drafts;
+    let select_id = SELECT_ID.to_string();
+
+    Ok(view! {
+        button(
+            variant: ButtonVariant::Secondary,
+            size: ButtonSize::Sm,
+            button_type: ButtonType::Button,
+            needs_js: true,
+            attrs: attributes! {
+                @click=$(|_e: Event| {
+                    let detected = raw!(
+                        "Intl.DateTimeFormat().resolvedOptions().timeZone",
+                        String::new(),
+                    );
+                    draft.set(detected);
+                    value.set("".to_owned());
+                    value.set(draft.get());
+                    let _zone = draft.get();
+                    raw!(
+                        "document.getElementById(String(${select_id})).value = String(${_zone})",
+                        (),
+                    );
+                })
+            },
+            "Use this device's time zone"
         )
     })
 }

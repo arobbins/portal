@@ -39,11 +39,7 @@ fn endpoint_lines() -> Vec<String> {
 
 #[route(GET "/llms.txt")]
 pub async fn llms_txt(cx: &Cx) -> Result<String> {
-    let openapi = app(cx).url(&href!(openapi_document).resolve(cx));
-    let docs = app(cx).url(&href!(api_docs_page).resolve(cx));
-    let tokens = app(cx).url(&AccountSection::ApiTokens.path());
-    let assistants = app(cx).url(&href!(ai_assistants_page).resolve(cx));
-    let skill = app(cx).url(&href!(skill_md).resolve(cx));
+    let links = reference_links(cx);
     let mcp = app(cx).url(&href!(mcp_endpoint).resolve(cx));
     let endpoints = endpoint_lines();
     let feedback_method = SendFeedbackAction::METHOD.as_str();
@@ -54,12 +50,7 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
     Ok(format!(
         "# {SITE_NAME}\n\n\
          > {TITLE}: a JSON API for acting on a user's account with a personal API token.\n\n\
-         - [OpenAPI document]({openapi}): every endpoint, schema, scope and error code\n\
-         - [API reference]({docs}): the same, for people\n\
-         - [Create a token]({tokens}): tokens are created by the account owner in the app\n\
-         - [{ASSISTANTS_HEADING}]({assistants}): connect Claude, ChatGPT, coding agents and other \
-         MCP clients by signing in\n\
-         - [SKILL.md]({skill}): instructions an agent reads to set itself up\n\n\
+         {links}\
          ## Using the API\n\n\
          Send `Authorization: Bearer <token>`. Errors are `application/problem+json` with a \
          stable `code`, a `detail` that says how to fix the request and, for field problems, \
@@ -74,6 +65,22 @@ pub async fn llms_txt(cx: &Cx) -> Result<String> {
          Never include secrets.\n",
         endpoints.join("\n")
     ))
+}
+
+fn reference_links(cx: &Cx) -> String {
+    let openapi = app(cx).url(&href!(openapi_document).resolve(cx));
+    let docs = app(cx).url(&href!(api_docs_page).resolve(cx));
+    let tokens = app(cx).url(&AccountSection::ApiTokens.path());
+    let assistants = app(cx).url(&href!(ai_assistants_page).resolve(cx));
+    let skill = app(cx).url(&href!(skill_md).resolve(cx));
+    format!(
+        "- [OpenAPI document]({openapi}): every endpoint, schema, scope and error code\n\
+         - [API reference]({docs}): the same, for people\n\
+         - [Create a token]({tokens}): tokens are created by the account owner in the app\n\
+         - [{ASSISTANTS_HEADING}]({assistants}): connect Claude, ChatGPT, coding agents and other \
+         MCP clients by signing in\n\
+         - [SKILL.md]({skill}): instructions an agent reads to set itself up\n\n"
+    )
 }
 
 fn mcp_and_plans(mcp: &str) -> String {

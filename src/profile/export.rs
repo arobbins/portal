@@ -1,3 +1,5 @@
+use time::OffsetDateTime;
+
 use crate::data_export::{Dataset, maybe_utc, utc, yes_no};
 use crate::deliverability::actions::email_delivery_of;
 use crate::deliverability::model::EmailDelivery;
@@ -8,11 +10,7 @@ use crate::user::queries::query_get_user_created_at;
 pub async fn profile_export(env: &Env<'_>, user: &User) -> Result<Dataset, sqlx::Error> {
     let created_at = query_get_user_created_at(user.id, env.db()).await?;
     let delivery = email_delivery_of(env, user.id).await?;
-    let (reason, since) = match delivery {
-        EmailDelivery::Ok => ("", None),
-        EmailDelivery::Bouncing { since } => ("bouncing", Some(since)),
-        EmailDelivery::ReportedAsSpam { since } => ("reported_as_spam", Some(since)),
-    };
+    let (reason, since) = undeliverable(delivery);
     Ok(Dataset {
         file: "profile.csv",
         about: "Your account: who you are and how we reach you.",
@@ -40,4 +38,12 @@ pub async fn profile_export(env: &Env<'_>, user: &User) -> Result<Dataset, sqlx:
             maybe_utc(since),
         ]],
     })
+}
+
+fn undeliverable(delivery: EmailDelivery) -> (&'static str, Option<OffsetDateTime>) {
+    match delivery {
+        EmailDelivery::Ok => ("", None),
+        EmailDelivery::Bouncing { since } => ("bouncing", Some(since)),
+        EmailDelivery::ReportedAsSpam { since } => ("reported_as_spam", Some(since)),
+    }
 }
