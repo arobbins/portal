@@ -15,7 +15,9 @@ rather than grow one (`check_conventions.py` enforces it).
 Claude never changes the main checkout (a hook blocks edits and git writes
 there), so parallel sessions can't collide: read and answer anywhere, but call `EnterWorktree`
 with a short task name before the first change. Setup is automatic
-(`worktrees.md`); `:3000` serves only landed work.
+(`worktrees.md`); `:3000` serves only landed work. Every change starts with
+the `task` skill: its 1-100 score sets the questions, the check and whether
+it lands without asking.
 
 1. **Test first.** Write the failing test (Rust next to the action, or a
    Playwright spec) and watch it fail for the right reason. Skip only for
@@ -28,11 +30,13 @@ with a short task name before the first change. Setup is automatic
 4. **Record lasting decisions.** When the user states a rule, preference or
    decision meant to outlast the task, offer to put it in its spec, a rule
    file or memory; everything else stays searchable with `recall.py`.
-5. **Done** = `check --changed` passes (no flag for infrastructure or
-   security work; CI runs the full set after push) and
-   `convention-reviewer` has no must-fix.
-   Commit small, only when asked; "commit" means the `commit` skill:
-   stage, commit, land on `main` (`scripts/land.py`), watch CI.
+5. **Done** = the check `scripts/task_score.py` names passes (`--quick`
+   under 10, `--changed` under 70, no flag from 70; CI runs the full set
+   after push) and `convention-reviewer` has no must-fix. Under 70 with the
+   `task` skill's evidence, commit and land without asking (the user's
+   decision, 2026-12-09); otherwise ask.
+   Landing is the `commit` skill: stage, commit, `scripts/land.py`, remove
+   the worktree, follow CI.
 
 ## Architecture
 
@@ -88,8 +92,8 @@ with a short task name before the first change. Setup is automatic
   every response). The current prompt always decides; what was said before
   only adds context, a question or a suggestion.
 - Checks: `scripts/check-summary.sh --changed` (Chromium, only the specs for
-  changed areas) while iterating and before commit; no flag for
-  infrastructure or security work. Failed Playwright tests are rerun once
+  changed areas, only the steps the change can affect) while iterating and
+  before commit; `--quick` for scores under 10; no flag from 70. Failed Playwright tests are rerun once
   and reported as flaky or environment.
 - State machine report: `./check.sh` writes `target/state-machines/index.html`
   (how to model one: `.claude/state-machines.md`).

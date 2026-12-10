@@ -1,22 +1,22 @@
 ---
 name: commit
-description: Commit a change that is green, push it, and watch CI until it finishes. Use whenever the user says to commit (or agrees when asked "commit this?"), instead of running git commit by hand. Not for amending or rewriting pushed history.
+description: Commit a change that is green, land it on main, remove the worktree and follow CI. Use when the task skill's evidence passes for a score under 70, whenever the user says to commit (or agrees when asked "commit this?"), instead of running git commit by hand. Not for amending or rewriting pushed history.
 ---
 
 # Commit, push, watch CI
 
 Each session works in its own worktree (`worktrees.md`); this skill lands
-its commits on `main`. Saying "commit" (or yes to "commit this?") authorizes
-every step below for this change, landing included. Ask before committing
-only when something in step 1 or 2 is off.
+its commits on `main`. The `task` skill's evidence passing for a score under
+70, or the user saying "commit" (or yes to "commit this?"), authorizes every
+step below for this change, landing included. Ask before committing only when
+something in step 1 or 2 is off.
 
 ## 1. Confirm it's green
 
-- Code changed since the last check in this session → run the `check`
-  skill with `--changed` in the background and wait; CI runs everything
-  after the push. Run it with no flag instead for infrastructure (layout,
-  server, sessions, auth, migrations, `check.sh`), security-invariant or
-  multi-day changes. Pure config → skip, and say so.
+- Code changed since the last check in this session → run the check
+  `scripts/task_score.py` names for the task (`--quick`, `--changed`, or no
+  flag for 70 and up) in the background and wait; CI runs everything after
+  the push. Pure config → skip, and say so.
 - A page, form, component or flow changed → the `verify` skill passed after
   the last edit.
 - `convention-reviewer` reported no must-fix (skip only for docs-only changes).
@@ -45,11 +45,18 @@ only when something in step 1 or 2 is off.
 ## 4. Land
 
 - In a worktree: `scripts/land.py`, in the background (it may wait for
-  another session's landing). If `main` moved it rebases and reruns `check
-  --changed`, then pushes to `main`, fast-forwards the main checkout, applies
-  any new migration to the dev database there, and prints the landed sha. Docs or config only → `--skip-check`. A conflict or
-  a red recheck lands nothing: fix it in the worktree, commit, land again.
-  Never push to `main` by hand.
+  another session's landing). If `main` moved it rebases and rechecks:
+  format, conventions, clippy and, if the branch changed Rust-side files,
+  the Rust tests (no Playwright) when the
+  branch and the newly landed work share no files and leave the build and
+  core alone, else `check --changed`. Then it
+  pushes to `main`, fast-forwards the main checkout, applies any new
+  migration to the dev database there, and prints the landed sha, what
+  landed meanwhile and that nothing was overwritten. A conflict or a red recheck lands nothing: fix it in the
+  worktree, commit, land again. `--skip-check` is refused unless only docs
+  changed. Never push to `main` by hand.
+- Landed → `ExitWorktree` with `remove` (scratch databases go with it)
+  before watching CI; keep it only if the user said so or work is unlanded.
 - Multi-day work: `git push -u origin <branch>` keeps it on GitHub; land it
   when the user says it's done.
 - In the main checkout (only when the user turned the guard off):
@@ -58,10 +65,10 @@ only when something in step 1 or 2 is off.
 
 ## 5. Watch CI
 
-- `gh run list --branch <branch> --limit 1 --json databaseId,headSha` until
-  the run for the pushed sha appears, then `gh run watch <id> --exit-status`
-  in the background. Tell the user the commit is pushed and CI is running,
-  then carry on; report when it finishes.
+- `gh run list --branch main --limit 5 --json databaseId,headSha` until the
+  run for the landed sha appears, then `gh run watch <id> --exit-status` in
+  the background. The work is done once landed: give the `task` skill's
+  status block now (nothing waits for CI), then report CI when it finishes.
 - Green → one line: subject, short sha, "CI green".
 - Red → `gh run view <id> --log-failed | tail -80`, say what failed and why.
   A real failure is a new change: fix it test-first and commit it through

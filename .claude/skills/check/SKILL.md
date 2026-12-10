@@ -9,10 +9,18 @@ description: Run the full ./check.sh (format, conventions, clippy, sqlx data, Ru
 scripts/check-summary.sh
 ```
 
-- `--changed` runs everything but limits Playwright to Chromium and the specs for the changed
-  areas (`scripts/changed_specs.py`; infrastructure changes run every spec). Use it while
-  iterating and to call work done; run without the flag for infrastructure or security work
-  (CI runs the full set after every push).
+- `--changed` limits Playwright to Chromium and the specs for the changed areas
+  (`scripts/changed_specs.py`; infrastructure changes run every spec) and skips the steps
+  nothing changed can affect: dependencies without a Cargo change, script tests without a
+  script change, Rust tests when no Rust-side file changed, Playwright when no spec matches.
+  In a worktree "changed" means the whole branch since `origin/main` plus uncommitted files.
+  `--quick` is `--changed` with the Rust tests run without coverage, for scores under 10.
+  Run without a flag for 70 and up (`scripts/task_score.py` names the one to use); CI runs the
+  full set after every push.
+- `scripts/sqlx-prepare.sh` skips when the `.rs`, migration, Cargo and `.sqlx/` files and the
+  database URL match its last run; a migration applied by hand without its file isn't seen.
+- Passing prints the skipped steps and each step's time; quote the slowest when the check
+  felt slow.
 - Start the run without the flag only once edits have stopped: it takes minutes, and a file
   changed while it runs means running it again.
 - Failed Playwright tests are rerun once. "passed after one rerun" lists the first-run failures

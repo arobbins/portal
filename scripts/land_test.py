@@ -23,15 +23,19 @@ class LandTest(unittest.TestCase):
         self.tree = self.repos.worktree("task")
         self.said = []
 
-    def land(self, worktree=None, check=PASS, migrate=MIGRATE):
-        return land.land(worktree or self.tree, check=check, say=self.said.append, migrate=migrate)
+    def land(self, worktree=None, check=PASS, light=PASS, migrate=MIGRATE):
+        return land.land(worktree or self.tree, check=check, light=light, say=self.said.append, migrate=migrate)
 
     def land_elsewhere(self, path, text):
         other = self.repos.worktree(f"other-{len(self.said)}-{time.monotonic_ns()}")
         write(other / path, text)
         sha = commit(other, f"Change {path} elsewhere")
-        land.land(other, check=PASS, say=lambda _: None, migrate=MIGRATE)
+        land.land(other, check=PASS, light=PASS, say=lambda _: None, migrate=MIGRATE)
         return sha
+
+    def markers(self):
+        full, light = self.repos.root / "full", self.repos.root / "light"
+        return full, light, ["touch", str(full)], ["touch", str(light)]
 
 
 class Migrations(LandTest):
@@ -120,9 +124,9 @@ class AfterOthersLanded(LandTest):
         theirs = self.land_elsewhere("theirs.txt", "theirs\n")
         write(self.tree / "mine.txt", "mine\n")
         commit(self.tree, "Add mine")
-        marker = self.repos.root / "checked"
+        _, marker, _, light = self.markers()
 
-        self.land(check=["touch", str(marker)])
+        self.land(light=light)
 
         self.assertTrue(marker.exists())
         landed = self.repos.remote_main()
@@ -136,7 +140,7 @@ class AfterOthersLanded(LandTest):
         commit(self.tree, "Add mine")
 
         with self.assertRaisesRegex(land.LandError, "check"):
-            self.land(check=FAIL)
+            self.land(light=FAIL)
 
         self.assertEqual(self.repos.remote_main(), theirs)
 
@@ -145,11 +149,11 @@ class AfterOthersLanded(LandTest):
         write(self.tree / "mine.txt", "mine\n")
         mine = commit(self.tree, "Add mine")
         with self.assertRaises(land.LandError):
-            self.land(check=FAIL)
+            self.land(light=FAIL)
 
         self.assertEqual(git(self.tree, "rev-parse", "HEAD"), mine)
-        marker = self.repos.root / "checked"
-        self.land(check=["touch", str(marker)])
+        _, marker, _, light = self.markers()
+        self.land(light=light)
         self.assertTrue(marker.exists())
 
     def test_a_conflict_lands_nothing_and_leaves_the_branch_as_it_was(self):
@@ -176,6 +180,101 @@ class AfterOthersLanded(LandTest):
         landed = self.repos.remote_main()
         self.assertEqual(git(self.main, "log", "-1", "--format=%s", landed), "Merge the spec")
         self.assertEqual(len(git(self.main, "log", "-1", "--format=%P", landed).split()), 2)
+
+
+class Rechecking(LandTest):
+    def test_no_shared_files_needs_only_the_light_recheck(self):
+        self.land_elsewhere("theirs.txt", "theirs\n")
+        write(self.tree / "mine.txt", "mine\n")
+        commit(self.tree, "Add mine")
+        full, light, full_check, light_check = self.markers()
+
+        self.land(check=full_check, light=light_check)
+
+        self.assertTrue(light.exists())
+        self.assertFalse(full.exists())
+        self.assertIn("no files in common", "\n".join(self.said))
+
+    def test_a_file_both_changed_needs_the_full_recheck(self):
+        write(self.main / "notes.txt", "one\ntwo\nthree\nfour\nfive\n")
+        commit(self.main, "Add notes")
+        git(self.main, "push", "-q", "origin", "main")
+        tree = self.repos.worktree("both")
+        self.land_elsewhere("notes.txt", "one\ntwo\nthree\nfour\nfive\ntheirs\n")
+        write(tree / "notes.txt", "mine\none\ntwo\nthree\nfour\nfive\n")
+        commit(tree, "Change the notes")
+        full, light, full_check, light_check = self.markers()
+
+        self.land(worktree=tree, check=full_check, light=light_check)
+
+        self.assertTrue(full.exists())
+        self.assertFalse(light.exists())
+        self.assertEqual((self.main / "notes.txt").read_text(), "mine\none\ntwo\nthree\nfour\nfive\ntheirs\n")
+        self.assertIn("notes.txt", "\n".join(self.said))
+
+    def test_a_change_to_the_build_needs_the_full_recheck(self):
+        self.land_elsewhere("Cargo.lock", "bumped\n")
+        write(self.tree / "mine.txt", "mine\n")
+        commit(self.tree, "Add mine")
+        full, light, full_check, light_check = self.markers()
+
+        self.land(check=full_check, light=light_check)
+
+        self.assertTrue(full.exists())
+        self.assertFalse(light.exists())
+        self.assertIn("Cargo.lock", "\n".join(self.said))
+
+    def test_core_rust_elsewhere_needs_the_full_recheck(self):
+        self.land_elsewhere("src/web.rs", "changed\n")
+        write(self.tree / "src" / "pages" / "home.rs", "mine\n")
+        commit(self.tree, "Add mine")
+        full, light, full_check, light_check = self.markers()
+
+        self.land(check=full_check, light=light_check)
+
+        self.assertTrue(full.exists())
+        self.assertFalse(light.exists())
+
+    def test_the_light_recheck_still_runs_the_rust_tests(self):
+        self.assertIn("rust", " ".join(land.LIGHT))
+
+    def test_skipping_the_check_is_refused_for_anything_but_docs(self):
+        self.land_elsewhere("theirs.txt", "theirs\n")
+        write(self.tree / "scripts" / "land.py", "changed\n")
+        commit(self.tree, "Change landing")
+
+        with self.assertRaisesRegex(land.LandError, "scripts/land.py"):
+            land.land(self.tree, check=PASS, light=PASS, say=self.said.append, skip=True)
+
+    def test_skipping_the_check_is_allowed_for_docs(self):
+        self.land_elsewhere("theirs.txt", "theirs\n")
+        write(self.tree / "docs" / "deploy.md", "changed\n")
+        commit(self.tree, "Change the docs")
+        full, light, full_check, light_check = self.markers()
+
+        land.land(self.tree, check=full_check, light=light_check, say=self.said.append, skip=True)
+
+        self.assertFalse(full.exists() or light.exists())
+        self.assertEqual(git(self.main, "log", "-1", "--format=%s"), "Change the docs")
+
+    def test_names_what_landed_meanwhile_and_that_nothing_was_overwritten(self):
+        self.land_elsewhere("theirs.txt", "theirs\n")
+        write(self.tree / "mine.txt", "mine\n")
+        commit(self.tree, "Add mine")
+
+        self.land()
+
+        said = "\n".join(self.said)
+        self.assertIn("Change theirs.txt elsewhere", said)
+        self.assertIn("nothing on main was overwritten", said)
+
+    def test_says_no_recheck_was_needed_when_main_has_not_moved(self):
+        write(self.tree / "mine.txt", "mine\n")
+        commit(self.tree, "Add mine")
+
+        self.land()
+
+        self.assertIn("main hadn't moved", "\n".join(self.said))
 
 
 class TheMainCheckout(LandTest):

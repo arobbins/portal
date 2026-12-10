@@ -22,6 +22,7 @@ if [[ $status -ne 0 && "$step" == Behavior* ]]; then
     echo "All checks passed after one rerun. First-run failures ($cause):"
     printf '%s\n' "${first_failures:-  (none listed: the run failed before tests started)}"
     echo "Full log: $log"
+    grep -E '^(Skipped \(|Step times: )' "$log"
     grep '^State machine report:' "$log" | tail -1
     exit 0
   fi
@@ -30,12 +31,15 @@ fi
 
 if [[ $status -eq 0 ]]; then
   tests=$(grep -Eo '[0-9]+ passed' "$log" | tr '\n' ' ')
-  echo "All checks passed (${tests% }). Full log: $log"
+  tests=${tests% }
+  echo "All checks passed${tests:+ ($tests)}. Full log: $log"
+  grep -E '^(Skipped \(|Step times: )' "$log"
   grep '^State machine report:' "$log" | tail -1
   exit 0
 fi
 
 echo "FAILED at: $step (full log: $log)"
+grep -E '^Step times: ' "$log"
 grep '^State machine report:' "$log" | tail -1
 echo
 

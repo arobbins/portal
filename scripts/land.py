@@ -7,7 +7,17 @@ import sys
 import time
 from pathlib import Path
 
+import changed_specs
+
 CHECK = ["scripts/check-summary.sh", "--changed"]
+LIGHT = ["scripts/check-summary.sh", "--quick", "--part", "lint,rust"]
+SKIP = ["true"]
+BUILD = ("Cargo.toml", "Cargo.lock", "deny.toml", "build.rs", "rust-toolchain.toml", ".cargo/", "migrations/",
+         "check.sh", "scripts/check-summary.sh", "e2e/support/", "e2e/playwright.config.ts", "e2e/package",
+         "src/web", "src/server", "src/app", "src/env", "src/action", "src/main", "assets/js/",
+         ".claude/state-machines.md")
+DOCS = ("docs/", "README")
+NAMED = 5
 MIGRATE = ["sqlx", "migrate", "run"]
 WAIT = 30 * 60
 
@@ -62,9 +72,31 @@ def take_lock(lock, name, say, wait):
     lock.flush()
 
 
-def rebase(root, behind, check, say):
+def changed(root, commits):
+    return set(out(root, "diff", "--name-only", commits).split())
+
+
+def named(paths):
+    paths = sorted(paths)
+    return ", ".join(paths[:NAMED]) + (f" and {len(paths) - NAMED} more" if len(paths) > NAMED else "")
+
+
+def recheck(mine, theirs):
+    if mine & theirs:
+        return "full", f"files both changed: {named(mine & theirs)}"
+    build = {path for path in mine | theirs if path.startswith(BUILD)}
+    if build:
+        return "full", f"the build or test setup changed: {named(build)}"
+    return "light", ("no files in common, so format, conventions and clippy on the combined code, plus the Rust "
+                      "tests when this branch changed Rust-side files; its browser specs passed before landing and "
+                      "CI runs them all")
+
+
+def rebase(root, behind, checks, say):
     before = out(root, "rev-parse", "HEAD")
-    say(f"Rebasing onto {behind} commit(s) landed meanwhile...")
+    incoming = out(root, "log", "--reverse", "--format=  %h %s", "HEAD..origin/main")
+    kind, reason = recheck(changed(root, "origin/main...HEAD"), changed(root, "HEAD...origin/main"))
+    say(f"Rebasing onto {behind} commit(s) other sessions landed meanwhile:\n{incoming}")
     result = git(root, "rebase", "--rebase-merges", "origin/main", check=False)
     if result.returncode != 0:
         conflicts = out(root, "diff", "--name-only", "--diff-filter=U")
@@ -73,12 +105,15 @@ def rebase(root, behind, check, say):
                         f"{conflicts or result.stderr.strip()}\n"
                         "Nothing landed and the branch is as it was. Run `git rebase origin/main`, "
                         "resolve, commit, then land again.")
-    say(f"Checking the rebased branch: {' '.join(check)}")
-    if subprocess.run(check, cwd=root, env={**os.environ, "CHANGED_SINCE": "origin/main"}).returncode != 0:
+    command = checks[kind]
+    say(f"Rechecking ({kind}: {reason}): {' '.join(command)}")
+    started = time.monotonic()
+    if subprocess.run(command, cwd=root, env={**os.environ, "CHANGED_SINCE": "origin/main"}).returncode != 0:
         git(root, "reset", "--quiet", "--keep", before)
         raise LandError("The check failed after rebasing onto newly landed work. Nothing landed and the "
                         "branch is as it was. Run `git rebase origin/main`, fix it, check, commit, "
                         "then land again.")
+    say(f"Recheck passed in {round(time.monotonic() - started)} s.")
 
 
 def update_main_checkout(main_checkout, sha, say):
@@ -105,7 +140,15 @@ def apply_migrations(main_checkout, updated, migrate, say):
     say("Applied the new migrations to the dev database; restart topcoat dev.")
 
 
-def land(path, check=CHECK, say=print, wait=WAIT, migrate=MIGRATE):
+def refuse_skip(root):
+    files = changed(root, "origin/main...HEAD")
+    needs = {path for path in files if not path.startswith(DOCS)} | (files if changed_specs.steps(files) else set())
+    if needs:
+        raise LandError(f"--skip-check is for docs only; these need the recheck: {named(needs)}. "
+                        "Land without it (the recheck is light when nothing overlaps).")
+
+
+def land(path, check=CHECK, light=LIGHT, say=print, wait=WAIT, migrate=MIGRATE, skip=False):
     root, common_dir = worktree_root(Path(path))
     dirty = out(root, "status", "--porcelain")
     if dirty:
@@ -117,9 +160,12 @@ def land(path, check=CHECK, say=print, wait=WAIT, migrate=MIGRATE):
         if ahead == 0:
             say("Nothing to land: origin/main already has every commit on this branch.")
             return
+        if skip:
+            refuse_skip(root)
+            check = light = SKIP
         behind = int(out(root, "rev-list", "--count", "HEAD..origin/main"))
         if behind:
-            rebase(root, behind, check, say)
+            rebase(root, behind, {"full": check, "light": light}, say)
         subjects = out(root, "log", "--format=  %h %s", "origin/main..HEAD")
         migrations = out(root, "diff", "--name-only", "origin/main..HEAD", "--", "migrations")
         sha = out(root, "rev-parse", "HEAD")
@@ -128,6 +174,9 @@ def land(path, check=CHECK, say=print, wait=WAIT, migrate=MIGRATE):
             raise LandError(f"The push failed, so nothing landed:\n{pushed.stderr.strip()}\n"
                             "If origin/main moved (a push outside land.py), run land again.")
         say(f"Landed on main at {sha[:7]}:\n{subjects}")
+        moved = (f"It sits on top of the {behind} commit(s) other sessions landed meanwhile"
+                 if behind else "main hadn't moved since this branch started, so no rebase or recheck was needed")
+        say(f"{moved}; nothing on main was overwritten (the push only fast-forwards).")
         updated = update_main_checkout(common_dir.parent, sha, say)
         if migrations:
             apply_migrations(common_dir.parent, updated, migrate, say)
@@ -136,10 +185,10 @@ def land(path, check=CHECK, say=print, wait=WAIT, migrate=MIGRATE):
 def main():
     parser = argparse.ArgumentParser(description="Land this worktree's commits on main, one session at a time.")
     parser.add_argument("--skip-check", action="store_true",
-                        help="don't recheck after rebasing (docs or config only)")
+                        help="don't recheck after rebasing (docs only; refused otherwise)")
     args = parser.parse_args()
     try:
-        land(Path.cwd(), check=["true"] if args.skip_check else CHECK)
+        land(Path.cwd(), skip=args.skip_check)
     except LandError as error:
         print(error, file=sys.stderr)
         sys.exit(1)

@@ -59,6 +59,14 @@ AREA_SCENARIOS = {
 }
 EVERYTHING = ("src/web", "src/server", "src/app", "src/env", "src/action", "src/main",
               "migrations/", "Cargo", "build.rs", "e2e/support/", "e2e/playwright", "assets/js/")
+STEP_TRIGGERS = {
+    "deps": ("Cargo.toml", "Cargo.lock", "deny.toml", ".cargo/"),
+    "scripts": ("scripts/", ".claude/hooks/", ".claude/settings.json"),
+}
+NOT_RUST = ("e2e/", "specs/", "docs/", ".claude/", ".github/", "README", "scripts/")
+RUST_FILES = ("scripts/sqlx-prepare.sh", "scripts/test_runner.py", "scripts/coverage.py", "scripts/state_machine",
+              "scripts/worktree-database.sh", "docs/mcp-clients/", ".claude/state-machines.md")
+EVERY_STEP = ("check.sh", "scripts/check-summary.sh", "scripts/changed_specs.py")
 IGNORED = (".claude/", "scripts/", "README", ".sqlx/", "e2e/screenshots/", "src/sql_console", "src/seed")
 
 
@@ -138,7 +146,19 @@ def specs_for(path):
     return {spec for specs in matches for spec in specs}
 
 
+def steps(paths):
+    if any(path.startswith(EVERY_STEP) for path in paths):
+        return set(STEP_TRIGGERS) | {"rust"}
+    found = {step for step, prefixes in STEP_TRIGGERS.items() if any(path.startswith(prefixes) for path in paths)}
+    if any(not path.startswith(NOT_RUST) or path.startswith(RUST_FILES) for path in paths):
+        found.add("rust")
+    return found
+
+
 def main():
+    if sys.argv[1:] == ["--steps"]:
+        print(" ".join(sorted(steps(changed_files()))))
+        return
     wanted = set()
     scenarios = set()
     for path in changed_files():
