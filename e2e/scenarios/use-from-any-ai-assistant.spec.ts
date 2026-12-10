@@ -277,7 +277,7 @@ test("S2 the Connected apps card shows the MCP address and how to connect", asyn
     mcpUrl(testInfo),
     browserName,
   );
-  const howTo = card.getByRole("link", { name: "How to connect an assistant" });
+  const howTo = card.getByRole("link", { name: "How do I connect an assistant?" });
   await expect(howTo).toHaveAttribute("href", onPath(DOCS));
   await howTo.click();
   await expect(page).toHaveURL(onPath(DOCS));

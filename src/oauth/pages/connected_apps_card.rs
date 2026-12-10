@@ -80,7 +80,7 @@ pub async fn connected_apps_card(cx: &Cx) -> Result<impl View> {
             card_header(title: "Connected apps")
             card_body(
                 <p>
-                    "AI assistants you connected by signing in. They can use your account within what you allowed until you disconnect them."
+                    "AI assistants you've connected to your account. Each one can do only what you allowed when you connected it, until you disconnect it."
                 </p>
                 mcp_address_field(address: &address)
                 if paused {
@@ -117,7 +117,7 @@ async fn mcp_address_field(cx: &Cx, address: &str) -> Result<impl View> {
             variant: CopyFieldVariant::Text,
             button_label: Some("Copy address")
         )
-        <p><a href=(AI_ASSISTANTS_PATH)>"How to connect an assistant"</a></p>
+        <p><a href=(AI_ASSISTANTS_PATH)>"How do I connect an assistant?"</a></p>
     })
 }
 

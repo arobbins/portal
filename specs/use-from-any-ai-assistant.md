@@ -97,7 +97,7 @@ live checks. Adding a client means adding its profile and checking it live once.
   The API reference links to it as "Connect an AI assistant", and `/llms.txt` lists it.
 - R13 The Developer tab's Connected apps card shows "MCP address" with the address as
   text, a
-  **Copy address** button and a link "How to connect an assistant" to `/docs/ai-assistants`.
+  **Copy address** button and a link "How do I connect an assistant?" to `/docs/ai-assistants`.
 - R14 `/SKILL.md` (Agent Skills format, `text/markdown`) is generated from the same
   registry as `tools/list`, so a new tool appears in it without editing it. It has:
   - frontmatter `name: webserver` (the site's name in lowercase) and a `description`
@@ -162,7 +162,7 @@ Accounts that connect are on Pro (plan-entitlements R4).
   assistants, and a link to `/SKILL.md`; the API reference links to it. (covers R12)
 - S2 Given a signed-in Pro account, when it opens the Developer tab, then the Connected
   apps card shows "MCP address" with `<origin>/mcp`, a Copy address button and a link
-  "How to connect an assistant" that opens `/docs/ai-assistants`. (covers R13)
+  "How do I connect an assistant?" that opens `/docs/ai-assistants`. (covers R13)
 - S3 Given anyone, when they fetch `/SKILL.md`, then it's `text/markdown`, starts with
   frontmatter naming `webserver`, gives `<origin>/mcp`, names every tool that a
   full-scope `tools/list` returns, says to ask the person before tools that change
@@ -196,6 +196,8 @@ Accounts that connect are on Pro (plan-entitlements R4).
 - R1, R9 and R10 are server-tested or CI; R11 is checked by the reviewer.
 
 ## Changes
+- 2026-12-09: R13's link reads "How do I connect an assistant?" (it was "How to
+  connect an assistant"), and the card's intro is reworded (user's decision).
 - 2026-12-09: a server error while checking the token is also `-32603` with
   `error.data.request_id` (it was the API's problem JSON), and a client's own
   `x-request-id` is kept only when it's a UUID, so the id an error names is always one
