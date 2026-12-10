@@ -19,12 +19,14 @@ paths:
      it and gives up after 30 minutes) and fetches.
   3. A recorded check pass must cover the branch's tree, at the level
      `task_score.check_for` names from the branch's files (not the declared
-     score: 70 and up asks the user anyway). `--skip-check` (docs only,
+     score: 70 and up asks the user anyway): `--lint` under 40, unless
+     paused (`landing-log.md`). `--skip-check` (docs only,
      refused otherwise) skips this and the recheck.
   4. If `origin/main` moved: rebase with `--rebase-merges` (a conflict
      aborts), then recheck with `CHANGED_SINCE=origin/main`: light
      (`--quick --part lint,rust`: no Playwright; Rust tests only if the
-     branch changed Rust-side files) when the two sides share no file and
+     branch changed Rust-side files; `--lint` for a lint-level landing)
+     when the two sides share no file and
      neither touches `BUILD`, else `--changed`. A red recheck resets the
      branch to before the rebase. A rebase that lands nothing afterwards
      (a rejected push) leaves a rebased tree with no pass of its own, so
@@ -32,9 +34,9 @@ paths:
   5. Push `HEAD:main` (a fast-forward, so nothing is overwritten), name what
      landed meanwhile, fast-forward the main checkout, and run any new
      migration there: `topcoat dev` checks every query against the dev
-     database while compiling.
+     database while compiling. It logs the landing (`landing-log.md`).
 - Check passes (`check_passes.py`): a whole `check-summary.sh` run (no flag,
-  `--changed` or `--quick`; no `--part`, no Playwright arguments,
+  `--changed`, `--quick` or `--lint`; no `--part`, no Playwright arguments,
   `CHANGED_SINCE` unset or `origin/main`) snapshots the working tree before
   it starts (a temporary index, so untracked files count, ignored ones
   don't, and the real index is untouched) and, when it passes, records the

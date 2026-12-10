@@ -14,9 +14,10 @@ scripts/check-summary.sh
   nothing changed can affect: dependencies without a Cargo change, script tests without a
   script change, Rust tests when no Rust-side file changed, Playwright when no spec matches.
   In a worktree "changed" means the whole branch since `origin/main` plus uncommitted files.
-  `--quick` is `--changed` with the Rust tests run without coverage. Use the flag
+  `--quick` is `--changed` with the Rust tests run without coverage. `--lint` is only
+  format, conventions, clippy and (when scripts changed) script tests. Use the flag
   `scripts/task_score.py` names; CI runs the full set after every push.
-- A whole run that passes (no flag, `--changed` or `--quick`; not `--part` or Playwright
+- A whole run that passes (no flag, `--changed`, `--quick` or `--lint`; not `--part` or Playwright
   arguments) is recorded for `land.py` against exactly the files it checked. Editing a file
   while it runs voids it, except the `.sqlx/` data it regenerates (`landing.md`).
 - `scripts/sqlx-prepare.sh` skips when the `.rs`, migration, Cargo and `.sqlx/` files and the

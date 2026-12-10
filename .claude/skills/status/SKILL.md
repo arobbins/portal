@@ -43,7 +43,9 @@ two screens.
 ### 1. Snapshot (facts only, no adjectives)
 
 One table per group: Delivery, CI, Specs, Size and shape, Conventions debt,
-Dependencies, Product signals, Open commitments. Columns: `Fact | Value |
+Dependencies, Product signals, Open commitments. Delivery includes each line of
+`delivery.landings_7d` (the landing log, `landing-log.md`) as its own row; a
+paused lint-only landing is a Risk. Columns: `Fact | Value |
 Δ since <date> | Source`. Δ is `delta.changed[key].change` with a sign
 (`+3`, `-1`); the key is the fact's path (`size.rust_loc_total`, a list's
 `….count`); blank when unchanged. Omit the column when `delta.since` is null

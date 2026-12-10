@@ -9,10 +9,10 @@ import tempfile
 import time
 from pathlib import Path
 
-LEVELS = ("quick", "changed", "full")
-FLAGS = {(): "full", ("--changed",): "changed", ("--quick",): "quick"}
-COMMANDS = {"quick": "scripts/check-summary.sh --quick", "changed": "scripts/check-summary.sh --changed",
-            "full": "scripts/check-summary.sh"}
+LEVELS = ("lint", "quick", "changed", "full")
+FLAGS = {(): "full", ("--changed",): "changed", ("--quick",): "quick", ("--lint",): "lint"}
+COMMANDS = {"lint": "scripts/check-summary.sh --lint", "quick": "scripts/check-summary.sh --quick",
+            "changed": "scripts/check-summary.sh --changed", "full": "scripts/check-summary.sh"}
 KEEP = 30 * 24 * 60 * 60
 GENERATED = (".sqlx/",)
 SPEC_EDIT = re.compile(r"specs/[^/]+\.md")

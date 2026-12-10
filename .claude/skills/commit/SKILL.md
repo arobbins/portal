@@ -65,15 +65,19 @@ something in step 1 or 2 is off.
 
 ## 5. Watch CI
 
-- `gh run list --branch main --limit 5 --json databaseId,headSha` until the
-  run for the landed sha appears, then `gh run watch <id> --exit-status` in
-  the background. The work is done once landed: give the `task` skill's
-  status block now (nothing waits for CI), then report CI when it finishes.
-- Green → one line: subject, short sha, "CI green".
-- Red → `gh run view <id> --log-failed | tail -80`, say what failed and why.
-  A real failure is a new change: fix it test-first and commit it through
-  this skill once the user agrees. A flaky or environment failure →
-  `gh run rerun <id> --failed` once, then report.
+- `python3 scripts/follow_ci.py <landed sha>` in the background, from the
+  main checkout. It waits for the push's run, reruns failed jobs once,
+  records the result in the landing log, and reverts a still-red landing
+  that went in on `--lint` (`landing-log.md`). The work is done once
+  landed: give the `task` skill's status block now (nothing waits for CI),
+  then report CI when it finishes.
+- Green → one line: subject, short sha, "CI green" (or "green after one
+  rerun (flaky)", naming the job).
+- Reverted → say so, with `gh run view <id> --log-failed | tail -80`'s
+  cause; the fix is a new task, test first.
+- Red and not reverted → the same log, what failed and why. A real
+  failure is a new change: fix it test-first and commit it through this
+  skill once the user agrees.
 - `gh` missing or not signed in → say so, suggest `! brew install gh && gh
   auth login`, and stop after the push.
 

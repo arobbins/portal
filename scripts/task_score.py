@@ -30,10 +30,9 @@ BANDS = (
     (40, "40-69: `new-spec`. A spec-builder build always asks before landing (`spec-builds.md`: full check, "
          "the user's go-ahead). The small-change path (`check-summary.sh --changed` with its scenarios, "
          "convention-reviewer, `verify`) lands without asking when the evidence passes."),
-    (10, "10-39: failing test first, `check-summary.sh --changed`, convention-reviewer, `verify` for a page; "
-         "lands without asking when the evidence passes."),
-    (1, "1-9: `check-summary.sh --quick`, convention-reviewer unless docs only, `verify` for a page; lands "
-        "without asking when the evidence passes."),
+    (1, "1-39: `check-summary.sh --lint` (format, conventions, clippy) plus the session's own test: the failing "
+        "test first for a behaviour change, `verify` for a page; convention-reviewer unless docs only; lands without "
+        "asking when the evidence passes. CI runs everything after landing; `scripts/follow_ci.py` reverts a red one."),
 )
 
 WORKFLOW_ONLY = ("70-100, workflow files only: `check-summary.sh --changed` (it runs every step these files can "
@@ -97,7 +96,7 @@ def workflow_only(final, paths, lines_of):
 def check_for(final, paths, lines_of=diff_lines):
     if final >= 70:
         return "changed" if workflow_only(final, paths, lines_of) else "full"
-    return "changed" if final >= 10 else "quick"
+    return "changed" if final >= 40 else "lint"
 
 
 def verdict(declared, paths, lines_of=diff_lines):

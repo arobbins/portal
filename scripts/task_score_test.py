@@ -69,7 +69,7 @@ class Verdict(unittest.TestCase):
     def test_the_declared_score_stands_when_the_files_agree(self):
         text = task_score.verdict(6, ["assets/css/components/card.css"], lambda _: [])
         self.assertIn("Score 6", text)
-        self.assertIn("--quick", text)
+        self.assertIn("--lint", text)
 
     def test_the_files_can_raise_the_score(self):
         text = task_score.verdict(6, ["src/auth/actions.rs"], lambda _: [])
@@ -110,8 +110,9 @@ class CheckFor(unittest.TestCase):
         return task_score.check_for(final, list(paths), lambda _: [])
 
     def test_each_band_names_its_check(self):
-        self.assertEqual(self.check(6, "assets/css/components/card.css"), "quick")
-        self.assertEqual(self.check(18, "src/pages/home.rs"), "changed")
+        self.assertEqual(self.check(6, "assets/css/components/card.css"), "lint")
+        self.assertEqual(self.check(18, "src/pages/home.rs"), "lint")
+        self.assertEqual(self.check(39, "src/pages/home.rs"), "lint")
         self.assertEqual(self.check(45, "specs/plans.md"), "changed")
         self.assertEqual(self.check(70, "src/auth/actions.rs"), "full")
 

@@ -123,6 +123,7 @@ class Levels(unittest.TestCase):
         self.assertEqual(check_passes.level_for([], {}), "full")
         self.assertEqual(check_passes.level_for(["--changed"], {}), "changed")
         self.assertEqual(check_passes.level_for(["--quick"], {}), "quick")
+        self.assertEqual(check_passes.level_for(["--lint"], {}), "lint")
 
     def test_a_partial_or_narrowed_run_is_no_pass(self):
         for args in (["--part", "lint"], ["--quick", "--part", "lint,rust"], ["--changed", "--", "tests/home.spec.ts"]):
@@ -137,6 +138,8 @@ class Levels(unittest.TestCase):
         self.assertTrue(check_passes.covers("changed", "changed"))
         self.assertFalse(check_passes.covers("quick", "changed"))
         self.assertFalse(check_passes.covers(None, "quick"))
+        self.assertTrue(check_passes.covers("quick", "lint"))
+        self.assertFalse(check_passes.covers("lint", "quick"))
 
 
 if __name__ == "__main__":

@@ -16,9 +16,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --changed) changed=1 ;;
     --quick) changed=1; quick=1 ;;
+    --lint) changed=1; quick=1; part=lint ;;
     --part) [[ $# -ge 2 ]] || { echo "--part needs lint, deps, rust, e2e or mutants" >&2; exit 2; }; part="$2"; shift ;;
     --) shift; e2e_args+=("$@"); break ;;
-    *) echo "Unknown argument: $1 (use --changed, --quick, --part lint|deps|rust|e2e|mutants (not --part=), -- <playwright args>)" >&2; exit 2 ;;
+    *) echo "Unknown argument: $1 (use --changed, --quick, --lint, --part lint|deps|rust|e2e|mutants (not --part=), -- <playwright args>)" >&2; exit 2 ;;
   esac
   shift
 done

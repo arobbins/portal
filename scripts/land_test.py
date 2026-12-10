@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_passes
 import land
+import landings
 from worktree_fixture import Repos, commit, git, write
 
 PASS = ["true"]
@@ -24,10 +25,10 @@ class LandTest(unittest.TestCase):
         self.tree = self.repos.worktree("task")
         self.said = []
 
-    def land(self, worktree=None, check=PASS, light=PASS, migrate=MIGRATE):
+    def land(self, worktree=None, check=PASS, light=PASS, migrate=MIGRATE, lint=None):
         tree = worktree or self.tree
         self.checked(tree)
-        return land.land(tree, check=check, light=light, say=self.said.append, migrate=migrate)
+        return land.land(tree, check=check, light=light, lint=lint or light, say=self.said.append, migrate=migrate)
 
     def checked(self, tree, level="full"):
         check_passes.record(tree, level, check_passes.working_tree(tree))
@@ -135,7 +136,7 @@ class Gate(LandTest):
         write(self.tree / "feature.txt", "done\n")
         commit(self.tree, "Add the feature")
 
-        with self.assertRaisesRegex(land.LandError, "check-summary.sh --quick"):
+        with self.assertRaisesRegex(land.LandError, "check-summary.sh --lint"):
             self.land_unchecked()
 
         self.assertEqual(self.repos.remote_main(), before)
@@ -371,6 +372,64 @@ class Rechecking(LandTest):
         self.land()
 
         self.assertIn("main hadn't moved", "\n".join(self.said))
+
+
+class LintOnly(LandTest):
+    def common(self):
+        return Path(git(self.main, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+    def red(self, *shas):
+        for sha in shas:
+            landings.append(landings.ledger(self.common()), {"sha": sha * 40, "score": 12, "ci": "failure"})
+
+    def test_a_low_score_rechecks_with_lint_only_when_nothing_overlaps(self):
+        self.land_elsewhere("theirs.txt", "theirs\n")
+        write(self.tree / "mine.txt", "mine\n")
+        commit(self.tree, "Add mine")
+        lint_marker, light_marker = self.repos.root / "lint", self.repos.root / "light"
+
+        self.land(light=["touch", str(light_marker)], lint=["touch", str(lint_marker)])
+
+        self.assertTrue(lint_marker.exists())
+        self.assertFalse(light_marker.exists())
+
+    def test_two_red_low_landings_pause_lint_only(self):
+        self.red("a", "b")
+        write(self.tree / "feature.txt", "done\n")
+        self.checked(self.tree, "lint")
+        commit(self.tree, "Add the feature")
+
+        with self.assertRaisesRegex(land.LandError, r"--changed.*paused.*aaaaaaa, bbbbbbb"):
+            land.land(self.tree, check=PASS, light=PASS, say=self.said.append, migrate=MIGRATE)
+
+        self.checked(self.tree, "changed")
+        land.land(self.tree, check=PASS, light=PASS, say=self.said.append, migrate=MIGRATE)
+        self.assertEqual(git(self.main, "log", "-1", "--format=%s"), "Add the feature")
+
+    def test_a_revert_lands_on_lint_even_while_paused(self):
+        self.red("a", "b")
+        write(self.tree / "feature.txt", "done\n")
+        self.checked(self.tree, "lint")
+        commit(self.tree, "Revert Add the feature")
+
+        land.land(self.tree, check=PASS, light=PASS, say=self.said.append, migrate=MIGRATE)
+
+        row = landings.read(landings.ledger(self.common()))[-1]
+        self.assertTrue(row["revert"])
+
+    def test_every_landing_is_logged(self):
+        write(self.tree / "feature.txt", "done\n")
+        sha = commit(self.tree, "Add the feature")
+        base = self.repos.remote_main()
+
+        self.land()
+
+        row = landings.read(landings.ledger(self.common()))[-1]
+        self.assertEqual({key: row[key] for key in ("sha", "base", "worktree", "subject", "commits", "score",
+                                                    "level", "files", "revert", "ci", "recheck")},
+                         {"sha": sha, "base": base, "worktree": "task", "subject": "Add the feature", "commits": 1,
+                          "score": 1, "level": "lint", "files": 1, "revert": False, "ci": None, "recheck": None})
+        self.assertGreaterEqual(row["minutes"], 0)
 
 
 class TheMainCheckout(LandTest):

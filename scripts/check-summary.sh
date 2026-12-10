@@ -10,6 +10,8 @@ level=$(python3 scripts/check_passes.py level "$@" 2>/dev/null)
 started=""
 [[ -z "$level" ]] || started=$(python3 scripts/check_passes.py tree 2>/dev/null)
 
+trap 'python3 scripts/landings.py check-run "$SECONDS" "$?" ${@+"$@"} >/dev/null 2>&1 || true' EXIT
+
 record_pass() {
   [[ -z "$started" ]] || python3 scripts/check_passes.py record "$level" "$started"
 }

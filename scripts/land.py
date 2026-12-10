@@ -10,10 +10,12 @@ from pathlib import Path
 
 import changed_specs
 import check_passes
+import landings
 import task_score
 
 CHECK = ["scripts/check-summary.sh", "--changed"]
 LIGHT = ["scripts/check-summary.sh", "--quick", "--part", "lint,rust"]
+LINT = ["scripts/check-summary.sh", "--lint"]
 SKIP = ["true"]
 BUILD = changed_specs.CORE + changed_specs.BUILD + changed_specs.EVERY_STEP + ("deny.toml", ".claude/state-machines.md")
 DOCS = ("docs/", "README")
@@ -52,7 +54,8 @@ def holder(lock):
 
 
 def take_lock(lock, name, say, wait):
-    deadline = time.monotonic() + wait
+    started = time.monotonic()
+    deadline = started + wait
     waiting = False
     while True:
         try:
@@ -70,6 +73,7 @@ def take_lock(lock, name, say, wait):
     lock.truncate()
     lock.write(name)
     lock.flush()
+    return round(time.monotonic() - started)
 
 
 def changed(root, commits):
@@ -113,7 +117,9 @@ def rebase(root, behind, checks, say):
         raise LandError("The check failed after rebasing onto newly landed work. Nothing landed and the "
                         "branch is as it was. Run `git rebase origin/main`, fix it, check, commit, "
                         "then land again.")
-    say(f"Recheck passed in {round(time.monotonic() - started)} s.")
+    seconds = round(time.monotonic() - started)
+    say(f"Recheck passed in {seconds} s.")
+    return kind, seconds
 
 
 def update_main_checkout(main_checkout, sha, say):
@@ -140,11 +146,26 @@ def apply_migrations(main_checkout, updated, migrate, say):
     say("Applied the new migrations to the dev database; restart topcoat dev.")
 
 
-def require_pass(root, say):
+def needed_level(root, common_dir, say):
     paths = sorted(changed(root, "origin/main...HEAD"))
     lines = functools.partial(task_score.diff_lines, root=root, since="origin/main")
     value, reasons = task_score.floor(paths, lines)
     needed = task_score.check_for(value, paths, lines)
+    red = landings.red_low_landings(landings.read(landings.ledger(common_dir)))
+    if needed == "lint" and red and not only_reverts(root):
+        needed = "changed"
+        reasons = [f"lint-only landing is paused: {len(red)} of the last {landings.WINDOW} landings scored under "
+                   f"{landings.LOW} turned CI red ({', '.join(red)})"] + reasons
+        say(reasons[0] + f", so this needs `{check_passes.COMMANDS[needed]}`.")
+    return value, needed, reasons, paths
+
+
+def only_reverts(root):
+    subjects = out(root, "log", "--format=%s", "origin/main..HEAD").splitlines()
+    return bool(subjects) and all(subject.startswith("Revert ") for subject in subjects)
+
+
+def require_pass(root, needed, reasons, say):
     tree = out(root, "rev-parse", "HEAD^{tree}")
     covered = check_passes.covering(root, tree, needed)
     if covered:
@@ -160,6 +181,18 @@ def require_pass(root, say):
                     "checked, then land again. Nothing landed.")
 
 
+def log_landing(root, common_dir, facts):
+    begun = landings.started(root)
+    now = time.time()
+    landings.append(landings.ledger(common_dir), {
+        **facts, "at": now, "worktree": root.name,
+        "subject": out(root, "log", "-1", "--format=%s"),
+        "minutes": round((now - begun) / 60, 1) if begun else None,
+        "check_minutes": landings.check_minutes(common_dir, root.name, begun),
+        "ci": None,
+    })
+
+
 def refuse_skip(root):
     files = changed(root, "origin/main...HEAD")
     needs = {path for path in files if not path.startswith(DOCS)} | (files if changed_specs.steps(files) else set())
@@ -168,34 +201,42 @@ def refuse_skip(root):
                         "Land without it (the recheck is light when nothing overlaps).")
 
 
-def land(path, check=CHECK, light=LIGHT, say=print, wait=WAIT, migrate=MIGRATE, skip=False):
+def land(path, check=CHECK, light=LIGHT, lint=LINT, say=print, wait=WAIT, migrate=MIGRATE, skip=False):
     root, common_dir = worktree_root(Path(path))
     dirty = out(root, "status", "--porcelain")
     if dirty:
         raise LandError(f"Commit or discard these first:\n{dirty}")
     with open(common_dir / "land.lock", "a+") as lock:
-        take_lock(lock, root.name, say, wait)
+        waited = take_lock(lock, root.name, say, wait)
         git(root, "fetch", "--quiet", "origin", "main")
         ahead = int(out(root, "rev-list", "--count", "origin/main..HEAD"))
         if ahead == 0:
             say("Nothing to land: origin/main already has every commit on this branch.")
             return
+        value, needed, reasons, paths = needed_level(root, common_dir, say)
         if skip:
             refuse_skip(root)
             check = light = SKIP
         else:
-            require_pass(root, say)
+            require_pass(root, needed, reasons, say)
         behind = int(out(root, "rev-list", "--count", "HEAD..origin/main"))
+        recheck_kind, recheck_seconds = None, 0
         if behind:
-            rebase(root, behind, {"full": check, "light": light}, say)
+            light = lint if needed == "lint" and not skip else light
+            recheck_kind, recheck_seconds = rebase(root, behind, {"full": check, "light": light}, say)
+        base = out(root, "rev-parse", "origin/main")
         subjects = out(root, "log", "--format=  %h %s", "origin/main..HEAD")
         migrations = out(root, "diff", "--name-only", "origin/main..HEAD", "--", "migrations")
         sha = out(root, "rev-parse", "HEAD")
+        revert = only_reverts(root)
         pushed = git(root, "push", "--quiet", "origin", "HEAD:main", check=False)
         if pushed.returncode != 0:
             raise LandError(f"The push failed, so nothing landed:\n{pushed.stderr.strip()}\n"
                             "If origin/main moved (a push outside land.py), run land again.")
         say(f"Landed on main at {sha[:7]}:\n{subjects}")
+        log_landing(root, common_dir, {"sha": sha, "base": base, "commits": ahead, "score": value, "level": needed,
+                                       "files": len(paths), "lock_wait_s": waited, "recheck": recheck_kind,
+                                       "recheck_s": recheck_seconds, "revert": revert})
         moved = (f"It sits on top of the {behind} commit(s) other sessions landed meanwhile"
                  if behind else "main hadn't moved since this branch started, so no rebase or recheck was needed")
         say(f"{moved}; nothing on main was overwritten (the push only fast-forwards).")

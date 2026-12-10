@@ -44,6 +44,11 @@ checks, not a question.
 Follow CLAUDE.md's steps and the matching skills; `task_score.py`'s band names
 the check and whether `convention-reviewer`, `verify` and `security-review` run.
 
+Under 40 the check is only `check-summary.sh --lint`, so the session's own test
+carries the weight: the failing test first for a behaviour change, `verify` for a
+page. CI runs everything after landing and a red result is reverted
+(`landing-log.md`).
+
 ## 4. The evidence for landing without asking
 
 Land without asking only when every line holds:

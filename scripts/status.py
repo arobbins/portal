@@ -21,6 +21,7 @@ TIMEOUT = 60
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import feedback_triage
+import landings
 
 
 def run(command, timeout=TIMEOUT, cwd=ROOT):
@@ -74,7 +75,13 @@ def delivery():
         "worktrees": fact(len(worktrees) - 1, "git worktree list (excluding the main checkout)"),
         "agent_worktree_dirs": fact(agent_dirs, ".claude/worktrees/"),
         "head": fact(run(["git", "log", "-1", "--format=%h %cs %s"]).strip(), "git log -1"),
+        "landings_7d": guarded("scripts/landings.py summary", lambda: fact(landing_summary(), "scripts/landings.py summary")),
     }
+
+
+def landing_summary():
+    common = landings.common_dir(ROOT)
+    return landings.summary(landings.read(landings.ledger(common)), datetime.now().timestamp()).splitlines()
 
 
 def age_hours(stamp):
