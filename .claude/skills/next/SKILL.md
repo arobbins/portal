@@ -10,15 +10,20 @@ brief, its answers and its spec. A question they don't answer is parked
 (step 4), never guessed and never asked here. Each item starts fresh: carry
 nothing over from the previous one.
 
+The tab's name tells the user what this worker is doing; Rex shows it over
+Claude's own title. Set it with `[ -z "$REX_BLOCK" ] || rex window rename
+"<name>"`: `Waiting` while idle, `#<id> <two or three words>` while building.
+
 ## 1. Claim
 
 From the main checkout (`ExitWorktree` with `keep` first if you are in one):
 `python3 scripts/work_queue.py claim`.
 
 - It prints the item as JSON: go to step 2.
-- "Nothing ready: …" (exit 1): run `python3 scripts/work_queue.py wait` in the
-  background and end the turn with "Waiting for work (<its counts>)". When it
-  exits 0, claim again; when it gives up (exit 1), stop and say so.
+- "Nothing ready: …" (exit 1): name the tab `Waiting`, run `python3
+  scripts/work_queue.py wait` in the background and end the turn with
+  "Waiting for work (<its counts>)". When it exits 0, claim again; when it
+  gives up (exit 1), stop and say so.
 
 ## 2. Enter its worktree
 
@@ -28,6 +33,10 @@ From the main checkout (`ExitWorktree` with `keep` first if you are in one):
   decided since.
 - Otherwise `EnterWorktree` with name `q<id>-<two or three words>`, then
   `python3 scripts/work_queue.py worktree <id> <its path>`.
+
+Then name the tab `#<id> <words>`: the words after `q<id>-` in the
+worktree's directory name, in sentence case (`q3-shrink-components` is
+`#3 Shrink components`), or the title in two or three words if it has none.
 
 ## 3. Build it
 

@@ -12,8 +12,9 @@ paths:
 
 The user's decisions (2026-12-10): a local queue, worker sessions in visible
 Rex tabs, a question a worker can't settle is parked (the worker takes the
-next item), and items scoring 40 or more get their spec interview during
-intake.
+next item), items scoring 40 or more get their spec interview during
+intake, and each worker's tab is named for its item (`#3 Shrink
+components`) or `Waiting`.
 
 - `scripts/work_queue.py` keeps `<git common dir>/queue.jsonl` (local, never
   committed; nothing secret goes in it), rewritten whole under
@@ -40,6 +41,7 @@ intake.
   `claude --permission-mode auto /next` in the main checkout (counted from
   `ps` by that exact command line, so shell wrappers don't count). The `next` skill claims, builds through the `task` skill, lands
   under 70 on evidence, parks the rest (70+ and spec builds ask "Land it?"),
-  and loops.
+  and loops. It renames its tab (`rex window rename`) at each claim, using
+  the worktree's words, and before each wait.
 - Session start in the main checkout shows the open counts;
   `scripts/status.py` lists open items under Delivery.
