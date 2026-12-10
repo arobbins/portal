@@ -19,8 +19,13 @@ per call), naming the item and saying in one line what the worker found
 - `python3 scripts/work_queue.py answer <id> "<the option, or the user's words>"`:
   the item is ready again and its worker carries on from its kept worktree.
   "Land it" lets the worker land a 70+ item.
-- "Drop it": `python3 scripts/work_queue.py drop <id> "<why>"`, then remove
-  its worktree (`next` skill, step 5, from the main checkout).
+- "Drop it": `python3 scripts/work_queue.py drop <id> "<why>"`. Its option
+  named what the worktree holds, so choosing it discards that: from the main
+  checkout, `python3 scripts/worktree_postgres.py stop <path>`, `git worktree
+  remove --force <path>` and `git branch -D <its branch>` (read it first with
+  `git -C <path> branch --show-current`). A parked question whose drop option
+  didn't name the work: show `git -C <path> log --oneline origin/main..HEAD`
+  and `status --short` and ask once before removing.
 
 ## 2. Take the list
 

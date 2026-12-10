@@ -10,7 +10,8 @@ fi
 common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)
 main=$(dirname "$common")
 
-running=$(pgrep -f 'claude --permission-mode auto /next' | wc -l | tr -d ' ')
+worker=(claude --permission-mode auto /next)
+running=$(ps -axo args= | grep -cxF "${worker[*]}" || true)
 open=$(cd "$main" && python3 "$(dirname "$0")/work_queue.py" summary)
 if ((running >= count)); then
   echo "$running workers already running (the next skill). Queue: ${open:-empty}."
@@ -18,7 +19,7 @@ if ((running >= count)); then
 fi
 
 for n in $(seq $((running + 1)) "$count"); do
-  rex run --focus=false --cwd "$main" --label "worker $n" -- claude --permission-mode auto /next
+  rex run --focus=false --cwd "$main" --label "worker $n" -- "${worker[@]}"
 done
 
 started=$((count - running))

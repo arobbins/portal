@@ -157,6 +157,9 @@ def drop(common, number, reason, now):
         row = named(rows, number)
         if row["status"] in SETTLED:
             raise QueueError(f"#{number} is already {row['status']}")
+        if row["status"] == CLAIMED:
+            raise QueueError(f"#{number} is being built; drop it once it is parked, or release it first if its "
+                             "worker is gone")
         row.update(status=DROPPED, reason=reason, finished=now)
 
 
@@ -188,31 +191,32 @@ def listing(rows):
     return "\n".join(lines) or "Nothing open."
 
 
-def process_parent(pid):
-    found = subprocess.run(["ps", "-o", "ppid=,comm=", "-p", str(pid)], capture_output=True, text=True).stdout
-    parent, _, command = found.strip().partition(" ")
-    return (int(parent), command.strip()) if parent.isdigit() else None
+def process(pid):
+    found = subprocess.run(["ps", "-o", "ppid=,lstart=,comm=", "-p", str(pid)], capture_output=True,
+                           text=True).stdout.split(None, 6)
+    if len(found) < 7 or not found[0].isdigit():
+        return None
+    return int(found[0]), " ".join(found[1:6]), found[6].strip()
 
 
-def claude_ancestor(pid, parent_of=process_parent):
+def claude_ancestor(pid, process_of=process):
     seen = set()
     while pid and pid > 1 and pid not in seen:
         seen.add(pid)
-        found = parent_of(pid)
+        found = process_of(pid)
         if found is None:
             return None
-        parent, command = found
+        parent, started, command = found
         if Path(command).name == "claude":
-            return pid
+            return f"{pid}@{started}"
         pid = parent
     return None
 
 
-def is_claude(pid):
-    if not isinstance(pid, int):
-        return False
-    found = process_parent(pid)
-    return found is not None and Path(found[1]).name == "claude"
+def is_alive(worker, process_of=process):
+    pid, _, started = str(worker or "").partition("@")
+    found = process_of(int(pid)) if pid.isdigit() else None
+    return found is not None and Path(found[2]).name == "claude" and found[1] == started
 
 
 def run(argv, common, stdin, worker, alive, now):
@@ -269,7 +273,7 @@ class Usage(Exception):
     pass
 
 
-def main(argv, common=None, stdin=sys.stdin, worker=None, alive=is_claude):
+def main(argv, common=None, stdin=sys.stdin, worker=None, alive=is_alive):
     if not argv:
         print(USAGE)
         return 2

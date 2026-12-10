@@ -27,15 +27,18 @@ intake.
   back. Transitions live only in `work_queue.py`.
 - `claim` takes the oldest ready item not waiting on another, at most two
   spec builds at once (`new-spec`: builders stay at two). The worker is the
-  `claude` process above the script; a claim whose worker is gone is
-  ready again, its worktree kept, so the next worker carries on there.
+  `claude` process above the script, named by pid and start time
+  (`ps -o lstart`), so a reused pid isn't it; a claim whose worker is gone is
+  ready again, its worktree kept, so the next worker carries on there. A
+  claimed item can't be dropped (park or release it first). A refused change
+  leaves the file as it was.
 - `wait` polls every 30 seconds (12 hours at most) until something can be
   claimed; a worker runs it in the background, so waiting costs no turns.
 - The `intake` skill (one sitting with the user) answers parked questions,
   then scores, asks and queues the new items; `scripts/workers.sh [1-3]`
   (default 2) tops the Rex tabs up to that many, each an interactive
-  `claude --permission-mode auto /next` in the main checkout (counted with
-  `pgrep`). The `next` skill claims, builds through the `task` skill, lands
+  `claude --permission-mode auto /next` in the main checkout (counted from
+  `ps` by that exact command line, so shell wrappers don't count). The `next` skill claims, builds through the `task` skill, lands
   under 70 on evidence, parks the rest (70+ and spec builds ask "Land it?"),
   and loops.
 - Session start in the main checkout shows the open counts;

@@ -1,7 +1,9 @@
 import io
 import json
+import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -102,6 +104,39 @@ class Queue(unittest.TestCase):
         self.assertFalse(queue.wait(self.common, hours=1, poll=600, sleep=polls.append, alive=lambda pid: True))
         self.assertEqual(len(polls), 6)
 
+    def test_an_item_being_built_cannot_be_dropped(self):
+        self.add()
+        self.claim()
+        with self.assertRaisesRegex(queue.QueueError, "#1 is being built"):
+            queue.drop(self.common, 1, "changed my mind", now=3000)
+        queue.release(self.common, 1)
+        queue.drop(self.common, 1, "changed my mind", now=3000)
+        self.assertEqual(self.statuses(), [(1, "dropped")])
+
+    def test_a_refused_change_leaves_the_file_as_it_was(self):
+        self.add()
+        before = queue.path(self.common).read_bytes()
+        with self.assertRaises(queue.QueueError):
+            queue.add(self.common, item(score=0), now=1000)
+        with self.assertRaises(queue.QueueError):
+            queue.done(self.common, 1, "abc1234", now=3000)
+        self.assertEqual(queue.path(self.common).read_bytes(), before)
+
+    def test_workers_claiming_at_once_each_get_a_different_item(self):
+        for n in range(5):
+            self.add(title=f"Item {n}")
+        program = ("import sys; from pathlib import Path; import work_queue as q; "
+                   "sys.exit(q.main(['claim'], Path(sys.argv[1]), worker=sys.argv[2], alive=lambda w: True))")
+        claims = [subprocess.Popen([sys.executable, "-c", program, str(self.common), f"w{n}"],
+                                   cwd=Path(queue.__file__).parent, stdout=subprocess.PIPE, text=True)
+                  for n in range(8)]
+        outputs = [claim.communicate(timeout=60)[0] for claim in claims]
+        claimed = [json.loads(out)["id"] for out in outputs if out.startswith("{")]
+        self.assertEqual(sorted(claimed), [1, 2, 3, 4, 5])
+        self.assertEqual(sum(out.startswith("Nothing ready") for out in outputs), 3)
+        self.assertEqual(sorted(row["worker"] for row in queue.read(self.common)),
+                         sorted(json.loads(out)["worker"] for out in outputs if out.startswith("{")))
+
     def test_only_a_claimed_item_can_be_parked_or_finished(self):
         self.add()
         with self.assertRaisesRegex(queue.QueueError, "#1 is ready, not claimed"):
@@ -149,13 +184,30 @@ class Queue(unittest.TestCase):
 
 
 class Worker(unittest.TestCase):
-    def test_the_worker_is_the_nearest_claude_process_above_the_script(self):
-        table = {50: (40, "/bin/zsh"), 40: (30, "claude"), 30: (1, "/usr/bin/login")}
-        self.assertEqual(queue.claude_ancestor(50, lambda pid: table.get(pid)), 40)
+    STARTED = "Thu Dec 10 12:00:00 2026"
+
+    def table(self, rows):
+        return lambda pid: rows.get(pid)
+
+    def test_the_worker_is_the_nearest_claude_process_above_the_script_and_when_it_started(self):
+        rows = {50: (40, self.STARTED, "/bin/zsh"), 40: (30, self.STARTED, "claude"), 30: (1, self.STARTED, "login")}
+        self.assertEqual(queue.claude_ancestor(50, self.table(rows)), f"40@{self.STARTED}")
 
     def test_no_claude_above_means_no_worker(self):
-        table = {50: (1, "/bin/zsh")}
-        self.assertIsNone(queue.claude_ancestor(50, lambda pid: table.get(pid)))
+        self.assertIsNone(queue.claude_ancestor(50, self.table({50: (1, self.STARTED, "/bin/zsh")})))
+
+    def test_a_worker_is_alive_only_while_that_same_claude_process_runs(self):
+        worker = f"40@{self.STARTED}"
+        self.assertTrue(queue.is_alive(worker, self.table({40: (30, self.STARTED, "claude")})))
+        self.assertFalse(queue.is_alive(worker, self.table({40: (30, "Fri Dec 11 09:00:00 2026", "claude")})))
+        self.assertFalse(queue.is_alive(worker, self.table({40: (30, self.STARTED, "/bin/zsh")})))
+        self.assertFalse(queue.is_alive(worker, self.table({})))
+        self.assertFalse(queue.is_alive(None, self.table({})))
+
+    def test_a_real_process_reads_back_as_itself(self):
+        found = queue.process(os.getpid())
+        self.assertEqual(found[0], os.getppid())
+        self.assertRegex(found[1], r"^\w{3} \w{3} +\d+ \d\d:\d\d:\d\d \d{4}$")
 
 
 class SessionStart(unittest.TestCase):

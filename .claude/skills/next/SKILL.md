@@ -53,22 +53,30 @@ something only the user can settle.
    one self-contained question naming the item, 2-4 options with the
    recommended one first, and in `why` what you found (file:line, the
    evidence, the check's result). To ask for landing: "Land #<id> <title>?"
-   with "Land it (Recommended)", "Keep it for a look", "Drop it".
+   with "Land it (Recommended)", "Keep it for a look", "Drop it (discards
+   <n> commits and <m> files in <worktree>)".
 3. `ExitWorktree` with `keep`, then step 1.
 
 ## 5. Land
 
-The `task` skill's evidence passes for a score under 70, or the item's
-answers say "Land it": the `commit` skill (commit, `scripts/land.py`). Then:
+When every line of the `task` skill's evidence (§4) holds, land with the
+`commit` skill (commit, `scripts/land.py`). A "Land it" answer settles only
+the score-70 and spec-build question: the check, `verify` and
+`convention-reviewer` lines still hold, and one that fails is parked again.
+Then:
 
-1. `python3 scripts/work_queue.py done <id> <landed sha>`.
+1. `python3 scripts/work_queue.py done <id> <landed sha>`. If it refuses (the
+   user released the item meanwhile), say so in the tab with its message and
+   go on: the work is landed either way.
 2. Remove the worktree. Made in step 2 by name: `ExitWorktree` with `remove`
    (the `commit` skill's answer to its "unmerged commits" refusal applies).
-   Entered by `path`: `ExitWorktree` with `keep`; then, from the main checkout,
-   once `git -C <path> rev-parse HEAD` equals `origin/main` and
-   `git -C <path> status --short` is empty: `python3
-   scripts/worktree_postgres.py stop <path>`, `git worktree remove <path>`,
-   `git branch -D <its branch>`.
+   Entered by `path` (`ExitWorktree` won't remove those): note its branch
+   (`git -C <path> branch --show-current`), `ExitWorktree` with `keep`, then
+   from the main checkout `git fetch origin main`, and only if `git -C <path>
+   merge-base --is-ancestor HEAD origin/main` succeeds and `git -C <path>
+   status --short` is empty: `python3 scripts/worktree_postgres.py stop
+   <path>`, `git worktree remove <path>`, `git branch -d <branch>` (never
+   `-D`). Otherwise keep it and say why in the tab.
 3. Follow CI in the background (`commit` skill, step 5) and go to step 1
    without waiting for it. A revert it reports is a new item for intake, not
    for you.

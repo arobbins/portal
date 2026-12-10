@@ -26,9 +26,11 @@ class Workers(unittest.TestCase):
         executable(self.repos.root / "bin" / "rex", f'#!/usr/bin/env bash\necho "$*" >> "{self.rex_args}"\n')
         self.running(0)
 
-    def running(self, count):
-        pids = "".join(f"echo {4000 + n}\n" for n in range(count))
-        executable(self.repos.root / "bin" / "pgrep", f"#!/usr/bin/env bash\n{pids}")
+    def running(self, count, wrappers=0):
+        lines = ["claude --permission-mode auto /next"] * count
+        lines += ["/bin/zsh -lc claude --permission-mode auto /next"] * wrappers
+        lines += ["claude", "vim notes.md"]
+        executable(self.repos.root / "bin" / "ps", "#!/usr/bin/env bash\n" + "".join(f"echo '{line}'\n" for line in lines))
 
     def workers(self, *args, checkout=None):
         checkout = checkout or self.main
@@ -54,7 +56,7 @@ class Workers(unittest.TestCase):
         self.assertIn(f"--cwd {self.main.resolve()} ", self.rex_args.read_text())
 
     def test_workers_already_running_count_toward_the_number(self):
-        self.running(1)
+        self.running(1, wrappers=1)
         result = self.workers("2")
         self.assertEqual(len(self.rex_args.read_text().splitlines()), 1)
         self.assertIn("Started 1 worker (1 already running)", result.stdout)
