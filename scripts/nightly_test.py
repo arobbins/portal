@@ -68,6 +68,16 @@ class Nightly(unittest.TestCase):
         self.run_nightly()
         self.assertEqual(self.log().count("Every mutant was caught."), 2)
 
+    def test_a_mutants_worktree_left_by_a_killed_run_is_replaced(self):
+        leftover = self.main / ".claude" / "worktrees" / f"nightly-mutants-{self.day}"
+        git(self.main, "worktree", "add", "-q", "--detach", str(leftover), "origin/main")
+        write(leftover / "half-done.txt", "x\n")
+
+        self.run_nightly()
+
+        self.assertIn("Every mutant was caught.", self.log())
+        self.assertFalse(leftover.exists())
+
     def test_missed_mutants_are_reported_and_run_again_next_night(self):
         self.run_nightly(MUTANTS_EXIT="1")
         self.assertIn("Mutants missed or the run failed", self.log())

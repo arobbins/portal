@@ -2,6 +2,7 @@
 import fcntl
 import hashlib
 import os
+import secrets
 import shutil
 import signal
 import socket
@@ -109,11 +110,13 @@ def owner_sql(url):
     parts = urlsplit(url)
     role = unquote(parts.username or "postgres")
     password = unquote(parts.password or "")
+    if not password:
+        raise RuntimeError("the dev DATABASE_URL has no password, and the worktree's server only lets a role in "
+                           "with one")
     database = unquote(parts.path.lstrip("/")) or role
-    create_role = f"CREATE ROLE {sql_identifier(role)} LOGIN NOSUPERUSER NOCREATEROLE CREATEDB"
-    if password:
-        create_role += f" PASSWORD {sql_literal(password)}"
-    return f"{create_role};\nCREATE DATABASE {sql_identifier(database)} OWNER {sql_identifier(role)};\n"
+    return (f"CREATE ROLE {sql_identifier(role)} LOGIN NOSUPERUSER NOCREATEROLE CREATEDB "
+            f"PASSWORD {sql_literal(password)};\n"
+            f"CREATE DATABASE {sql_identifier(database)} OWNER {sql_identifier(role)};\n")
 
 
 def running(bins, data):
@@ -127,27 +130,35 @@ def start(bins, data, log):
         raise RuntimeError(f"pg_ctl start failed (log: {log}): {result.stderr.strip() or result.stdout.strip()}")
 
 
-def create(bins, data, log, name, url):
+def create(bins, data, log, name, url, choose):
+    sql = owner_sql(url)
     if data.exists():
         stop_data(data)
         shutil.rmtree(data)
     data.parent.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
-        [str(bins / "initdb"), "-D", str(data), "-U", "postgres", "--auth=trust", "-E", "UTF8", "--locale=C",
-         "--no-instructions"],
-        capture_output=True, text=True,
-    )
+    superuser = secrets.token_urlsafe(24)
+    password_file = data.parent / "postgres.password"
+    password_file.write_text(superuser)
+    password_file.chmod(0o600)
+    try:
+        result = subprocess.run(
+            [str(bins / "initdb"), "-D", str(data), "-U", "postgres", "--auth=scram-sha-256",
+             f"--pwfile={password_file}", "-E", "UTF8", "--locale=C", "--no-instructions"],
+            capture_output=True, text=True,
+        )
+    finally:
+        password_file.unlink(missing_ok=True)
     if result.returncode != 0:
         raise RuntimeError(f"initdb failed: {result.stderr.strip()}")
     with open(data / "postgresql.conf", "a") as conf:
         conf.write(f"\ninclude_if_exists = '{CONF}'\n")
-    port = choose_port(name)
+    port = choose(name)
     configure(data, port)
     start(bins, data, log)
     result = subprocess.run(
-        [str(bins / "psql"), "-h", "localhost", "-p", str(port), "-U", "postgres", "-d", "postgres", "-q",
+        [str(bins / "psql"), "-h", "localhost", "-p", str(port), "-U", "postgres", "-d", "postgres", "-q", "-w",
          "-v", "ON_ERROR_STOP=1"],
-        input=owner_sql(url), capture_output=True, text=True,
+        input=sql, capture_output=True, text=True, env={**os.environ, "PGPASSWORD": superuser},
     )
     if result.returncode != 0:
         raise RuntimeError(f"creating the role and database failed: {result.stderr.strip()}")
@@ -155,7 +166,7 @@ def create(bins, data, log, name, url):
     return port
 
 
-def ensure(root, bins=None):
+def ensure(root, bins=None, choose=choose_port):
     bins = bins or bin_dir()
     url = dev_url(root)
     if bins is None or url is None:
@@ -166,13 +177,13 @@ def ensure(root, bins=None):
     with open(root / "target" / "postgres.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not (data / READY).exists():
-            port = create(bins, data, log, slug(root), url)
+            port = create(bins, data, log, slug(root), url, choose)
         elif running(bins, data):
             port = configured_port(data)
         else:
             port = configured_port(data)
             if port is None or not free(port):
-                port = choose_port(slug(root))
+                port = choose(slug(root))
                 configure(data, port)
             start(bins, data, log)
     return server_url(url, port)

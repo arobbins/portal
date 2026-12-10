@@ -20,6 +20,7 @@ SKIP = ["true"]
 BUILD = changed_specs.CORE + changed_specs.BUILD + changed_specs.EVERY_STEP + ("deny.toml", ".claude/state-machines.md")
 DOCS = ("docs/", "README")
 NAMED = 5
+NIGHTLY = "nightly-"
 MIGRATE = ["sqlx", "migrate", "run"]
 WAIT = 30 * 60
 
@@ -214,6 +215,9 @@ def land(path, check=CHECK, light=LIGHT, lint=LINT, say=print, wait=WAIT, migrat
             say("Nothing to land: origin/main already has every commit on this branch.")
             return
         value, needed, reasons, paths = needed_level(root, common_dir, say)
+        if root.name.startswith(NIGHTLY) and value >= landings.LOW:
+            raise LandError(f"The nightly job lands only scores under {landings.LOW}; this is {value} "
+                            f"({named(reasons)}). Put it in the nightly report for the user instead. Nothing landed.")
         if skip:
             refuse_skip(root)
             check = light = SKIP

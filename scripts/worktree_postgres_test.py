@@ -1,5 +1,6 @@
 import os
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
@@ -8,6 +9,12 @@ import uuid
 from pathlib import Path
 
 import worktree_postgres as postgres
+
+
+def os_port(name):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 class Pure(unittest.TestCase):
@@ -66,25 +73,38 @@ class RealServer(unittest.TestCase):
         while postgres.postmasters(data) and time.monotonic() < deadline:
             time.sleep(0.1)
 
-    def psql(self, url, sql):
+    def ensure(self):
+        return postgres.ensure(self.root, choose=os_port)
+
+    def psql(self, url, sql, user="tester", password="secret"):
         port = url.split("localhost:")[1].split("/")[0]
         return subprocess.run(
-            [str(postgres.bin_dir() / "psql"), "-h", "localhost", "-p", port, "-U", "tester", "-d", "app_dev", "-Atc",
-             sql], capture_output=True, text=True, env=dict(os.environ, PGPASSWORD="secret"))
+            [str(postgres.bin_dir() / "psql"), "-h", "localhost", "-p", port, "-U", user, "-d", "app_dev", "-w",
+             "-Atc", sql], capture_output=True, text=True, env=dict(os.environ, PGPASSWORD=password))
 
     def test_a_worktree_gets_its_own_server_once_and_reuses_it(self):
-        url = postgres.ensure(self.root)
+        url = self.ensure()
         self.assertRegex(url, r"^postgres://tester:secret@localhost:\d+/app_dev$")
         role = self.psql(url, "SELECT rolsuper, rolcreatedb FROM pg_roles WHERE rolname = current_user")
         self.assertEqual(role.stdout, "f|t\n", role.stderr)
         self.assertEqual(self.psql(url, "CREATE DATABASE scratch").returncode, 0)
-        self.assertEqual(postgres.ensure(self.root), url)
+        self.assertEqual(self.ensure(), url)
+
+    def test_only_the_role_with_its_password_can_connect(self):
+        url = self.ensure()
+        self.assertNotEqual(self.psql(url, "SELECT 1", user="postgres", password="").returncode, 0)
+        self.assertNotEqual(self.psql(url, "SELECT 1", password="wrong").returncode, 0)
+
+    def test_a_dev_url_without_a_password_is_refused(self):
+        (self.root / ".env").write_text("DATABASE_URL=postgres://tester@localhost/app_dev\n")
+        with self.assertRaisesRegex(RuntimeError, "no password"):
+            self.ensure()
 
     def test_a_stopped_server_starts_again_on_the_same_port(self):
-        url = postgres.ensure(self.root)
+        url = self.ensure()
         self.stop()
         self.assertNotEqual(self.psql(url, "SELECT 1").returncode, 0)
-        self.assertEqual(postgres.ensure(self.root), url)
+        self.assertEqual(self.ensure(), url)
         self.assertEqual(self.psql(url, "SELECT 1").stdout, "1\n")
 
 

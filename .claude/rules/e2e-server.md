@@ -30,6 +30,8 @@ Scratch databases are dropped automatically, in the background (log:
 `ExitWorktree` `remove`) drops that worktree's, and every main-checkout
 session start (`sweep-scratch-databases.sh`) drops those of worktrees removed any
 other way. Both go through `scripts/drop-scratch-databases-in-background.sh`.
+`worktree-removed.sh` also stops the worktree's own Postgres server
+(`worktrees.md`).
 By hand: `scripts/scratch-databases.sh [list|drop] [<worktree>]`; it never
 drops a live worktree's or the dev database, and reads the database list
 before the worktree list, so a worktree set up meanwhile keeps its own.

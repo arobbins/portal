@@ -417,6 +417,24 @@ class LintOnly(LandTest):
         row = landings.read(landings.ledger(self.common()))[-1]
         self.assertTrue(row["revert"])
 
+    def test_the_nightly_job_lands_nothing_scored_40_or_more(self):
+        nightly = self.repos.worktree("nightly-2026-12-10")
+        write(nightly / "scripts" / "tool.py", "changed\n")
+        self.checked(nightly, "full")
+        commit(nightly, "Change a script")
+
+        with self.assertRaisesRegex(land.LandError, "nightly job lands only scores under 40.*scripts/tool.py"):
+            land.land(nightly, check=PASS, light=PASS, say=self.said.append, migrate=MIGRATE)
+
+    def test_the_nightly_job_lands_a_small_fix(self):
+        nightly = self.repos.worktree("nightly-2026-12-10")
+        write(nightly / "feature.txt", "fixed\n")
+        self.checked(nightly, "lint")
+        sha = commit(nightly, "Fix the feature")
+
+        land.land(nightly, check=PASS, light=PASS, say=self.said.append, migrate=MIGRATE)
+        self.assertEqual(self.repos.remote_main(), sha)
+
     def test_every_landing_is_logged(self):
         write(self.tree / "feature.txt", "done\n")
         sha = commit(self.tree, "Add the feature")

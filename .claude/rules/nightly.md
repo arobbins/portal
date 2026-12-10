@@ -23,6 +23,7 @@ paths:
      since the last clean run (`mutants.sha`); misses go to `<date>-mutants.log`.
   3. `claude -p --permission-mode auto --worktree nightly-<date>` runs the
      `nightly` skill: fixes scoring under 40 land on evidence, at most five;
-     the rest is reported (the user's decision, 2026-12-10).
+     the rest is reported (the user's decision, 2026-12-10). `land.py`
+     refuses anything scored 40 or more from a `nightly-*` worktree.
 - The main checkout's session start prints the newest report from the last
   two days (its `Summary:` line) so the session can offer to go through it.

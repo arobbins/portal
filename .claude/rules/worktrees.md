@@ -48,8 +48,10 @@ paths:
   points every test binary at `scripts/worktree_postgres.py`'s server,
   made on first use in `target/postgres` (about 1 s: the newest
   `/Library/PostgreSQL/N`, `--locale=C`, fsync off, a free port from 15433)
-  with `.env`'s role as a non-superuser that can create databases, like
-  CI's. A server that won't start fails the tests rather than share. The
+  with `.env`'s role and password as a non-superuser that can create
+  databases, like CI's. Every login needs a password (`postgres`'s is random
+  and thrown away). A server that won't start fails the tests rather than
+  share. The
   main checkout's tests, compile databases and e2e databases stay on the
   shared server. `worktree-removed.sh` stops it; a worktree removed any
   other way stops its own within a minute (Postgres shuts down when its

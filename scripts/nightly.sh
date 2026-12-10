@@ -25,6 +25,8 @@ mutants() {
     return
   fi
   tree=".claude/worktrees/nightly-mutants-$day"
+  git worktree remove --force "$tree" >/dev/null 2>&1
+  git worktree prune
   git worktree add --quiet --detach "$tree" "$head" >>"$log" 2>&1 || return
   (cd "$tree" && { scripts/worktree-setup.sh >/dev/null 2>&1; ./check.sh --part mutants; }) >"$out/$day-mutants.log" 2>&1
   status=$?
