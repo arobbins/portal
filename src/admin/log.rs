@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgConnection;
 
 use super::queries::{LogTarget, NewLogEntry, query_insert_admin_log};
@@ -70,13 +70,7 @@ pub async fn log_admin_action(
     let Some(kind) = action.event_kind() else {
         return Ok(());
     };
-    let (source, detail) = match admin {
-        Some(admin) => (
-            EventSource::admin(target.id),
-            json!({ "admin": admin.public_id }),
-        ),
-        None => (EventSource::console(target.id), json!({})),
-    };
+    let (source, detail) = event_source(admin, target);
     let event = NewAccountEvent {
         source: &source,
         kind,
@@ -84,6 +78,16 @@ pub async fn log_admin_action(
         ip,
     };
     query_insert_account_event(&event, &mut *tx).await
+}
+
+fn event_source(admin: Option<&User>, target: &User) -> (EventSource, Value) {
+    match admin {
+        Some(admin) => (
+            EventSource::admin(target.id),
+            json!({ "admin": admin.public_id }),
+        ),
+        None => (EventSource::console(target.id), json!({})),
+    }
 }
 
 pub async fn log_admin_action_about(

@@ -7,7 +7,7 @@ use topcoat::{
         error::{SeeOther, see_other},
         href, page, path_param, route,
     },
-    view::{View, ViewExt, view},
+    view::{View, ViewExt, component, view},
 };
 
 use crate::auth::actions::LinkPasswordProblem;
@@ -36,21 +36,7 @@ path_param!(token);
 )]
 pub async fn verify_email_page(cx: &Cx) -> Result<impl View> {
     if !link_is_valid(&env(cx), PURPOSE, token(cx)).await? {
-        return Ok(view! {
-            expired_link(
-                panel_text(
-                    "This confirmation link is invalid or has already been used. Links work once and expire after "
-                    (PURPOSE.lifetime_text())
-                    "."
-                )
-                panel_text(
-                    "To get a new one, "
-                    <a href=(href!(register_page).resolve(cx))>"register again"</a>
-                    " with the same email."
-                )
-            )
-        }
-        .boxed());
+        return Ok(view! { used_up_link() }.boxed());
     }
 
     keep_handoff_alive(&env(cx), link_handoff(cx).await?.as_ref()).await?;
@@ -70,6 +56,24 @@ pub async fn verify_email_page(cx: &Cx) -> Result<impl View> {
         </section>
     }
     .boxed())
+}
+
+#[component]
+async fn used_up_link(cx: &Cx) -> Result<impl View> {
+    Ok(view! {
+        expired_link(
+            panel_text(
+                "This confirmation link is invalid or has already been used. Links work once and expire after "
+                (PURPOSE.lifetime_text())
+                "."
+            )
+            panel_text(
+                "To get a new one, "
+                <a href=(href!(register_page).resolve(cx))>"register again"</a>
+                " with the same email."
+            )
+        )
+    })
 }
 
 async fn link_handoff(cx: &Cx) -> Result<Option<Handoff>> {

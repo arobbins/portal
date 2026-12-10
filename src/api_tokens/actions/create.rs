@@ -1,6 +1,6 @@
 use schemars::JsonSchema;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::account::tabs::AccountSection;
 use crate::action::{ActionProblem, ActionResult, Caller, Outcome, ProblemSpec, authorize, fail};
@@ -86,12 +86,7 @@ pub async fn create_api_token(
     let Some(public_id) = store_token(env, caller, input, name, &token, &mut tx).await? else {
         return fail(CreateTokenProblem::TooManyTokens);
     };
-    let detail = json!({
-        "token": public_id,
-        "name": name,
-        "scopes": [input.access.as_str()],
-        "audience": input.audience.as_str(),
-    });
+    let detail = created_detail(&public_id, name, input);
     record_event(
         env,
         &EventSource::of(caller),
@@ -104,6 +99,15 @@ pub async fn create_api_token(
     tx.commit().await?;
 
     Ok(Ok(token.raw))
+}
+
+fn created_detail(public_id: &str, name: &str, input: &CreateToken) -> Value {
+    json!({
+        "token": public_id,
+        "name": name,
+        "scopes": [input.access.as_str()],
+        "audience": input.audience.as_str(),
+    })
 }
 
 async fn check_request<'a>(

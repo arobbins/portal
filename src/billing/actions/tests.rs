@@ -1,4 +1,5 @@
 mod checkout;
+mod chosen_price;
 mod deletion;
 mod deletion_races;
 mod duplicates;
@@ -6,6 +7,7 @@ mod follow_ups;
 mod limits;
 mod not_configured;
 mod plans_and_portal;
+mod refunds;
 mod renewals;
 mod rereads;
 mod webhooks;
@@ -98,4 +100,11 @@ pub async fn activity_of(app: &App, user: &Arc<User>) -> Vec<String> {
         .into_iter()
         .map(|item| item.summary)
         .collect()
+}
+
+pub async fn queued(kind: &str, db: &PgPool) -> Vec<Value> {
+    sqlx::query_scalar!("SELECT payload FROM jobs WHERE kind = $1", kind)
+        .fetch_all(db)
+        .await
+        .unwrap()
 }

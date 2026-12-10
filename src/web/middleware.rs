@@ -99,6 +99,22 @@ fn lazy_features(user: Option<&Arc<User>>, app: &App) -> LazyFeatures {
     })
 }
 
+fn global_state(
+    app: &App,
+    current_user: Option<Arc<User>>,
+    theme: Theme,
+    response_cookies: Arc<std::sync::Mutex<Vec<String>>>,
+) -> GlobalState {
+    GlobalState {
+        year: app.clock.now().year(),
+        features: Arc::new(lazy_features(current_user.as_ref(), app)),
+        current_user,
+        theme,
+        response_cookies,
+        toast_open: Arc::default(),
+    }
+}
+
 pub async fn inject_globals(
     State(app): State<App>,
     session: Session,
@@ -113,19 +129,12 @@ pub async fn inject_globals(
         }
     };
 
-    let features = Arc::new(lazy_features(current_user.as_ref(), &app));
     let theme = Theme::from_headers(req.headers());
     let is_signed_in = current_user.is_some();
 
-    let response_cookies = std::sync::Arc::default();
-    req.extensions_mut().insert(GlobalState {
-        year: app.clock.now().year(),
-        current_user,
-        features,
-        theme,
-        response_cookies: std::sync::Arc::clone(&response_cookies),
-        toast_open: std::sync::Arc::default(),
-    });
+    let response_cookies = Arc::default();
+    let state = global_state(&app, current_user, theme, Arc::clone(&response_cookies));
+    req.extensions_mut().insert(state);
 
     let mut response = next.run(req).await;
     append_cookies(&mut response, &response_cookies);

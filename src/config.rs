@@ -95,6 +95,12 @@ fn parse_bind_address(reader: &mut Reader<'_>) -> String {
     format!("{host}:{port}")
 }
 
+fn parse_job_workers(reader: &mut Reader<'_>) -> usize {
+    reader
+        .parse_optional("JOB_WORKERS", "a whole number")
+        .unwrap_or(DEFAULT_JOB_WORKERS)
+}
+
 #[cfg(test)]
 pub const TEST_APP_SECRET: &str = "test-app-secret-that-is-long-enough-0123456789";
 
@@ -124,10 +130,7 @@ impl Config {
     }
 
     pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, Vec<String>> {
-        let mut reader = Reader {
-            get: &get,
-            problems: Vec::new(),
-        };
+        let mut reader = Reader::new(&get);
         let base = parse_app_base_url(&mut reader);
         check_log_format(&mut reader);
         let site = SiteAddress::of(base.as_ref());
@@ -139,9 +142,7 @@ impl Config {
             mailer: parse_mailer(&mut reader),
             rate_limit_mode: parse_rate_limit_mode(&mut reader),
             trusted_proxy_hops: reader.parse_optional("TRUSTED_PROXY_HOPS", "a whole number"),
-            job_workers: reader
-                .parse_optional("JOB_WORKERS", "a whole number")
-                .unwrap_or(DEFAULT_JOB_WORKERS),
+            job_workers: parse_job_workers(&mut reader),
             database_connections: parse_database_connections(&mut reader),
             support_url: reader.optional_url("SUPPORT_URL"),
             status_url: reader.optional_url("STATUS_URL"),

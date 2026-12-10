@@ -32,6 +32,8 @@ const ADD_MODAL: &str = "add-passkey";
 const RENAME_MODAL: &str = "rename-passkey";
 const REMOVE_MODAL: &str = "remove-passkey";
 pub const ADD_ERROR_ID: &str = "add-passkey-error";
+const ONLY_PASSKEY: &str =
+    "This is your only passkey. You'll still be able to sign in with your password.";
 
 #[component]
 pub async fn passkeys_card(cx: &Cx) -> Result<impl View> {
@@ -202,9 +204,7 @@ async fn passkey_dialogs(cx: &Cx, row: &PasskeyRow, only_one: bool) -> Result<im
                     "? You won't be able to sign in with it anymore."
                 </p>
                 if only_one {
-                    <p>
-                        "This is your only passkey. You'll still be able to sign in with your password."
-                    </p>
+                    <p>(ONLY_PASSKEY)</p>
                 }
                 reauth_field(id: &password_field)
                 form_actions(

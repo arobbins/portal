@@ -14,6 +14,7 @@ use topcoat::{
 
 use super::link_sent::{link_sent_notice, remember_link_sent_to, take_link_sent_to};
 use super::login::login_page;
+use super::register_fields::{honeypot_field, register_consent};
 use super::switch_link::switch_link;
 use crate::action::{ActionProblem, page_status};
 use crate::auth::actions::{EMAIL_FIELD, Register, RegisterProblem, register};
@@ -27,7 +28,6 @@ use crate::components::form::{
 use crate::components::panel::{panel, panel_header};
 use crate::flash::{Flash, set_flash, take_flash};
 use crate::site::page_title;
-use crate::terms::pages::terms_pages::{privacy_page, terms_page};
 use crate::user::name::NAME_FIELD;
 use crate::web::{env, redisplay, session};
 
@@ -112,13 +112,9 @@ pub async fn register_page(cx: &Cx) -> Result<impl View> {
 
 #[route(POST "/register")]
 pub async fn register_submit(cx: &Cx, Form(form): Form<RegisterForm>) -> Result<SeeOther> {
-    let sent = see_other(href!(register_page).resolve(cx));
     if !form.website.is_empty() {
         tracing::info!("registration ignored: honeypot field was filled");
-        let session = session(cx)?;
-        set_flash(&session, Flash::RegistrationSent).await?;
-        remember_link_sent_to(&session, &form.email).await?;
-        return Ok(sent);
+        return show_link_sent(cx, &form.email).await;
     }
 
     let input = Register {
@@ -131,12 +127,7 @@ pub async fn register_submit(cx: &Cx, Form(form): Form<RegisterForm>) -> Result<
     let handoff = Handoff::chosen(input.price.as_deref(), input.authorize.as_deref());
     keep_handoff_alive(&env(cx), handoff.as_ref()).await?;
     match register(&env(cx), &input).await? {
-        Ok(()) => {
-            let session = session(cx)?;
-            set_flash(&session, Flash::RegistrationSent).await?;
-            remember_link_sent_to(&session, &input.email).await?;
-            Ok(sent)
-        }
+        Ok(()) => show_link_sent(cx, &input.email).await,
         Err(problem) => Err(redisplay(
             href!(register_page).resolve(cx),
             RegisterFailed {
@@ -149,20 +140,11 @@ pub async fn register_submit(cx: &Cx, Form(form): Form<RegisterForm>) -> Result<
     }
 }
 
-#[component]
-async fn honeypot_field(cx: &Cx) -> Result<impl View> {
-    Ok(view! {
-        <div class="u-visually-hidden" aria-hidden="true">
-            <label for="website">"Website"</label>
-            <input
-                type="text"
-                id="website"
-                name="website"
-                tabindex="-1"
-                autocomplete="off"
-            >
-        </div>
-    })
+async fn show_link_sent(cx: &Cx, email: &str) -> Result<SeeOther> {
+    let session = session(cx)?;
+    set_flash(&session, Flash::RegistrationSent).await?;
+    remember_link_sent_to(&session, email).await?;
+    Ok(see_other(href!(register_page).resolve(cx)))
 }
 
 #[component]
@@ -210,16 +192,7 @@ async fn register_form(
             if let Some(handoff) = handoff {
                 <input type="hidden" name=(handoff.param()) value=(handoff.value())>
             }
-            <p class="p-auth__newsletters">
-                "We'll send you our newsletter and product updates. You can turn them off any time in Settings."
-            </p>
-            <p class="p-auth__terms">
-                "By registering, you agree to the "
-                <a href=(href!(terms_page))>"Terms"</a>
-                " and "
-                <a href=(href!(privacy_page))>"Privacy policy"</a>
-                "."
-            </p>
+            register_consent()
             if let Some(problem) = problem {
                 form_error((problem.message()))
             }

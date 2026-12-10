@@ -1,3 +1,4 @@
+mod error;
 mod signature;
 
 use std::collections::HashMap;
@@ -7,6 +8,7 @@ use std::time::{Duration, Instant};
 use reqwest::{Method, StatusCode};
 use serde_json::Value;
 
+pub use error::StripeError;
 #[cfg(test)]
 pub use signature::sign;
 pub use signature::verify_signature;
@@ -15,55 +17,6 @@ const STRIPE_TIMEOUT: Duration = Duration::from_secs(10);
 const CACHE_FOR: Duration = Duration::from_secs(60);
 pub const DEFAULT_API_BASE: &str = "https://api.stripe.com";
 pub const API_VERSION: &str = "2025-03-31.basil";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum StripeError {
-    Unreachable(String),
-    Rejected {
-        status: u16,
-        code: Option<String>,
-        message: String,
-    },
-}
-
-impl StripeError {
-    pub fn is_not_found(&self) -> bool {
-        matches!(self, Self::Rejected { status: 404, .. })
-    }
-
-    pub fn is_already_cancelled(&self) -> bool {
-        match self {
-            Self::Rejected {
-                status: 400,
-                code,
-                message,
-            } => {
-                code.as_deref() == Some("resource_missing")
-                    || message.to_lowercase().contains("canceled subscription")
-            }
-            _ => false,
-        }
-    }
-
-    pub fn has_code(&self, wanted: &str) -> bool {
-        matches!(self, Self::Rejected { code: Some(code), .. } if code == wanted)
-    }
-}
-
-impl std::fmt::Display for StripeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unreachable(reason) => write!(f, "Stripe can't be reached: {reason}"),
-            Self::Rejected {
-                status, message, ..
-            } => {
-                write!(f, "Stripe refused the request ({status}): {message}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for StripeError {}
 
 type Cache = Arc<Mutex<HashMap<String, (Instant, Value)>>>;
 

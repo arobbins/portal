@@ -5,7 +5,14 @@ pub(super) struct Reader<'a> {
     pub(super) problems: Vec<String>,
 }
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    pub(super) fn new(get: &'a dyn Fn(&str) -> Option<String>) -> Self {
+        Self {
+            get,
+            problems: Vec::new(),
+        }
+    }
+
     pub(super) fn optional(&self, key: &str) -> Option<String> {
         (self.get)(key)
     }

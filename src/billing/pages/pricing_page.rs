@@ -46,12 +46,7 @@ pub async fn pricing_page(cx: &Cx) -> Result<impl View> {
         Ok(list) => (list.data, false),
         Err(_) => (Vec::new(), true),
     };
-    let caller = browser_caller(cx);
-    let signed_out = caller.is_none();
-    let billing = match caller {
-        Some(caller) => get_billing(&env, &caller).await?.ok(),
-        None => None,
-    };
+    let (signed_out, billing) = viewer_billing(cx).await?;
     let problem = take_billing_problem(cx).await?;
     let error = problem
         .map(|spec| spec.message)
@@ -103,6 +98,13 @@ pub async fn pricing_page(cx: &Cx) -> Result<impl View> {
             }
         </section>
     })
+}
+
+async fn viewer_billing(cx: &Cx) -> Result<(bool, Option<Billing>)> {
+    let Some(caller) = browser_caller(cx) else {
+        return Ok((true, None));
+    };
+    Ok((false, get_billing(&env(cx), &caller).await?.ok()))
 }
 
 #[component]

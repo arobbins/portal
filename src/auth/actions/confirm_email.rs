@@ -84,17 +84,26 @@ pub async fn confirm_email_change(
         Some(device) => end_other_devices(link.user_id, device, &mut *tx).await?,
         None => end_every_device(link.user_id, &mut *tx).await?,
     };
+    announce_email_change(env, &link, &old_email, &mut tx).await?;
+    tx.commit().await?;
 
-    let notice = SendEmail(email_changed_email(&old_email, &link.new_email));
+    Ok(Ok(user))
+}
+
+async fn announce_email_change(
+    env: &Env<'_>,
+    link: &PendingEmailChange,
+    old_email: &str,
+    tx: &mut PgConnection,
+) -> topcoat::Result<()> {
+    let notice = SendEmail(email_changed_email(old_email, &link.new_email));
     enqueue(&notice, &mut *tx).await?;
     let source = EventSource::email_link(link.user_id);
     let kind = AccountEventKind::EmailChanged;
     record_event(env, &source, kind, json!({}), &mut *tx).await?;
-    crate::billing::follow_email_change(link.user_id, &mut tx).await?;
-    crate::deliverability::follow_email_change(env, link.user_id, &mut tx).await?;
-    tx.commit().await?;
-
-    Ok(Ok(user))
+    crate::billing::follow_email_change(link.user_id, &mut *tx).await?;
+    crate::deliverability::follow_email_change(env, link.user_id, &mut *tx).await?;
+    Ok(())
 }
 
 async fn switch_email(

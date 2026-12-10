@@ -37,15 +37,10 @@ path_param!(token);
 )]
 pub async fn choose_password_page(cx: &Cx) -> Result<impl View> {
     if try_context::<CodeUsedUpLink>(cx).is_some() {
-        let message = LinkPasswordProblem::WrongCode.message();
-        return Ok(view! { used_up_link(message: &message) }.boxed());
+        return Ok(view! { used_up_link(after_wrong_code: true) }.boxed());
     }
     let LinkState::Valid { asks_code } = link_state(&env(cx), PURPOSE, token(cx)).await? else {
-        let expired = format!(
-            "This reset link is invalid or has already been used. Links work once and expire after {}.",
-            PURPOSE.lifetime_text()
-        );
-        return Ok(view! { used_up_link(message: &expired) }.boxed());
+        return Ok(view! { used_up_link(after_wrong_code: false) }.boxed());
     };
 
     let problem = failure::<LinkPasswordProblem>(cx);
@@ -74,10 +69,19 @@ pub async fn choose_password_page(cx: &Cx) -> Result<impl View> {
 }
 
 #[component]
-async fn used_up_link(cx: &Cx, message: &str) -> Result<impl View> {
+async fn used_up_link(cx: &Cx, after_wrong_code: bool) -> Result<impl View> {
+    let message = if after_wrong_code {
+        LinkPasswordProblem::WrongCode.message().to_string()
+    } else {
+        format!(
+            "This reset link is invalid or has already been used. Links work once and expire after {}.",
+            PURPOSE.lifetime_text()
+        )
+    };
+
     Ok(view! {
         expired_link(
-            panel_text((message))
+            panel_text((message.as_str()))
             panel_text(
                 <a href=(href!(reset_request_page).resolve(cx))>"Request a new link"</a>
             )

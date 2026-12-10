@@ -45,14 +45,6 @@ fn has_body(method: HttpMethod) -> bool {
 pub fn endpoint<A: ApiAction>() -> Endpoint {
     let body = has_body(A::METHOD);
     let public = A::PERMISSION.token_access() == TokenAccess::Public;
-    let mut errors = Vec::new();
-    if !public {
-        errors.push(ErrorDoc::of(ApiFailure::InsufficientScope));
-    }
-    if body {
-        errors.extend(BodyProblem::ALL.into_iter().map(ErrorDoc::of));
-    }
-    errors.extend(A::Problem::all().iter().copied().map(ErrorDoc::of));
 
     Endpoint {
         id: A::ID,
@@ -75,8 +67,20 @@ pub fn endpoint<A: ApiAction>() -> Endpoint {
             .flatten()
             .map(|input| to_value(&input)),
         example_response: to_value(&A::example_output()),
-        errors,
+        errors: errors_of::<A>(public, body),
     }
+}
+
+fn errors_of<A: ApiAction>(public: bool, body: bool) -> Vec<ErrorDoc> {
+    let mut errors = Vec::new();
+    if !public {
+        errors.push(ErrorDoc::of(ApiFailure::InsufficientScope));
+    }
+    if body {
+        errors.extend(BodyProblem::ALL.into_iter().map(ErrorDoc::of));
+    }
+    errors.extend(A::Problem::all().iter().copied().map(ErrorDoc::of));
+    errors
 }
 
 pub(super) fn to_value<T: Serialize>(value: &T) -> Value {

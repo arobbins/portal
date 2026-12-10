@@ -1,4 +1,5 @@
 use serde_json::json;
+use time::OffsetDateTime;
 use topcoat::router::StatusCode;
 
 use crate::deliverability::model::UndeliverableReason;
@@ -8,6 +9,7 @@ use crate::deliverability::queries::{
 };
 use crate::deliverability::report::{PostmarkReport, ReportKind, parse_report};
 use crate::env::Env;
+use crate::ids::UserId;
 use crate::user::events::{AccountEventKind, DeliveryEventKind, EventSource, record_event};
 use crate::user::queries::{query_get_user_by_email, query_lock_user};
 
@@ -73,14 +75,7 @@ async fn mark(
         return Ok(Handled::UnknownAddress);
     };
     query_lock_user(user.id, &mut *tx).await?;
-    let now = env.now();
-    let new_mark = NewMark {
-        user_id: user.id,
-        email: &report.email,
-        reason,
-        bounce_id: report.bounce_id,
-        reported_at: report.at.map_or(now, |at| at.min(now)),
-    };
+    let new_mark = mark_of(report, reason, user.id, env.now());
     let changed = query_mark_email_undeliverable(&new_mark, &mut *tx).await?;
     if !changed && reason == UndeliverableReason::HardBounce {
         query_update_email_mark_bounce(user.id, report.bounce_id, &mut *tx).await?;
@@ -96,6 +91,21 @@ async fn mark(
     } else {
         Handled::Unchanged
     })
+}
+
+fn mark_of(
+    report: &PostmarkReport,
+    reason: UndeliverableReason,
+    user_id: UserId,
+    now: OffsetDateTime,
+) -> NewMark<'_> {
+    NewMark {
+        user_id,
+        email: &report.email,
+        reason,
+        bounce_id: report.bounce_id,
+        reported_at: report.at.map_or(now, |at| at.min(now)),
+    }
 }
 
 fn event_for(reason: UndeliverableReason) -> AccountEventKind {

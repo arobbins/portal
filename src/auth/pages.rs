@@ -10,6 +10,7 @@ pub mod password_card;
 pub mod password_routes;
 pub mod reauth_field;
 pub mod register;
+mod register_fields;
 pub mod reset_password;
 pub mod reset_request;
 mod switch_link;

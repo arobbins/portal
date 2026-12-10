@@ -8,7 +8,7 @@ use topcoat::{
         href, page, route,
     },
     runtime::signal,
-    view::{View, attributes, view},
+    view::{View, attributes, component, view},
 };
 use tower_sessions::Session;
 
@@ -60,13 +60,7 @@ pub async fn passkey_setup_page(cx: &Cx) -> Result<impl View> {
     Ok(view! {
         <section class="l-contain">
             panel(
-                panel_header(
-                    heading: "Sign in faster next time",
-                    mark: Some(PanelMark::Icon(IconName::Passkey)),
-                    panel_text(
-                        "Save a passkey and sign in with your fingerprint, face or screen lock instead of typing your password. Passkeys can't be phished or reused on other sites."
-                    )
-                )
+                passkey_setup_header()
                 form(
                     variant: FormVariant::Panel,
                     attrs: attributes! {
@@ -111,6 +105,19 @@ pub async fn passkey_setup_page(cx: &Cx) -> Result<impl View> {
             )
             flash_toasts(toast: &toast, flashes: FLASHES)
         </section>
+    })
+}
+
+#[component]
+async fn passkey_setup_header(cx: &Cx) -> Result<impl View> {
+    Ok(view! {
+        panel_header(
+            heading: "Sign in faster next time",
+            mark: Some(PanelMark::Icon(IconName::Passkey)),
+            panel_text(
+                "Save a passkey and sign in with your fingerprint, face or screen lock instead of typing your password. Passkeys can't be phished or reused on other sites."
+            )
+        )
     })
 }
 

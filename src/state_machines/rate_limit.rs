@@ -55,17 +55,17 @@ pub const RATE_LIMIT: Machine<LockState, LockEvent> = Machine {
             &[E::WrongPassword, E::RightPassword],
         ),
         writer(
-            "src/rate_limit.rs:clear_failed_logins",
+            "src/rate_limit/sign_in.rs:clear_failed_logins",
             "query_delete_rate_limit_hits",
             &[E::RightPassword],
         ),
         writer(
-            "src/rate_limit.rs:clear_failed_logins",
+            "src/rate_limit/sign_in.rs:clear_failed_logins",
             "query_delete_newest_rate_limit_hit",
             &[E::RightPassword],
         ),
         writer(
-            "src/rate_limit.rs:clear_failed_second_factors",
+            "src/rate_limit/sign_in.rs:clear_failed_second_factors",
             "query_delete_rate_limit_hits",
             &[],
         ),

@@ -1,3 +1,4 @@
+use axum::http::HeaderMap;
 use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use serde::de::DeserializeOwned;
 use topcoat::{
@@ -48,17 +49,20 @@ impl ActionProblem for BodyProblem {
     }
 }
 
+fn is_json(headers: &HeaderMap) -> bool {
+    headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"))
+}
+
 pub async fn read_json<T: DeserializeOwned>(
     cx: &Cx,
     body: Body,
 ) -> Result<std::result::Result<T, ApiResponse>> {
     let headers = request::headers(cx);
-    let is_json = headers
-        .get(CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"));
-    if !is_json {
+    if !is_json(headers) {
         return Ok(Err(ApiProblem::of(BodyProblem::NotJson).response()));
     }
 

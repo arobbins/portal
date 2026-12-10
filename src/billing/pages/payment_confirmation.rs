@@ -64,6 +64,20 @@ impl Confirmation {
             toast,
         }
     }
+
+    pub fn of(
+        stage: Signal<String>,
+        waited: Signal<bool>,
+        arrival: Signal<Arrival>,
+        toast: Signal<String>,
+    ) -> Self {
+        Self {
+            stage,
+            waited,
+            arrival,
+            toast,
+        }
+    }
 }
 
 pub fn unlock_marker(feature: Feature) -> String {
@@ -76,6 +90,15 @@ fn unlocks_of(plan: &str) -> String {
         .copied()
         .map(unlock_marker)
         .collect()
+}
+
+fn arrival_text(billing: &Billing, zone: &Zone) -> (String, String, String) {
+    let heading = format!("You're on {}!", billing.plan_name);
+    let renews = billing
+        .renews_at
+        .map(|at| format!("Renews {}", zone.date(at)))
+        .unwrap_or_default();
+    (heading, renews, unlocks_of(&billing.plan))
 }
 
 #[component]
@@ -91,13 +114,8 @@ pub async fn plan_arrived(
         arrival,
         toast,
     } = confirmation;
-    let heading = format!("You're on {}!", billing.plan_name);
+    let (heading, renews, unlocks) = arrival_text(billing, zone);
     let message = format!("You're on {}", billing.plan_name);
-    let renews = billing
-        .renews_at
-        .map(|at| format!("Renews {}", zone.date(at)))
-        .unwrap_or_default();
-    let unlocks = unlocks_of(&billing.plan);
     let confirming = Stage::Confirming.name();
     let confirmed = Stage::Confirmed.name();
     let waiting = Stage::Waiting.name();

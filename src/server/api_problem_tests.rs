@@ -1,6 +1,5 @@
-use axum::Router;
 use axum::body::Body;
-use axum::http::{HeaderValue, Request, StatusCode};
+use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -11,9 +10,10 @@ use crate::api::action::ApiAction;
 use crate::profile::api::UpdateProfileAction;
 use crate::routes::MCP_PATH;
 
+mod failures;
+
 const MADE_UP_TOOL: &str = "summon_the_admin_secret_tool";
 const JSON: &str = "application/json";
-const SAME_REQUEST_ID: &str = "6d1f8c2e-8f1b-4c7a-9a3e-0b5d2c4e6f80";
 
 type Counted = (String, String, String, String, i64);
 
@@ -105,20 +105,9 @@ async fn bad_bodies_are_counted_without_a_field(db: PgPool) {
     assert_eq!(not_json.0, StatusCode::UNSUPPORTED_MEDIA_TYPE);
     assert_eq!(broken.0, StatusCode::BAD_REQUEST);
     assert_eq!(too_large.0, StatusCode::PAYLOAD_TOO_LARGE);
-    assert_eq!(
-        counted(&db).await,
-        [
-            signal(
-                UpdateProfileAction::ID,
-                "unsupported_media_type",
-                "",
-                &client,
-                1
-            ),
-            signal(UpdateProfileAction::ID, "invalid_json", "", &client, 1),
-            signal(UpdateProfileAction::ID, "body_too_large", "", &client, 1),
-        ]
-    );
+    let once = |code| signal(UpdateProfileAction::ID, code, "", &client, 1);
+    let expected = ["unsupported_media_type", "invalid_json", "body_too_large"].map(once);
+    assert_eq!(counted(&db).await, expected);
 }
 
 #[sqlx::test]
@@ -179,75 +168,4 @@ async fn mcp_problems_count_under_the_operation_id(db: PgPool) {
             .iter()
             .all(|row| !row.to_string().contains(MADE_UP_TOOL))
     );
-}
-
-#[sqlx::test]
-async fn a_server_error_is_counted_on_the_api_and_on_mcp(db: PgPool) {
-    let (api, api_client) = token(&db, "api-500@example.test", &["profile:write"], "api").await;
-    let (mcp_token, mcp_client) =
-        token(&db, "mcp-500@example.test", &["profile:write"], "mcp").await;
-    let app = test_app_with(db.clone());
-    sqlx::query("ALTER TABLE account_events RENAME TO account_events_gone")
-        .execute(&db)
-        .await
-        .unwrap();
-    let rename_tool = call_tool(Some(&mcp_token), "update_profile", json!({ "name": "B" }));
-
-    let over_api = send(&app, rename(Some(&api), "Renamed")).await;
-    let over_mcp = send(&app, rename_tool).await;
-
-    assert_eq!(over_api.0, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(over_api.2["code"], "internal_error");
-    assert_eq!(over_mcp.0, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(over_mcp.2["error"]["code"], -32603);
-    assert_eq!(
-        counted(&db).await,
-        [
-            signal(
-                UpdateProfileAction::ID,
-                "internal_error",
-                "",
-                &api_client,
-                1
-            ),
-            signal(
-                UpdateProfileAction::ID,
-                "internal_error",
-                "",
-                &mcp_client,
-                1
-            ),
-        ]
-    );
-}
-
-async fn both_answers(app: &Router, api: &str, mcp_token: &str) -> [(StatusCode, Value); 2] {
-    let mut tool = call_tool(
-        Some(mcp_token),
-        "update_profile",
-        json!({ "name": too_long() }),
-    );
-    tool.headers_mut()
-        .insert("x-request-id", HeaderValue::from_static(SAME_REQUEST_ID));
-    let over_api = send(app, rename(Some(api), &too_long())).await;
-    let over_mcp = send(app, tool).await;
-    [(over_api.0, over_api.2), (over_mcp.0, over_mcp.2)]
-}
-
-#[sqlx::test]
-async fn a_count_that_fails_leaves_the_response_as_it_was(db: PgPool) {
-    let (api, _) = token(&db, "api-fail@example.test", &["profile:write"], "api").await;
-    let (mcp_token, _) = token(&db, "mcp-fail@example.test", &["profile:write"], "mcp").await;
-    let app = test_app_with(db.clone());
-    let counted_answers = both_answers(&app, &api, &mcp_token).await;
-
-    sqlx::query("ALTER TABLE api_problem_counts RENAME TO api_problem_counts_gone")
-        .execute(&db)
-        .await
-        .unwrap();
-    let uncounted_answers = both_answers(&app, &api, &mcp_token).await;
-
-    assert_eq!(counted_answers, uncounted_answers);
-    assert_eq!(counted_answers[0].0, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(counted_answers[1].1["result"]["isError"], true);
 }

@@ -85,12 +85,7 @@ pub async fn set_password_from_link(
         return fail(LinkPasswordProblem::Password(problem));
     }
     let needs_code = asks_for_code(env, purpose, &holder).await?;
-    if needs_code
-        && !env
-            .limits()
-            .take_second_factor_attempt(&holder.email)
-            .await?
-    {
+    if !code_attempt_allowed(env, needs_code, &holder).await? {
         return fail(LinkPasswordProblem::TooManyCodeAttempts);
     }
 
@@ -103,6 +98,18 @@ pub async fn set_password_from_link(
             .await?;
     }
     Ok(outcome)
+}
+
+async fn code_attempt_allowed(
+    env: &Env<'_>,
+    needs_code: bool,
+    holder: &User,
+) -> Result<bool, sqlx::Error> {
+    Ok(!needs_code
+        || env
+            .limits()
+            .take_second_factor_attempt(&holder.email)
+            .await?)
 }
 
 async fn use_link(

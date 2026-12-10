@@ -91,12 +91,7 @@ async fn your_plan(
     let checks = signal(cx, || 0u32);
     let _ = checks.get();
     let zone = caller.user.zone();
-    let confirmation = Confirmation {
-        stage,
-        waited,
-        arrival,
-        toast,
-    };
+    let confirmation = Confirmation::of(stage, waited, arrival, toast);
 
     Ok(view! {
         if wait == PaymentWait::Arrived {

@@ -63,8 +63,14 @@ pub async fn export_data(
         file_name: file_name(env.now()),
         zip: archive(&datasets)?,
     };
+    log_and_tell(env, caller, datasets.len() + 1).await?;
+
+    Ok(Ok(export))
+}
+
+async fn log_and_tell(env: &Env<'_>, caller: &Caller, files: usize) -> topcoat::Result<()> {
     let mut tx = env.db().begin().await?;
-    let detail = json!({ "files": datasets.len() + 1 });
+    let detail = json!({ "files": files });
     let source = EventSource::of(caller);
     record_event(
         env,
@@ -80,8 +86,7 @@ pub async fn export_data(
     )
     .await?;
     tx.commit().await?;
-
-    Ok(Ok(export))
+    Ok(())
 }
 
 async fn check_request(
