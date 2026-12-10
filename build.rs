@@ -8,10 +8,13 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
-use lightningcss::bundler::{Bundler, FileProvider};
-use lightningcss::stylesheet::{MinifyOptions, ParserFlags, ParserOptions, PrinterOptions};
+use lightningcss::rules::CssRule;
+use lightningcss::stylesheet::{
+    MinifyOptions, ParserFlags, ParserOptions, PrinterOptions, StyleSheet,
+};
 use lightningcss::targets::{Browsers, Targets};
 
+const ENTRY: &str = "assets/css/app.css";
 const FONTS_DIR: &str = "assets/fonts";
 const TOKEN_SAMPLES: [(&str, &str); 4] = [
     ("color-", "background-color"),
@@ -31,15 +34,23 @@ fn main() {
         safari: Some((17 << 16) | (5 << 8)),
         ..Browsers::default()
     });
-    let fs = FileProvider::new();
+    let source = combined_css();
     let options = ParserOptions {
+        filename: ENTRY.to_string(),
         flags: ParserFlags::CUSTOM_MEDIA,
         ..ParserOptions::default()
     };
-    let mut bundler = Bundler::new(&fs, None, options);
-    let mut stylesheet = bundler
-        .bundle(Path::new("assets/css/app.css"))
-        .expect("failed to bundle css");
+    let mut stylesheet = StyleSheet::parse(&source, options)
+        .unwrap_or_else(|error| panic!("failed to parse css: {error}"));
+    assert!(
+        !stylesheet
+            .rules
+            .0
+            .iter()
+            .any(|rule| matches!(rule, CssRule::Import(_))),
+        "{ENTRY}: an @import is left after combining, so it wasn't on a line of its own: \
+         write each import as its own `@import \"file\";` line"
+    );
     stylesheet
         .minify(MinifyOptions {
             targets,
@@ -58,6 +69,48 @@ fn main() {
     std::fs::create_dir_all("assets/dist").expect("failed to create assets/dist");
     let css = with_font_versions(output.code) + &token_samples();
     std::fs::write("assets/dist/app.css", css).expect("failed to write bundle");
+}
+
+fn combined_css() -> String {
+    let entry = std::fs::read_to_string(ENTRY).expect("failed to read app.css");
+    let folder = Path::new(ENTRY).parent().expect("app.css is in a folder");
+    let mut css = String::new();
+    for line in entry.lines() {
+        if !line.trim_start().starts_with("@import") {
+            css.push_str(line);
+            css.push('\n');
+            continue;
+        }
+        let file = import_path(line).unwrap_or_else(|| {
+            panic!(
+                "{ENTRY}: build.rs combines only plain `@import \"file\";` lines, \
+                 so it can't handle `{line}` (media, layer or supports conditions, \
+                 url() or another form): import the file plainly instead"
+            )
+        });
+        css.push_str(&imported_css(&folder.join(file)));
+        css.push('\n');
+    }
+    css
+}
+
+fn import_path(line: &str) -> Option<&str> {
+    let quoted = line.trim().strip_prefix("@import")?.trim_start();
+    let file = quoted.strip_prefix('"')?.strip_suffix("\";")?;
+    (!file.is_empty() && !file.contains('"')).then_some(file)
+}
+
+fn imported_css(path: &Path) -> String {
+    println!("cargo:rerun-if-changed={}", path.display());
+    let css = std::fs::read_to_string(path)
+        .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display()));
+    assert!(
+        !css.contains("@import"),
+        "{}: build.rs combines only the imports in {ENTRY}, so an imported file \
+         can't import another: import it from {ENTRY} instead",
+        path.display()
+    );
+    css
 }
 
 fn token_samples() -> String {

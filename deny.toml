@@ -4,9 +4,7 @@ all-features = false
 [advisories]
 version = 2
 yanked = "deny"
-ignore = [
-    { id = "RUSTSEC-2026-0235", reason = "rkyv is a build-time dependency of lightningcss (build.rs) and never reads untrusted archives" },
-]
+ignore = []
 
 [licenses]
 version = 2
@@ -35,7 +33,6 @@ ignore = true
 [bans]
 multiple-versions = "deny"
 skip = [
-    "ahash@0.7.8",
     "argon2@0.5.3",
     "base64@0.21.7",
     "base64@0.22.1",
@@ -47,8 +44,6 @@ skip = [
     "digest@0.10.7",
     "getrandom@0.2.17",
     "getrandom@0.3.4",
-    "hashbrown@0.12.3",
-    "hashbrown@0.14.5",
     "hashbrown@0.16.1",
     "hmac@0.12.1",
     "matchit@0.8.4",

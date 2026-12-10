@@ -51,7 +51,7 @@ csv = "1"
 strum = { version = "0.28.0", features = ["derive"] }
 
 [build-dependencies]
-lightningcss = "1.0.0-alpha.71"
+lightningcss = { version = "1.0.0-alpha.71", default-features = false }
 
 [dev-dependencies]
 ring = "0.17"
