@@ -32,6 +32,7 @@ class ChangedFiles(unittest.TestCase):
 class Steps(unittest.TestCase):
     def test_browser_tests_and_docs_need_no_optional_step(self):
         self.assertEqual(changed_specs.steps(["e2e/tests/home.spec.ts", "specs/plans.md", "docs/x.md"]), set())
+        self.assertEqual(changed_specs.steps(["CLAUDE.md", "SECURITY.md", "LICENSE", "README.md"]), set())
 
     def test_rust_code_needs_the_rust_tests(self):
         self.assertEqual(changed_specs.steps(["src/auth/actions.rs"]), {"rust"})

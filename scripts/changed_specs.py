@@ -63,7 +63,8 @@ STEP_TRIGGERS = {
     "deps": ("Cargo.toml", "Cargo.lock", "deny.toml", ".cargo/"),
     "scripts": ("scripts/", ".claude/hooks/", ".claude/settings.json"),
 }
-NOT_RUST = ("e2e/", "specs/", "docs/", ".claude/", ".github/", "README", "scripts/")
+NOT_RUST = ("e2e/", "specs/", "docs/", ".claude/", ".github/", "README", "CLAUDE.md", "SECURITY.md", "LICENSE",
+            "scripts/")
 RUST_FILES = ("scripts/sqlx-prepare.sh", "scripts/test_runner.py", "scripts/coverage.py", "scripts/state_machine",
               "scripts/worktree-database.sh", "docs/mcp-clients/", ".claude/state-machines.md")
 EVERY_STEP = ("check.sh", "scripts/check-summary.sh", "scripts/changed_specs.py")
