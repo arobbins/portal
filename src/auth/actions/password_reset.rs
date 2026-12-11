@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{EMAIL_FIELD, invalid_email};
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
-use crate::auth::emails::password_reset_email;
 use crate::auth::links::{NewLink, email_user_link, send_verification_link};
 use crate::auth::token_purpose::TokenPurpose;
 use crate::email::parse_email;
@@ -72,7 +71,7 @@ impl Job for PasswordResetJob {
                     user_id: user.id,
                     purpose: TokenPurpose::PasswordReset,
                     payload: None,
-                    email: &|url| password_reset_email(&user.email, url),
+                    to: &user.email,
                 };
                 Ok(email_user_link(app, link).await?)
             }

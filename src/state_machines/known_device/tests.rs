@@ -189,7 +189,7 @@ impl Visitor {
     }
 
     async fn alerts(&self) -> usize {
-        subjects_to(&self.user.email, &self.app.db)
+        subjects_to(&self.user.email, &self.app)
             .await
             .iter()
             .filter(|subject| *subject == ALERT)

@@ -54,7 +54,7 @@ pub const EMAILED_LINK: Machine<LinkState, LinkEvent> = Machine {
     ],
 };
 
-const REPLACE: &str = "src/auth/links.rs:replace_user_token";
+const REPLACE: &str = "src/auth/links/send.rs:replace_token";
 const CONSUME: &str = "src/auth/actions/link_password.rs:consume_link";
 const SWITCH: &str = "src/auth/actions/confirm_email.rs:switch_email";
 const CONFIRM: &str = "src/auth/actions/confirm_email.rs:confirm_email_change";

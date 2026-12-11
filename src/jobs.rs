@@ -70,6 +70,21 @@ pub async fn enqueue<J: Job>(job: &J, db: impl PgExecutor<'_>) -> Result<(), sql
     queue::query_insert_job(J::KIND, &payload, J::MAX_ATTEMPTS, db).await
 }
 
+#[cfg(test)]
+pub async fn take_queued<J: Job>(db: &sqlx::PgPool) -> Vec<J> {
+    let payloads = sqlx::query_scalar!(
+        "DELETE FROM jobs WHERE kind = $1 RETURNING payload",
+        J::KIND
+    )
+    .fetch_all(db)
+    .await
+    .unwrap();
+    payloads
+        .into_iter()
+        .map(|payload| serde_json::from_value(payload).unwrap())
+        .collect()
+}
+
 type HandlerFuture<'a> = Pin<Box<dyn Future<Output = Result<(), JobError>> + Send + 'a>>;
 
 pub struct Handler {

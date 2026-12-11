@@ -106,7 +106,7 @@ pub async fn resend_verification(
         return fail(AdminUserProblem::TooManyEmails);
     }
 
-    queue_verification_link(env.app, user.id, &user.email, &mut tx).await?;
+    queue_verification_link(user.id, &user.email, &mut tx).await?;
     let action = AdminLogAction::VerificationResent;
     log_admin_action(Some(&caller.user), action, &user, env.ip, &mut tx).await?;
     tx.commit().await?;

@@ -6,7 +6,7 @@ use super::invalid_email;
 use crate::action::{
     ActionProblem, ActionResult, Caller, Outcome, ProblemSpec, TooManyAttempts, authorize, fail,
 };
-use crate::auth::emails::{email_change_email, email_in_use_email};
+use crate::auth::emails::email_in_use_email;
 use crate::auth::links::{NewLink, email_user_link};
 use crate::auth::reauth::{PasskeyProof, ReauthProblem, check_reauth};
 use crate::auth::token_purpose::TokenPurpose;
@@ -138,7 +138,7 @@ impl Job for EmailChangeJob {
             user_id: self.user_id,
             purpose: TokenPurpose::EmailChange,
             payload: Some(&self.new_email),
-            email: &|url| email_change_email(&self.new_email, url),
+            to: &self.new_email,
         };
         Ok(email_user_link(app, link).await?)
     }

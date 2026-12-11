@@ -123,3 +123,5 @@ and the Email change state machine (the captured behaviour).
 - 2026-12-02: change approved (R11, R12, S1–S4).
 - 2026-12-09: signing out other devices or an admin's sign-out now cancels a
   link already sent, not only a password change (R6).
+- 2026-12-11: (queue #11, a brief the user decided) the link is created when the email
+  is sent, not when the request is queued, so no queued job holds a working link (R5, R6).

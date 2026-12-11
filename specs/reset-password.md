@@ -107,3 +107,6 @@ refused and the link is not used up.
 - 2026-11-27: change approved.
 - 2026-12-11: from the 2026-12-10 security audit (queue #9, a brief the user decided): a
   reset offers to remove the account's passkeys, ticked by default (R6a; R8a keeps them).
+- 2026-12-11: (queue #11, a brief the user decided) the link is created when the email
+  is sent, not when the request is queued, so no queued job holds a working link; a
+  password change or a sign-out everywhere before it's sent means nothing is sent (R2, R3).

@@ -46,6 +46,7 @@ use tower_sessions::cookie::SameSite;
 use tower_sessions_sqlx_store::PostgresStore;
 
 use crate::auth::actions::{EmailChangeJob, PasswordResetJob, RegistrationJob};
+use crate::auth::links::SendLinkEmail;
 use crate::auth::session::session_expiry;
 use crate::billing::jobs::{CancelStripeSubscription, UpdateStripeCustomerEmail};
 use crate::config::{Config, database_url};
@@ -98,6 +99,7 @@ pub async fn work() {
 fn job_handlers() -> Vec<Handler> {
     vec![
         Handler::of::<SendEmail>(),
+        Handler::of::<SendLinkEmail>(),
         Handler::of::<PasswordResetJob>(),
         Handler::of::<RegistrationJob>(),
         Handler::of::<EmailChangeJob>(),

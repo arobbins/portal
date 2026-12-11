@@ -235,7 +235,7 @@ impl Recipient {
         assert!(requested.unwrap().is_ok());
         let worker = Worker::new(self.app.clone(), vec![Handler::of::<EmailChangeJob>()]);
         while worker.run_next().await.unwrap() {}
-        let Some(raw) = latest_link(TokenPurpose::EmailChange, &address, &self.app.db).await else {
+        let Some(raw) = latest_link(TokenPurpose::EmailChange, &address, &self.app).await else {
             return false;
         };
         let path = TokenPurpose::EmailChange.path(&raw);
@@ -276,10 +276,10 @@ impl Recipient {
     async fn alerted_on_new_sign_in(&mut self) -> bool {
         let ip = self.fresh_ip();
         let email = &self.user.email;
-        let before = alerts_to(email, &self.app.db).await;
+        let before = alerts_to(email, &self.app).await;
         let mut stranger = Browser::new(&self.app, &self.assets, ip);
         assert!(stranger.sign_in(email, TEST_PASSWORD).await);
-        alerts_to(email, &self.app.db).await > before
+        alerts_to(email, &self.app).await > before
     }
 
     fn fresh_ip(&mut self) -> [u8; 4] {
@@ -289,8 +289,8 @@ impl Recipient {
     }
 }
 
-async fn alerts_to(email: &str, db: &PgPool) -> usize {
-    subjects_to(email, db)
+async fn alerts_to(email: &str, app: &App) -> usize {
+    subjects_to(email, app)
         .await
         .iter()
         .filter(|subject| *subject == ALERT)

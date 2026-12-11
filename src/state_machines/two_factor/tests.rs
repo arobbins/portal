@@ -20,7 +20,7 @@ const OFF_EMAIL: &str = "Two-factor authentication is off";
 
 struct Person {
     browser: Browser,
-    db: PgPool,
+    app: App,
     email: String,
     user_id: UserId,
     shown: Vec<String>,
@@ -62,7 +62,7 @@ async fn run_cell(
     let user = active_user(&email, &app.db).await;
     let mut person = Person {
         browser: Browser::new(app, assets, [198, 51, 150, (row * 16 + column) as u8]),
-        db: app.db.clone(),
+        app: app.clone(),
         email,
         user_id: user.id,
         shown: Vec::new(),
@@ -81,7 +81,7 @@ async fn run_cell(
 
 impl Person {
     async fn step(&mut self, event: TwoFactorEvent) -> (TwoFactorState, bool, Vec<&'static str>) {
-        let emails_before = subjects_to(&self.email, &self.db).await.len();
+        let emails_before = subjects_to(&self.email, &self.app).await.len();
         self.shown.clear();
         let accepted = self.apply(event).await;
         let seen = self.look().await;
@@ -166,7 +166,7 @@ impl Person {
         emails_before: usize,
     ) -> Vec<&'static str> {
         let mut broken = Vec::new();
-        let subjects = subjects_to(&self.email, &self.db).await;
+        let subjects = subjects_to(&self.email, &self.app).await;
         let new_subjects = &subjects[emails_before.min(subjects.len())..];
         let wanted = match (event, accepted) {
             (E::TurnOn, true) => Some(ON_EMAIL),
@@ -195,7 +195,7 @@ impl Person {
             "SELECT code_hash FROM recovery_codes WHERE user_id = $1 AND used_at IS NULL",
             self.user_id.get()
         )
-        .fetch_all(&self.db)
+        .fetch_all(&self.app.db)
         .await
         .unwrap();
         let hashed: Vec<String> = self
@@ -216,7 +216,7 @@ impl Person {
             r#"SELECT (SELECT count(*) FROM user_two_factor WHERE user_id = $1) + (SELECT count(*) FROM recovery_codes WHERE user_id = $1) AS "count!""#,
             self.user_id.get()
         )
-        .fetch_one(&self.db)
+        .fetch_one(&self.app.db)
         .await
         .unwrap()
     }

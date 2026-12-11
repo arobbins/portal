@@ -290,7 +290,7 @@ impl Linked {
         Counts {
             connected: row.connected,
             disconnected: row.disconnected,
-            emails: subjects_to(&self.user.email, &self.app.db)
+            emails: subjects_to(&self.user.email, &self.app)
                 .await
                 .iter()
                 .filter(|subject| subject.ends_with("was connected to your account"))

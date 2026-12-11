@@ -26,10 +26,18 @@ paths:
 - **Emailed links** use the `user_tokens` table: one row per token with a
   `purpose`, only the SHA-256 hash stored, single use (consumed with
   `DELETE … RETURNING`), expiry per purpose. Send one with
-  `auth::links::email_user_link(app, NewLink { user_id, purpose, email: &|url| … })`:
-  it replaces the user's older links for that purpose and enqueues the
-  `SendEmail` job in the same transaction (the worker sends it, so no DB
-  connection is held across a network call). Postmark times out in 10 s. Add a
+  `auth::links::email_user_link(app, NewLink { user_id, purpose, payload, to })`:
+  it queues a `SendLinkEmail` job holding no token (user, purpose, payload,
+  address and the user's `session_version`). The worker creates the token
+  when it sends (`auth/links/send.rs`): it locks the user, skips a
+  disabled account, a status the purpose doesn't fit or a moved
+  `session_version`, replaces the older links for that purpose, commits,
+  then builds the email and sends it, so no raw token is ever stored and no
+  DB connection is held across the Postmark call (10 s timeout). A retry
+  creates a fresh link and the earlier one stops working; a link for an
+  account that no longer exists is skipped silently. Tests run the
+  queued link jobs with `auth::links::send_link_emails(app)`
+  (`latest_link`, `subjects_to` and `finish_registrations` call it). Add a
   `TokenPurpose` variant for new flows with its `path`,
   `lifetime` and `lifetime_text` (emails and pages quote it; a test checks
   each path is a real page). Link pages share `expired_link` (400) and the

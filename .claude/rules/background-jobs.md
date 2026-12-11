@@ -19,7 +19,9 @@ paths:
 - **Email is always a job** (`src/jobs.rs`): code never calls the mailer;
   it `enqueue`s `SendEmail(email)` (a `Job`, built with `EmailTemplate`) (inside the same transaction as the
   change it reports, where there is one) and a worker sends it with retries
-  and backoff. A failed send never fails the request.
+  and backoff. A failed send never fails the request. An email carrying an
+  emailed link is a `SendLinkEmail` instead, which creates the link at send
+  time, so no job ever holds a token (`emailed-links.md`).
 - **Failures**: `JobError::new` is retried with backoff up to
   `MAX_ATTEMPTS`; `JobError::permanent` (a payload that can't be read, a
   kind with no handler) fails the job at once. Return `permanent` when

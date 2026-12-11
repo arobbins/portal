@@ -113,7 +113,7 @@ impl Reader {
     }
 
     async fn confirm_email(&mut self) {
-        let raw = latest_link(TokenPurpose::EmailVerification, &self.email, &self.app.db)
+        let raw = latest_link(TokenPurpose::EmailVerification, &self.email, &self.app)
             .await
             .unwrap();
         let form = format!("password={TEST_PASSWORD}&confirm_password={TEST_PASSWORD}");

@@ -246,16 +246,17 @@ pub async fn reset_link(app: &App, email: &str) -> Option<String> {
         .ok()?;
     let worker = Worker::new(app.clone(), vec![Handler::of::<PasswordResetJob>()]);
     while worker.run_next().await.unwrap() {}
-    let raw = latest_link(TokenPurpose::PasswordReset, email, &app.db).await?;
+    let raw = latest_link(TokenPurpose::PasswordReset, email, app).await?;
     Some(TokenPurpose::PasswordReset.path(&raw))
 }
 
-pub async fn subjects_to(email: &str, db: &sqlx::PgPool) -> Vec<String> {
+pub async fn subjects_to(email: &str, app: &App) -> Vec<String> {
+    crate::auth::links::send_link_emails(app).await;
     sqlx::query_scalar!(
         r#"SELECT payload->>'subject' AS "subject!" FROM jobs WHERE kind = 'send_email' AND payload->>'to' = $1 ORDER BY id"#,
         email
     )
-    .fetch_all(db)
+    .fetch_all(&app.db)
     .await
     .unwrap()
 }
@@ -263,14 +264,15 @@ pub async fn subjects_to(email: &str, db: &sqlx::PgPool) -> Vec<String> {
 pub async fn latest_link(
     purpose: crate::auth::token_purpose::TokenPurpose,
     to: &str,
-    db: &sqlx::PgPool,
+    app: &App,
 ) -> Option<String> {
     let prefix = purpose.path("");
+    crate::auth::links::send_link_emails(app).await;
     let bodies = sqlx::query_scalar!(
         "SELECT payload->>'text' FROM jobs WHERE kind = 'send_email' AND payload->>'to' = $1 ORDER BY id DESC",
         to,
     )
-    .fetch_all(db)
+    .fetch_all(&app.db)
     .await
     .unwrap();
     bodies.into_iter().flatten().find_map(|body| {

@@ -31,7 +31,7 @@ impl Walker<TwoFactorState, TwoFactorEvent> for TwoFactorWalker<'_> {
         let ip = (0x0a00_0000 + u32::try_from(walk).unwrap()).to_be_bytes();
         let mut person = Person {
             browser: Browser::new(self.app, &self.assets, ip),
-            db: self.app.db.clone(),
+            app: self.app.clone(),
             email,
             user_id: user.id,
             shown: Vec::new(),

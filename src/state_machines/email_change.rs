@@ -71,7 +71,7 @@ pub const EMAIL_CHANGE: Machine<ChangeState, ChangeEvent> = Machine {
 
 const SWITCH: &str = "src/auth/actions/confirm_email.rs:switch_email";
 const CONFIRM: &str = "src/auth/actions/confirm_email.rs:confirm_email_change";
-const REPLACE: &str = "src/auth/links.rs:replace_user_token";
+const REPLACE: &str = "src/auth/links/send.rs:replace_token";
 const CHANGE: &str = "src/auth/actions/change_password.rs:change_password";
 const RESET: &str = "src/auth/actions/change_password.rs:after_password_change";
 const RESET_LINK: &str = "src/auth/actions/link_password.rs:consume_link";

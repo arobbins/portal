@@ -159,6 +159,7 @@ async fn the_job_sends_a_link_to_a_free_address(db: PgPool) {
     };
 
     job.run(&app).await.unwrap();
+    crate::auth::links::send_link_emails(&app).await;
 
     let link =
         sqlx::query!(r#"SELECT user_id AS "user_id: UserId", payload FROM user_tokens WHERE purpose = 'email_change'"#)

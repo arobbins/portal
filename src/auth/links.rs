@@ -1,26 +1,27 @@
 use sqlx::PgConnection;
-use time::{Duration, OffsetDateTime};
+use time::Duration;
 use topcoat::router::StatusCode;
 
 use crate::action::ProblemSpec;
-use crate::auth::emails::register_verification_email;
 use crate::auth::handoff::Handoff;
 use crate::auth::queries::{
-    NewUserToken, query_delete_all_user_tokens, query_delete_expired_user_tokens,
-    query_delete_user_tokens, query_insert_user_token,
+    query_delete_all_user_tokens, query_delete_expired_user_tokens, query_delete_user_tokens,
 };
 use crate::auth::token_purpose::TokenPurpose;
 use crate::env::App;
 use crate::ids::UserId;
 use crate::jobs::enqueue;
-use crate::mail::{Email, SendEmail};
-use crate::secret::{hash_secret, random_base62};
 use crate::user::queries::{
-    query_delete_abandoned_signups, query_lock_abandoned_signups, query_lock_user,
+    query_delete_abandoned_signups, query_get_user_by_id, query_lock_abandoned_signups,
 };
 
-const LINK_TOKEN_LENGTH: usize = 32;
 const ABANDONED_SIGN_UP_AGE: Duration = Duration::days(7);
+
+mod send;
+
+pub use send::SendLinkEmail;
+#[cfg(test)]
+pub use send::send_link_emails;
 
 pub fn expired_link() -> ProblemSpec {
     ProblemSpec::new(
@@ -34,27 +35,30 @@ pub struct NewLink<'a> {
     pub user_id: UserId,
     pub purpose: TokenPurpose,
     pub payload: Option<&'a str>,
-    pub email: &'a (dyn Fn(&str) -> Email + Sync),
+    pub to: &'a str,
 }
 
 pub async fn email_user_link(app: &App, link: NewLink<'_>) -> Result<(), sqlx::Error> {
     let mut tx = app.db.begin().await?;
-    email_user_link_in(app, link, &mut tx).await?;
+    email_user_link_in(link, &mut tx).await?;
     tx.commit().await
 }
 
-async fn email_user_link_in(
-    app: &App,
-    link: NewLink<'_>,
-    tx: &mut PgConnection,
-) -> Result<(), sqlx::Error> {
-    let token = replace_user_token(app.clock.now(), &link, &mut *tx).await?;
-    let url = link.purpose.url(&app.config, &token);
-    enqueue(&SendEmail((link.email)(&url)), &mut *tx).await
+async fn email_user_link_in(link: NewLink<'_>, tx: &mut PgConnection) -> Result<(), sqlx::Error> {
+    let Some(user) = query_get_user_by_id(link.user_id, &mut *tx).await? else {
+        return Ok(());
+    };
+    let job = SendLinkEmail {
+        user_id: link.user_id,
+        purpose: link.purpose,
+        to: link.to.to_string(),
+        payload: link.payload.map(str::to_string),
+        session_version: user.session_version,
+    };
+    enqueue(&job, &mut *tx).await
 }
 
 pub async fn queue_verification_link(
-    app: &App,
     user_id: UserId,
     email: &str,
     tx: &mut PgConnection,
@@ -63,9 +67,9 @@ pub async fn queue_verification_link(
         user_id,
         purpose: TokenPurpose::EmailVerification,
         payload: None,
-        email: &|url| register_verification_email(email, url),
+        to: email,
     };
-    email_user_link_in(app, link, tx).await
+    email_user_link_in(link, tx).await
 }
 
 pub async fn send_verification_link(
@@ -88,7 +92,7 @@ pub async fn send_verification_link_for(
             user_id,
             purpose: TokenPurpose::EmailVerification,
             payload: handoff.map(Handoff::value),
-            email: &|url| register_verification_email(email, url),
+            to: email,
         },
     )
     .await
@@ -115,30 +119,11 @@ pub async fn delete_stale_sign_ups(app: &App) -> Result<(u64, u64), sqlx::Error>
     Ok((links, sign_ups))
 }
 
-async fn replace_user_token(
-    now: OffsetDateTime,
-    link: &NewLink<'_>,
-    db: &mut PgConnection,
-) -> Result<String, sqlx::Error> {
-    query_lock_user(link.user_id, &mut *db).await?;
-    query_delete_user_tokens(link.user_id, link.purpose, &mut *db).await?;
-    let raw = random_base62(LINK_TOKEN_LENGTH);
-    let token = NewUserToken {
-        user_id: link.user_id,
-        purpose: link.purpose,
-        token_hash: &hash_secret(&raw),
-        payload: link.payload,
-        expires_at: now + link.purpose.lifetime(),
-    };
-    query_insert_user_token(&token, &mut *db).await?;
-
-    Ok(raw)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::user::queries::{NewUser, query_get_user_by_id, query_insert_user};
+    use crate::auth::queries::{NewUserToken, query_insert_user_token};
+    use crate::user::queries::{NewUser, query_insert_user, query_lock_user};
     use crate::user::testing::activate;
     use sqlx::PgPool;
 

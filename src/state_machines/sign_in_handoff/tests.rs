@@ -175,7 +175,7 @@ impl Visitor {
         self.browser.post("/register", &form).await;
         crate::auth::actions::finish_registrations(&self.app).await;
         let purpose = TokenPurpose::EmailVerification;
-        let Some(raw) = latest_link(purpose, &email, &self.app.db).await else {
+        let Some(raw) = latest_link(purpose, &email, &self.app).await else {
             return false;
         };
         let password = format!("password={TEST_PASSWORD}&confirm_password={TEST_PASSWORD}");

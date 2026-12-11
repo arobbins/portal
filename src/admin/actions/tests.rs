@@ -325,6 +325,7 @@ async fn a_confirmation_email_is_resent_only_before_a_password_is_set(db: PgPool
         .await
         .unwrap()
         .unwrap();
+    crate::auth::links::send_link_emails(env.app).await;
     let links = sqlx::query_scalar!(
         "SELECT count(*) AS \"count!\" FROM user_tokens WHERE user_id = $1 AND purpose = 'email_verification'",
         waiting.id.get()

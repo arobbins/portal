@@ -174,7 +174,7 @@ impl Holder {
             .is_ok();
         let worker = Worker::new(self.app.clone(), vec![Handler::of::<PasswordResetJob>()]);
         while worker.run_next().await.unwrap() {}
-        if let Some(raw) = latest_link(PURPOSE, &self.user.email, &self.app.db).await
+        if let Some(raw) = latest_link(PURPOSE, &self.user.email, &self.app).await
             && raw != self.raw
         {
             if !self.issued {

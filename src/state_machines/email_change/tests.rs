@@ -214,7 +214,7 @@ impl Mover {
             .is_ok();
         let worker = Worker::new(self.app.clone(), vec![Handler::of::<EmailChangeJob>()]);
         while worker.run_next().await.unwrap() {}
-        if let Some(link) = latest_link(PURPOSE, address, &self.app.db).await {
+        if let Some(link) = latest_link(PURPOSE, address, &self.app).await {
             self.baseline = caller_email;
             self.link = Some(link);
             self.pending = Some(address.to_string());

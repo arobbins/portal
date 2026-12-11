@@ -115,7 +115,7 @@ async fn the_registration_job_creates_or_reminds_by_account_state(db: PgPool) {
         finish_registrations(&app).await;
     }
 
-    let subjects = |email: &'static str| crate::state_machines::testing::subjects_to(email, &db);
+    let subjects = |email: &'static str| crate::state_machines::testing::subjects_to(email, &app);
     assert_eq!(subjects("new@example.test").await.len(), 2);
     assert_eq!(
         subjects("active@example.test").await,
@@ -298,7 +298,7 @@ async fn registering_again_for_a_pending_account_sends_a_fresh_link_without_the_
     register(&env, &new_account).await.unwrap().unwrap();
     finish_registrations(&app).await;
 
-    let subjects = crate::state_machines::testing::subjects_to(pending, &db).await;
+    let subjects = crate::state_machines::testing::subjects_to(pending, &app).await;
     assert_eq!(subjects, ["Confirm your email"; 3]);
     assert_eq!(
         verification_payload("new@example.test", &db).await,

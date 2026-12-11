@@ -202,17 +202,10 @@ async fn start_new_account(
 
 #[cfg(test)]
 pub async fn finish_registrations(app: &App) {
-    let payloads = sqlx::query_scalar!(
-        "DELETE FROM jobs WHERE kind = $1 RETURNING payload",
-        RegistrationJob::KIND
-    )
-    .fetch_all(&app.db)
-    .await
-    .unwrap();
-    for payload in payloads {
-        let job: RegistrationJob = serde_json::from_value(payload).unwrap();
+    for job in crate::jobs::take_queued::<RegistrationJob>(&app.db).await {
         job.run(app).await.unwrap();
     }
+    crate::auth::links::send_link_emails(app).await;
 }
 
 #[cfg(test)]

@@ -270,6 +270,7 @@ async fn while_marked_sign_in_alerts_stop_but_requested_links_are_still_sent(db:
     request_password_reset(&env, &input).await.unwrap().unwrap();
     let worker = Worker::new(app.clone(), vec![Handler::of::<PasswordResetJob>()]);
     while worker.run_next().await.unwrap() {}
+    crate::auth::links::send_link_emails(&app).await;
 
     assert_eq!(
         emails_to(&db, &user.email, "New sign-in to your account").await,
