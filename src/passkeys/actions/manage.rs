@@ -3,11 +3,16 @@ use std::convert::Infallible;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
+use sqlx::PgConnection;
 use topcoat::router::StatusCode;
 
+use crate::account::tabs::AccountSection;
 use crate::action::{ActionProblem, ActionResult, Caller, ProblemSpec, authorize, fail};
 use crate::auth::reauth::{PasskeyProof, ReauthProblem, check_reauth};
 use crate::env::Env;
+use crate::jobs::enqueue;
+use crate::mail::SendEmail;
+use crate::passkeys::emails::{Removal, passkeys_removed_email};
 use crate::passkeys::queries::{
     Passkey, query_delete_passkey, query_list_passkeys, query_rename_passkey,
 };
@@ -143,9 +148,27 @@ pub async fn remove_passkey(
         &mut *tx,
     )
     .await?;
+    announce_removal(env, &caller.user.email, &name, &mut tx).await?;
     tx.commit().await?;
 
     Ok(Ok(name))
+}
+
+async fn announce_removal(
+    env: &Env<'_>,
+    recipient: &str,
+    name: &str,
+    tx: &mut PgConnection,
+) -> Result<(), sqlx::Error> {
+    if !env.limits().allow_security_email_to(recipient).await? {
+        return Ok(());
+    }
+    let password_url = env.app.url(&AccountSection::Password.path());
+    let removal = Removal::ByOwner {
+        password_url: &password_url,
+    };
+    let notice = passkeys_removed_email(recipient, &[name], removal);
+    enqueue(&SendEmail(notice), &mut *tx).await
 }
 
 #[cfg(test)]
@@ -250,6 +273,69 @@ mod tests {
         let with_passkey = remove_passkey(&env, &caller, &remove("", &id), proof).await;
         assert!(with_passkey.unwrap().is_ok());
         assert_eq!(remaining(user.id, &db).await, 0);
+    }
+
+    async fn emails_to(address: &str, db: &PgPool) -> Vec<(String, String)> {
+        sqlx::query_as(
+            "SELECT payload->>'subject', payload->>'text' FROM jobs WHERE kind = 'send_email' AND payload->>'to' = $1 ORDER BY id",
+        )
+        .bind(address)
+        .fetch_all(db)
+        .await
+        .unwrap()
+    }
+
+    fn removal(id: &str) -> RemovePasskey {
+        RemovePasskey {
+            id: id.to_string(),
+            current_password: TEST_PASSWORD.to_string(),
+        }
+    }
+
+    #[sqlx::test]
+    async fn removing_a_passkey_emails_the_account_naming_it(db: PgPool) {
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let user = active_user("notified@example.test", &db).await;
+        let caller = Caller::browser(user.clone());
+        let id = spare_passkey(user.id, &db).await;
+
+        let removed = remove_passkey(&env, &caller, &removal(&id), None).await;
+
+        assert!(removed.unwrap().is_ok());
+        let emails = emails_to(&user.email, &db).await;
+        assert_eq!(emails.len(), 1, "{emails:?}");
+        let (subject, text) = &emails[0];
+        assert_eq!(subject, "A passkey was removed from your account");
+        assert!(
+            text.contains("Your passkey (Spare key) was removed from your account"),
+            "{text}"
+        );
+        assert!(text.contains("If this wasn't you"), "{text}");
+        let password_url = env.app.url(&AccountSection::Password.path());
+        assert!(text.contains(&password_url), "{text}");
+        assert!(!text.contains("reset"), "{text}");
+    }
+
+    #[sqlx::test]
+    async fn removal_emails_share_the_security_notice_limit(db: PgPool) {
+        let app = App::for_tests(db.clone());
+        let env = app.env(None);
+        let user = active_user("busy@example.test", &db).await;
+        let caller = Caller::browser(user.clone());
+        while env
+            .limits()
+            .allow_security_email_to(&user.email)
+            .await
+            .unwrap()
+        {}
+        let id = spare_passkey(user.id, &db).await;
+
+        let removed = remove_passkey(&env, &caller, &removal(&id), None).await;
+
+        assert!(removed.unwrap().is_ok());
+        assert_eq!(remaining(user.id, &db).await, 0);
+        assert!(emails_to(&user.email, &db).await.is_empty());
     }
 
     #[sqlx::test]

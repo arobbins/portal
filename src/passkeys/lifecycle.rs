@@ -6,7 +6,7 @@ use crate::env::Env;
 use crate::ids::UserId;
 use crate::jobs::enqueue;
 use crate::mail::SendEmail;
-use crate::passkeys::emails::passkeys_removed_email;
+use crate::passkeys::emails::{Removal, passkeys_removed_email};
 use crate::passkeys::queries::{query_delete_all_passkeys, query_list_passkey_names};
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 use crate::user::model::User;
@@ -38,7 +38,10 @@ pub async fn remove_every_passkey(
         .map(|passkey| passkey.name.as_str())
         .collect();
     let passkeys_url = env.app.url(&AccountSection::Passkeys.path());
-    let notice = passkeys_removed_email(&user.email, &names, &passkeys_url);
+    let removal = Removal::ByPasswordReset {
+        passkeys_url: &passkeys_url,
+    };
+    let notice = passkeys_removed_email(&user.email, &names, removal);
     enqueue(&SendEmail(notice), &mut *tx).await?;
     Ok(())
 }

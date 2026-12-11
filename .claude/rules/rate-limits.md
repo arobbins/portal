@@ -18,11 +18,12 @@ paths:
   IP, and at most 3 emails per hour to any one address (`allow_email_to`:
   register, password reset, the new address of an email change, admin
   resend). Security notices the account owner caused (new sign-in, app
-  connected, API token created) use their own 20/hour per-address bucket
-  (`allow_security_email_to`), so anonymous requests can't use up the
-  budget and silence them. Per-IP limits key IPv4 (and IPv4-mapped IPv6)
-  by address and other IPv6 by its /64 (`2001:db8:1:2::/64`), since one
-  host usually holds a whole /64 (`key.rs`). Failed logins are
+  connected, API token created, passkey removed) use their own 20/hour
+  per-address bucket (`allow_security_email_to`), so anonymous requests
+  can't use up the budget and silence them. Per-IP limits key IPv4 (and
+  IPv4-mapped IPv6) by address and other IPv6 by its /64
+  (`2001:db8:1:2::/64`), since one host usually holds a whole /64
+  (`key.rs`). Failed logins are
   counted per account (only wrong email/password counts, a
   successful login clears it): 5 per 15 min per account+IP, 50 per hour per
   account from any IP — then even the right password gets "Too many
