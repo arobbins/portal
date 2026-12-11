@@ -3,6 +3,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+node_bin=$(scripts/pinned-node.sh)
+[[ -z "$node_bin" ]] || export PATH="$node_bin:$PATH"
+
 if [[ -z "${DATABASE_URL:-}" ]]; then
   worktree_database=$(scripts/worktree-database.sh)
   [[ -z "$worktree_database" ]] || export DATABASE_URL="$worktree_database"

@@ -2,6 +2,8 @@
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
+node_bin=$(scripts/pinned-node.sh)
+[[ -z "$node_bin" ]] || export PATH="$node_bin:$PATH"
 log=target/check.log
 mkdir -p target
 rm -rf e2e/test-results
