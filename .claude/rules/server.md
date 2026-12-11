@@ -27,8 +27,9 @@ Configuration (`src/config.rs`, settings refused on a real site): `config.md`.
   `style-src-attr 'unsafe-inline'` because Safari styles `<select>` with
   inline attributes of its own (our markup still has none). Under
   `topcoat dev` (`TOPCOAT_DEV_URL` → `config.dev_tools_origin`; refused at
-  startup on an https site) its script and live-update socket are allowed too. HSTS is added when `APP_BASE_URL`
-  is https. `inject_globals` adds `Cache-Control: no-store` to every
+  startup on an https site unless `LOCAL_TUNNEL=1`, `config.md`) its script
+  and live-update socket are allowed too. HSTS is added when
+  `APP_BASE_URL` is https. `inject_globals` adds `Cache-Control: no-store` to every
   response for a signed-in user; fonts and `/_topcoat/assets/` are routed
   around it (`server/router.rs`), so they keep their year-long cache.
 - **One address**: GET/HEAD requests whose `Host` isn't `APP_BASE_URL`'s

@@ -47,16 +47,21 @@ only", and check it live once.
 Passkeys are tied to `localhost`, so sign in with a password.
 
 1. Start a tunnel: `ngrok http 3000`, and note its `https://…` address.
-2. Stop `topcoat dev` and start it again with `APP_BASE_URL=<ngrok address>
-   topcoat dev` (the address must be the app's own origin, or the OAuth
-   metadata and redirects point at localhost).
+2. Stop `topcoat dev` and start it again with `LOCAL_TUNNEL=1
+   APP_BASE_URL=<ngrok address> topcoat dev` (the address must be the app's
+   own origin, or the OAuth metadata and redirects point at localhost).
+   `LOCAL_TUNNEL=1` lets this https address keep log mail, relaxed rate
+   limits and the `TOPCOAT_DEV_URL` that `topcoat dev` sets, which startup
+   otherwise refuses away from `localhost`; startup warns while it's on.
+   Never set it anywhere else.
 3. Sign in at `<ngrok address>/login` with an account on the Pro plan.
 4. In the client, add `<ngrok address>/mcp` as a remote MCP server (steps per
    client on `/docs/ai-assistants`), sign in, choose Allow access, and ask it
    to call `get_profile`.
 5. Watch `scripts/tail-events.sh` for `app_connected` and the tool call,
    update the profile's `unconfirmed` fields and this table's status.
-6. Stop ngrok, and restart `topcoat dev` without `APP_BASE_URL` override.
+6. Stop ngrok, and restart `topcoat dev` without the `LOCAL_TUNNEL` and
+   `APP_BASE_URL` overrides.
 
 ## Conformance
 

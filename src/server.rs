@@ -132,10 +132,17 @@ async fn start() -> (App, PostgresStore) {
 }
 
 fn load_config() -> Config {
-    Config::from_env().unwrap_or_else(|problems| {
+    let config = Config::from_env().unwrap_or_else(|problems| {
         eprintln!("Invalid configuration:\n  - {}", problems.join("\n  - "));
         std::process::exit(1);
-    })
+    });
+    if config.local_tunnel {
+        tracing::warn!(
+            origin = config.origin(),
+            "LOCAL_TUNNEL=1: local-only settings (log or file mail, relaxed rate limits, topcoat dev) are on for this public address; never set it in production"
+        );
+    }
+    config
 }
 
 fn build_app(db: PgPool, config: Config) -> App {

@@ -24,4 +24,8 @@ paths:
   `MAIL_TRANSPORT=log` or `file` (sign-in and reset links would land in
   logs or files) and `RATE_LIMITS=relaxed`, each with what to set instead.
   `.env.example`, the e2e and explore servers all use `localhost`, so
-  they keep every option.
+  they keep every option. `LOCAL_TUNNEL=1` (any other value is an error)
+  lets an `https` base URL keep log or file mail, relaxed limits and
+  `TOPCOAT_DEV_URL`, never plain `http`, and startup logs a warning: it
+  exists only for the ngrok live check in `docs/mcp-clients.md`, so it is
+  documented there and here, never in `.env.example` or `docs/deploy.md`.

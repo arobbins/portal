@@ -21,7 +21,7 @@ pub use app_secret::AppSecret;
 use app_secret::parse_app_secret;
 pub use database::database_url;
 use database::parse_database_connections;
-use local_only::refuse_local_only_settings;
+use local_only::{parse_local_tunnel, refuse_local_only_settings};
 pub use log_format::LogFormat;
 use postmark::{parse_postmark_api, parse_postmark_webhook};
 use reader::Reader;
@@ -123,6 +123,7 @@ pub struct Config {
     pub postmark_api: Option<PostmarkApi>,
     pub app_secret: AppSecret,
     pub dev_tools_origin: Option<String>,
+    pub local_tunnel: bool,
     https: bool,
 }
 
@@ -136,6 +137,7 @@ impl Config {
         let base = parse_app_base_url(&mut reader);
         check_log_format(&mut reader);
         let site = SiteAddress::of(base.as_ref());
+        let local_tunnel = parse_local_tunnel(&mut reader);
         let config = Self {
             passkey_domain: site.passkey_domain,
             app_base_url: site.origin,
@@ -152,13 +154,15 @@ impl Config {
             postmark_webhook: parse_postmark_webhook(&mut reader),
             postmark_api: parse_postmark_api(&mut reader),
             app_secret: parse_app_secret(&mut reader),
-            dev_tools_origin: parse_dev_tools_origin(&mut reader, base.as_ref()),
+            dev_tools_origin: parse_dev_tools_origin(&mut reader, base.as_ref(), local_tunnel),
+            local_tunnel,
         };
         refuse_local_only_settings(
             &mut reader,
             base.as_ref(),
             &config.mailer,
             config.rate_limit_mode,
+            local_tunnel,
         );
 
         if reader.problems.is_empty() {
@@ -371,6 +375,43 @@ mod tests {
                 assert!(local.is_ok(), "{base} {transport:?}: {:?}", local.err());
             }
         }
+    }
+
+    const TUNNEL: &str = "https://abc123.ngrok-free.app";
+
+    #[test]
+    fn a_local_tunnel_lifts_each_local_only_refusal_on_https() {
+        for local in [
+            &[("MAIL_TRANSPORT", "log")][..],
+            &[("MAIL_TRANSPORT", "file"), ("MAIL_DIR", "/tmp/mail")][..],
+            &[("RATE_LIMITS", "relaxed")][..],
+            &[("TOPCOAT_DEV_URL", "http://127.0.0.1:4000")][..],
+        ] {
+            assert!(site(TUNNEL, local).is_err(), "{local:?} without the opt-in");
+            let mut pairs = vec![("LOCAL_TUNNEL", "1")];
+            pairs.extend(local.iter().copied());
+            let tunnel = site(TUNNEL, &pairs);
+
+            assert!(tunnel.is_ok(), "{local:?}: {:?}", tunnel.err());
+            assert!(tunnel.unwrap().local_tunnel);
+        }
+    }
+
+    #[test]
+    fn a_local_tunnel_still_refuses_plain_http() {
+        let problems = site("http://example.com", &[("LOCAL_TUNNEL", "1")]).unwrap_err();
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].starts_with("APP_BASE_URL"), "{problems:?}");
+    }
+
+    #[test]
+    fn local_tunnel_takes_only_1() {
+        let problems = site(TUNNEL, &[("LOCAL_TUNNEL", "yes")]).unwrap_err();
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].starts_with("LOCAL_TUNNEL"), "{problems:?}");
+        assert!(!site(TUNNEL, &[]).unwrap().local_tunnel);
     }
 
     #[test]

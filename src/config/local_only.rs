@@ -5,17 +5,34 @@ use super::urls::{is_https_or_loopback, is_loopback};
 use crate::mail::Mailer;
 use crate::rate_limit::RateLimitMode;
 
+pub(super) fn parse_local_tunnel(reader: &mut Reader<'_>) -> bool {
+    match reader.optional("LOCAL_TUNNEL").as_deref() {
+        None => false,
+        Some("1") => true,
+        Some(other) => {
+            reader.problems.push(format!(
+                "LOCAL_TUNNEL must be 1 or unset (got `{other}`); it lets an https tunnel to this machine keep local-only settings"
+            ));
+            false
+        }
+    }
+}
+
 pub(super) fn refuse_local_only_settings(
     reader: &mut Reader<'_>,
     base: Option<&Url>,
     mailer: &Mailer,
     rate_limits: RateLimitMode,
+    local_tunnel: bool,
 ) {
     let Some(base) = base.filter(|base| !is_loopback(base)) else {
         return;
     };
     if !is_https_or_loopback(base.as_str()) {
         reader.problems.push(plain_http(base));
+    }
+    if local_tunnel {
+        return;
     }
     if let Some(problem) = local_mail(mailer) {
         reader.problems.push(problem);

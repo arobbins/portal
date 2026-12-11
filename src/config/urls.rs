@@ -52,11 +52,12 @@ fn app_base_url(raw: &str) -> Result<Url, String> {
 pub(super) fn parse_dev_tools_origin(
     reader: &mut Reader<'_>,
     base: Option<&Url>,
+    local_tunnel: bool,
 ) -> Option<String> {
     let url = reader.optional_url("TOPCOAT_DEV_URL")?;
-    if base.is_some_and(|base| base.scheme() == "https") {
+    if !local_tunnel && base.is_some_and(|base| base.scheme() == "https") {
         reader.problems.push(
-            "TOPCOAT_DEV_URL is set by `topcoat dev`; unset it when APP_BASE_URL is https"
+            "TOPCOAT_DEV_URL is set by `topcoat dev`; unset it when APP_BASE_URL is https (LOCAL_TUNNEL=1 allows it for a tunnel to this machine)"
                 .to_string(),
         );
         return None;
