@@ -5,7 +5,10 @@
     reason = "a command-line tool stops with the error"
 )]
 
-use sqlx::{PgPool, Postgres, migrate::MigrateDatabase};
+use std::str::FromStr;
+
+use sqlx::postgres::PgConnectOptions;
+use sqlx::{PgExecutor, PgPool, Postgres, migrate::MigrateDatabase};
 
 use crate::auth::password::hash_password;
 use crate::passkeys::actions::never_prompt_for_passkeys;
@@ -47,10 +50,10 @@ const SEED_USERS: &[SeedUser] = &[
 ];
 
 pub async fn run(database_url: &str) {
-    let database_name = database_name(database_url);
+    let database_name = effective_database(database_url).unwrap_or_default();
 
     assert!(
-        database_name.ends_with("_test"),
+        is_test_database(&database_name),
         "refusing to seed `{database_name}`: the seed command only runs against databases whose name ends in `_test`"
     );
 
@@ -59,6 +62,11 @@ pub async fn run(database_url: &str) {
     }
 
     let db = PgPool::connect(database_url).await.unwrap();
+    let connected = query_current_database(&db).await.unwrap();
+    assert!(
+        is_test_database(&connected),
+        "refusing to seed `{connected}`: the seed command only runs against databases whose name ends in `_test`"
+    );
     migrations::apply(&db).await.unwrap();
     query_reset_users(&db).await.unwrap();
 
@@ -93,9 +101,19 @@ async fn seed_user(user: &SeedUser, db: &PgPool) {
     }
 }
 
-fn database_name(database_url: &str) -> &str {
-    let path = database_url.rsplit('/').next().unwrap_or_default();
-    path.split('?').next().unwrap_or_default()
+fn effective_database(database_url: &str) -> Option<String> {
+    let options = PgConnectOptions::from_str(database_url).ok()?;
+    options.get_database().map(str::to_string)
+}
+
+fn is_test_database(name: &str) -> bool {
+    name.ends_with("_test")
+}
+
+async fn query_current_database(db: impl PgExecutor<'_>) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar!(r#"SELECT current_database() AS "name!""#)
+        .fetch_one(db)
+        .await
 }
 
 async fn query_reset_users(db: &PgPool) -> Result<(), sqlx::Error> {
@@ -108,18 +126,48 @@ async fn query_reset_users(db: &PgPool) -> Result<(), sqlx::Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::database_name;
+    use sqlx::PgPool;
+
+    use super::{effective_database, is_test_database, query_current_database};
 
     #[test]
-    fn reads_database_name_from_url() {
+    fn reads_the_database_postgres_will_use() {
         assert_eq!(
-            database_name("postgres://user:pass@localhost:5432/app_test"),
-            "app_test"
+            effective_database("postgres://user:pass@localhost:5432/app_test").as_deref(),
+            Some("app_test")
         );
         assert_eq!(
-            database_name("postgres://localhost/app_test?sslmode=disable"),
-            "app_test"
+            effective_database("postgres://localhost/app_test?sslmode=disable").as_deref(),
+            Some("app_test")
         );
-        assert_eq!(database_name("postgres://localhost/app"), "app");
+        assert_eq!(
+            effective_database("postgres://h/x_test?dbname=webserver").as_deref(),
+            Some("webserver")
+        );
+        assert_eq!(
+            effective_database("postgres://h/x?dbname=y_test").as_deref(),
+            Some("y_test")
+        );
+    }
+
+    #[test]
+    fn only_a_database_named_test_may_be_seeded() {
+        let allowed =
+            |url: &str| effective_database(url).is_some_and(|name| is_test_database(&name));
+
+        assert!(allowed("postgres://localhost/app_test"));
+        assert!(!allowed("postgres://h/x_test?dbname=webserver"));
+        assert!(!allowed("postgres://localhost/app"));
+        assert!(!allowed("not a url"));
+    }
+
+    #[sqlx::test]
+    async fn the_connected_database_is_read_from_the_server(db: PgPool) {
+        let connected = query_current_database(&db).await.unwrap();
+
+        assert_eq!(
+            Some(connected.as_str()),
+            db.connect_options().get_database()
+        );
     }
 }
