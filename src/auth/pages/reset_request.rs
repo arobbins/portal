@@ -17,7 +17,6 @@ use crate::action::{ActionProblem, page_status};
 use crate::auth::actions::{
     EMAIL_FIELD, RequestPasswordReset, ResetRequestProblem, request_password_reset,
 };
-use crate::auth::pages::login::login_page;
 use crate::auth::session::redirect_signed_in_users;
 use crate::auth::token_purpose::TokenPurpose;
 use crate::components::button::{ButtonType, button};
@@ -26,6 +25,7 @@ use crate::components::form::{
 };
 use crate::components::panel::{panel, panel_header, panel_text};
 use crate::flash::{Flash, set_flash, take_flash};
+use crate::routes::LOGIN_PATH;
 use crate::site::page_title;
 use crate::web::{env, redisplay, session};
 
@@ -53,7 +53,7 @@ pub async fn reset_request_page(cx: &Cx) -> Result<impl View> {
         TokenPurpose::PasswordReset.lifetime_text()
     );
     let reset_href = href!(reset_request_page).resolve(cx);
-    let login_href = href!(login_page).resolve(cx);
+    let login_href = LOGIN_PATH.to_string();
 
     Ok(view! {
         <section class="l-contain">

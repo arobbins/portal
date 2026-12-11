@@ -13,7 +13,6 @@ use topcoat::{
 };
 
 use super::link_sent::{link_sent_notice, remember_link_sent_to, take_link_sent_to};
-use super::login::login_page;
 use super::register_fields::{honeypot_field, register_consent};
 use super::switch_link::switch_link;
 use crate::action::{ActionProblem, page_status};
@@ -27,6 +26,7 @@ use crate::components::form::{
 };
 use crate::components::panel::{panel, panel_header};
 use crate::flash::{Flash, set_flash, take_flash};
+use crate::routes::LOGIN_PATH;
 use crate::site::page_title;
 use crate::user::name::NAME_FIELD;
 use crate::web::{env, redisplay, session};
@@ -76,7 +76,7 @@ pub async fn register_page(cx: &Cx) -> Result<impl View> {
         TokenPurpose::EmailVerification.lifetime_text()
     );
     let register_href = href!(register_page).resolve(cx);
-    let login_href = with_handoff(&href!(login_page).resolve(cx), handoff.as_ref());
+    let login_href = with_handoff(LOGIN_PATH, handoff.as_ref());
 
     Ok(view! {
         <section class="l-contain">

@@ -1,24 +1,5 @@
 {
-  "cycles": [
-    [
-      "auth::pages::login",
-      "auth::pages::reauth_field",
-      "auth::pages::register",
-      "auth::pages::reset_request",
-      "auth::session",
-      "passkeys::pages::passkey_setup",
-      "passkeys::pages::passkeys_card",
-      "two_factor::pages::challenge_page"
-    ],
-    [
-      "config",
-      "env",
-      "jobs",
-      "jobs::worker",
-      "mail",
-      "mail::job"
-    ]
-  ],
+  "cycles": [],
   "upward_imports": [
     "src/api/auth.rs -> api_tokens",
     "src/api/auth.rs -> oauth",
@@ -26,8 +7,6 @@
     "src/api/v1/feedback.rs -> feedback",
     "src/api/v1/newsletters.rs -> preferences",
     "src/api/v1/profile.rs -> profile",
-    "src/layout/footer.rs -> terms",
-    "src/layout/nav.rs -> pages",
     "src/web/middleware.rs -> auth",
     "src/web/middleware.rs -> billing"
   ]

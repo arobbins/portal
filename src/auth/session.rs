@@ -5,11 +5,10 @@ use serde::{Deserialize, Serialize};
 use topcoat::{
     Result,
     context::Cx,
-    router::{error::see_other, href, request},
+    router::{error::see_other, request},
 };
 use tower_sessions::{Expiry, Session};
 
-use crate::auth::pages::login::login_page;
 use crate::devices::known::{known_device_cookie, known_device_token, recognize_device};
 use crate::devices::lifecycle::{
     DEVICE_IDLE_LIMIT, SignInMethod, end_device, keep_device, load_device, start_device,
@@ -17,7 +16,7 @@ use crate::devices::lifecycle::{
 use crate::env::{App, Env};
 use crate::ids::UserId;
 use crate::passkeys::prompt_grant::revoke_passkey_prompt;
-use crate::routes::ACCOUNT_PATH;
+use crate::routes::{ACCOUNT_PATH, LOGIN_PATH};
 use crate::two_factor::challenge::end_second_factor;
 use crate::user::model::User;
 use crate::web::{config, env, globals, set_response_cookie};
@@ -70,7 +69,7 @@ pub fn viewer_zone(cx: &Cx) -> crate::time_zone::Zone {
 }
 
 pub fn require_user(cx: &Cx) -> Result<Arc<User>> {
-    current_user(cx).ok_or_else(|| see_other(href!(login_page).resolve(cx)).into())
+    current_user(cx).ok_or_else(|| see_other(LOGIN_PATH).into())
 }
 
 pub fn redirect_signed_in_users(cx: &Cx) -> Result<()> {

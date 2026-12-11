@@ -1,3 +1,9 @@
+pub const HOME_PATH: &str = "/";
+pub const ABOUT_PATH: &str = "/about";
+pub const WEBTRANSPORT_PATH: &str = "/webtransport";
+pub const STYLEGUIDE_PATH: &str = "/styleguide";
+pub const TERMS_PATH: &str = "/terms";
+pub const PRIVACY_PATH: &str = "/privacy";
 pub const LOGIN_PATH: &str = "/login";
 pub const LOGOUT_PATH: &str = "/logout";
 pub const REGISTER_PATH: &str = "/register";
@@ -21,7 +27,13 @@ pub const OAUTH_AUTHORIZE_PATH: &str = "/oauth/authorize";
 pub const PROTECTED_RESOURCE_METADATA_PATH: &str = "/.well-known/oauth-protected-resource/mcp";
 
 #[cfg(test)]
-pub const PAGE_PATHS: [&str; 6] = [
+pub const PAGE_PATHS: [&str; 12] = [
+    HOME_PATH,
+    ABOUT_PATH,
+    WEBTRANSPORT_PATH,
+    STYLEGUIDE_PATH,
+    TERMS_PATH,
+    PRIVACY_PATH,
     LOGIN_PATH,
     REGISTER_PATH,
     ACCOUNT_PATH,

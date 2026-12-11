@@ -1,19 +1,18 @@
+use crate::routes::ABOUT_PATH;
 use crate::routes::ACCOUNT_PATH;
 use crate::routes::API_DOCS_PATH;
+use crate::routes::HOME_PATH;
 use crate::routes::LOGIN_PATH;
 use crate::routes::PRICING_PATH;
 use crate::routes::REGISTER_PATH;
+use crate::routes::STYLEGUIDE_PATH;
+use crate::routes::WEBTRANSPORT_PATH;
 use topcoat::{
     Result,
     context::Cx,
-    router::href,
     view::{View, component, view},
 };
 
-use crate::pages::about::about_page;
-use crate::pages::home::home_page;
-use crate::pages::styleguide::styleguide_page;
-use crate::pages::webtransport::webtransport_page;
 use crate::web::globals;
 
 #[component]
@@ -32,13 +31,10 @@ pub async fn nav(cx: &Cx) -> Result<impl View> {
     Ok(view! {
         <nav class="l-nav l-nav--site" aria-label="Main">
             <ul class="l-nav__list l-nav__list--site">
-                nav_item(href: href!(home_page).resolve(cx), label: "Home")
-                nav_item(href: href!(about_page).resolve(cx), label: "About")
-                nav_item(
-                    href: href!(webtransport_page).resolve(cx),
-                    label: "WebTransport"
-                )
-                nav_item(href: href!(styleguide_page).resolve(cx), label: "Styleguide")
+                nav_item(href: HOME_PATH.to_string(), label: "Home")
+                nav_item(href: ABOUT_PATH.to_string(), label: "About")
+                nav_item(href: WEBTRANSPORT_PATH.to_string(), label: "WebTransport")
+                nav_item(href: STYLEGUIDE_PATH.to_string(), label: "Styleguide")
                 nav_item(href: PRICING_PATH.to_string(), label: "Pricing")
                 nav_item(href: API_DOCS_PATH.to_string(), label: "API docs")
                 if is_signed_in {
