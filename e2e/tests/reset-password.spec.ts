@@ -8,7 +8,18 @@ import {
   setPassword,
   uniqueEmail,
 } from "../support/flows";
-import { expectNoEmails, resetLink, verificationLink, waitForEmails } from "../support/mail";
+import {
+  type Email,
+  expectNoEmails,
+  resetLink,
+  verificationLink,
+  waitForEmails,
+} from "../support/mail";
+import {
+  addPasskeyToAccount,
+  addVirtualAuthenticator,
+  withoutPasskeyAutofill,
+} from "../support/passkeys";
 import { expect, test } from "../support/test";
 
 const NEW_PASSWORD = "a-brand-new-password";
@@ -42,6 +53,7 @@ test("a forgotten password can be reset from an emailed link", async ({ page }, 
   await requestReset(page, email);
   await page.goto(await emailedResetLink(email));
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await expect(page.getByLabel("Also remove my passkeys")).toHaveCount(0);
   await setPassword(page, NEW_PASSWORD);
 
   await expect(page).toHaveURL("/account");
@@ -155,4 +167,69 @@ test("after asking for a reset link, a notice replaces the form and names the ad
   await expect(notice).toContainText("1 hour");
   await expect(page.getByRole("button", { name: "Send reset link" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Use a different email" })).toBeVisible();
+});
+
+test.describe("with a passkey on the account", () => {
+  test.skip(
+    ({ browserName }) => browserName !== "chromium",
+    "virtual authenticators are Chromium-only",
+  );
+
+  async function emailWithSubject(address: string, subject: string) {
+    let found: Email | undefined;
+    await expect
+      .poll(async () => {
+        found = (await waitForEmails(address)).find((email) => email.subject === subject);
+        return found !== undefined;
+      })
+      .toBe(true);
+    return found as Email;
+  }
+
+  async function resetPageWithPasskey(page: Page, testInfo: TestInfo, name: string) {
+    await withoutPasskeyAutofill(page);
+    await addVirtualAuthenticator(page);
+    const email = await createAccount(page, testInfo, name);
+    await addPasskeyToAccount(page);
+    await logOut(page, name);
+    await requestReset(page, email);
+    await page.goto(resetLink(await emailWithSubject(email, "Reset your password")));
+    await expect(page.getByText("Your passkeys: Passkey.")).toBeVisible();
+    await expect(page.getByLabel("Also remove my passkeys")).toBeChecked();
+    return email;
+  }
+
+  test("a reset removes the passkeys unless told to keep them", async ({ page }, testInfo) => {
+    const email = await resetPageWithPasskey(page, testInfo, "Passkey Resetter");
+
+    await setPassword(page, NEW_PASSWORD);
+
+    await expect(page).toHaveURL("/account");
+    const notice = await emailWithSubject(email, "A passkey was removed from your account");
+    expect(notice.text).toContain("Your passkey (Passkey) was removed");
+    await page.goto("/account/settings/devices");
+    await expect(page.getByText("Passkey “Passkey” removed")).toBeVisible();
+    await logOut(page, "Passkey Resetter");
+    await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "That passkey isn't registered with this site anymore. Sign in another way.",
+    );
+  });
+
+  test("unticking the box keeps the passkeys, even after a rejected password", async ({
+    page,
+  }, testInfo) => {
+    await resetPageWithPasskey(page, testInfo, "Passkey Keeper");
+
+    await page.getByLabel("Also remove my passkeys").uncheck();
+    await setPassword(page, NEW_PASSWORD, "something-else-entirely");
+    await expect(page.getByText("Passwords do not match.")).toBeVisible();
+    await expect(page.getByLabel("Also remove my passkeys")).not.toBeChecked();
+    await setPassword(page, NEW_PASSWORD);
+
+    await expect(page).toHaveURL("/account");
+    await logOut(page, "Passkey Keeper");
+    await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+    await expect(page).toHaveURL("/account");
+  });
 });

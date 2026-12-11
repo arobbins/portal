@@ -103,6 +103,7 @@ fn chosen(password: &str) -> NewPassword {
         password: password.to_string(),
         confirm_password: password.to_string(),
         code: String::new(),
+        remove_passkeys: false,
     }
 }
 
@@ -313,7 +314,10 @@ async fn a_reset_with_two_factor_needs_the_code_from_the_app(db: PgPool) {
         link_state(&env, TokenPurpose::PasswordReset, RAW_TOKEN)
             .await
             .unwrap(),
-        LinkState::Valid { asks_code: true }
+        LinkState::Valid {
+            asks_code: true,
+            passkeys: Vec::new()
+        }
     );
     let code = code_at(&secret, env.now().unix_timestamp());
     let reset_user = reset(&env, RAW_TOKEN, &code).await.unwrap();
@@ -338,7 +342,10 @@ async fn a_reset_without_two_factor_needs_no_code(db: PgPool) {
         link_state(&env, TokenPurpose::PasswordReset, RAW_TOKEN)
             .await
             .unwrap(),
-        LinkState::Valid { asks_code: false }
+        LinkState::Valid {
+            asks_code: false,
+            passkeys: Vec::new()
+        }
     );
     assert_eq!(
         link_state(&env, TokenPurpose::PasswordReset, "not-a-link")
@@ -637,4 +644,152 @@ async fn a_verification_link_stamps_verified_at_with_the_app_clock(db: PgPool) {
     .unwrap();
 
     assert_eq!(user.verified_at, Some(at));
+}
+
+async fn add_passkey(user_id: UserId, name: &str, db: &PgPool) -> String {
+    sqlx::query_scalar(
+        "INSERT INTO user_passkeys (user_id, credential_id, passkey, name, backup_eligible, backed_up, public_id)
+        VALUES ($1, convert_to(random_base62(16), 'UTF8'), '{}', $2, false, false, 'pk_' || random_base62(20))
+        RETURNING public_id",
+    )
+    .bind(user_id.get())
+    .bind(name)
+    .fetch_one(db)
+    .await
+    .unwrap()
+}
+
+async fn passkey_names(user_id: UserId, db: &PgPool) -> Vec<String> {
+    sqlx::query_scalar("SELECT name FROM user_passkeys WHERE user_id = $1 ORDER BY created_at")
+        .bind(user_id.get())
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
+async fn removal_events(user_id: UserId, db: &PgPool) -> Vec<serde_json::Value> {
+    sqlx::query_scalar(
+        "SELECT detail FROM account_events WHERE user_id = $1 AND kind = 'passkey_removed' ORDER BY id",
+    )
+    .bind(user_id.get())
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
+async fn emails_to(address: &str, db: &PgPool) -> Vec<(String, String)> {
+    sqlx::query_as(
+        "SELECT payload->>'subject', payload->>'text' FROM jobs WHERE kind = 'send_email' AND payload->>'to' = $1 ORDER BY id",
+    )
+    .bind(address)
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn a_reset_link_lists_the_accounts_passkeys_by_name(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("listed@example.test", &db).await;
+    add_passkey(user.id, "Work laptop", &db).await;
+    add_passkey(user.id, "Phone", &db).await;
+    insert_reset_link(user.id, RAW_TOKEN, &db).await;
+
+    let state = link_state(&env, TokenPurpose::PasswordReset, RAW_TOKEN).await;
+
+    assert_eq!(
+        state.unwrap(),
+        LinkState::Valid {
+            asks_code: false,
+            passkeys: vec!["Work laptop".to_string(), "Phone".to_string()]
+        }
+    );
+}
+
+#[sqlx::test]
+async fn a_reset_that_removes_passkeys_records_and_emails_each_one(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("remove-keys@example.test", &db).await;
+    let laptop = add_passkey(user.id, "Work laptop", &db).await;
+    let phone = add_passkey(user.id, "Phone", &db).await;
+    insert_reset_link(user.id, RAW_TOKEN, &db).await;
+    let input = NewPassword {
+        remove_passkeys: true,
+        ..chosen(NEW_PASSWORD)
+    };
+
+    set_password_from_link(&env, TokenPurpose::PasswordReset, RAW_TOKEN, &input)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(passkey_names(user.id, &db).await.is_empty());
+    assert_eq!(
+        removal_events(user.id, &db).await,
+        [
+            json!({ "passkey": laptop, "name": "Work laptop" }),
+            json!({ "passkey": phone, "name": "Phone" }),
+        ]
+    );
+    let emails = emails_to("remove-keys@example.test", &db).await;
+    let subjects: Vec<&str> = emails.iter().map(|(subject, _)| subject.as_str()).collect();
+    assert_eq!(
+        subjects,
+        [
+            "Your password was changed",
+            "Passkeys were removed from your account"
+        ]
+    );
+    assert!(
+        emails[1].1.contains("Work laptop, Phone"),
+        "{}",
+        emails[1].1
+    );
+}
+
+#[sqlx::test]
+async fn a_reset_that_keeps_passkeys_leaves_them_working(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("keep-keys@example.test", &db).await;
+    add_passkey(user.id, "Phone", &db).await;
+    insert_reset_link(user.id, RAW_TOKEN, &db).await;
+
+    set_password_from_link(
+        &env,
+        TokenPurpose::PasswordReset,
+        RAW_TOKEN,
+        &chosen(NEW_PASSWORD),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    assert_eq!(passkey_names(user.id, &db).await, ["Phone"]);
+    assert!(removal_events(user.id, &db).await.is_empty());
+    let emails = emails_to("keep-keys@example.test", &db).await;
+    assert_eq!(emails.len(), 1, "{emails:?}");
+}
+
+#[sqlx::test]
+async fn a_wrong_code_keeps_the_passkeys_even_when_asked_to_remove_them(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let (user, _, _) = with_two_factor("wrong-code-keys@example.test", &db).await;
+    add_passkey(user.id, "Phone", &db).await;
+    insert_reset_link(user.id, RAW_TOKEN, &db).await;
+    let input = NewPassword {
+        remove_passkeys: true,
+        ..with_code("000000")
+    };
+
+    let outcome = set_password_from_link(&env, TokenPurpose::PasswordReset, RAW_TOKEN, &input)
+        .await
+        .unwrap();
+
+    assert_eq!(outcome.unwrap_err(), LinkPasswordProblem::WrongCode);
+    assert_eq!(passkey_names(user.id, &db).await, ["Phone"]);
+    assert!(removal_events(user.id, &db).await.is_empty());
 }

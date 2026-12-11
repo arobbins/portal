@@ -28,6 +28,13 @@ locks out anyone who had the old password.
   deletes every API token, disconnects every connected app, cancels pending
   email-change links, records one "password reset" activity entry, and emails "your
   password was changed".
+- R6a. When the account has passkeys, the form also says "Your passkeys: <names>.
+  Passkeys still sign in after a reset unless you remove them." and has an "Also remove
+  my passkeys" checkbox, ticked by default, above the button. Submitted ticked, R6 also
+  removes every passkey, records one "passkey removed" activity entry for each and sends
+  one email naming them ("A passkey was removed from your account", or "Passkeys were
+  removed from your account" for several); they no longer sign in. Unticked, the
+  passkeys stay. A rejected password keeps the box as the visitor left it.
 - R7. Without two-factor, the browser is then signed in and lands on `/account` with
   "Your password has been reset."
 - R8. For an account with two-factor, the "Choose a new password" form also has a
@@ -38,8 +45,8 @@ locks out anyone who had the old password.
   `/account` with "Your password has been reset." The browser never goes through
   `/login/two-factor` for a reset.
 - R8a. A wrong code uses the link up (and any other reset link for the account) and
-  changes nothing else: the password, devices, API tokens, connected apps and pending
-  email-change links stay as they were, no activity entry is recorded and no email is
+  changes nothing else: the password, devices, API tokens, connected apps, passkeys and
+  pending email-change links stay as they were, no activity entry is recorded and no email is
   sent. The page shows "That code didn't work, so this link has been used up. Request
   a new link to try again." with a "Request a new link" link, status 400; opening the
   link again shows the invalid-link page (R5).
@@ -98,3 +105,5 @@ refused and the link is not used up.
   a wrong code uses the link up and changes nothing else (R8, R8a, R8b); a password change cancels reset
   links (R10).
 - 2026-11-27: change approved.
+- 2026-12-11: from the 2026-12-10 security audit (queue #9, a brief the user decided): a
+  reset offers to remove the account's passkeys, ticked by default (R6a; R8a keeps them).

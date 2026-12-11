@@ -1,6 +1,7 @@
 use crate::auth::queries::query_get_valid_user_token;
 use crate::auth::token_purpose::TokenPurpose;
 use crate::env::Env;
+use crate::passkeys::lifecycle::passkey_names;
 use crate::secret::hash_secret;
 use crate::two_factor::actions::needs_second_factor;
 use crate::user::model::User;
@@ -26,10 +27,13 @@ pub async fn link_payload(
     Ok(link.and_then(|link| link.payload))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LinkState {
     Invalid,
-    Valid { asks_code: bool },
+    Valid {
+        asks_code: bool,
+        passkeys: Vec<String>,
+    },
 }
 
 pub async fn link_state(
@@ -40,6 +44,7 @@ pub async fn link_state(
     match link_holder(env, purpose, token).await? {
         Some(holder) => Ok(LinkState::Valid {
             asks_code: asks_for_code(env, purpose, &holder).await?,
+            passkeys: removable_passkeys(env, purpose, &holder).await?,
         }),
         None => Ok(LinkState::Invalid),
     }
@@ -67,4 +72,15 @@ pub(super) async fn asks_for_code(
         return Ok(false);
     }
     needs_second_factor(env, holder).await
+}
+
+async fn removable_passkeys(
+    env: &Env<'_>,
+    purpose: TokenPurpose,
+    holder: &User,
+) -> Result<Vec<String>, sqlx::Error> {
+    if purpose != TokenPurpose::PasswordReset {
+        return Ok(Vec::new());
+    }
+    passkey_names(holder.id, env.db()).await
 }

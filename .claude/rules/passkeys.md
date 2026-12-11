@@ -39,9 +39,10 @@ Passkeys card in `passkeys/pages/passkeys_card.rs`, built on `webauthn-rs`:
   (it runs on every login page view); finishing uses the password limiter.
 - `users.webauthn_id` (random UUID) is the user handle; never the numeric
   id. Passkeys are addressed by their public id (`pk_…`) in forms and events;
-  adding, renaming and removing each record an account event. `user_passkeys` stores the serialized passkey plus name (from a
-  curated AAGUID → provider list, else "Passkey"), backup flags and
-  `last_used_at`.
+  adding, renaming and removing each record an account event; a password
+  reset can remove them all (`lifecycle.rs`, `account-flows.md`).
+  `user_passkeys` stores the serialized passkey plus name (from a curated
+  AAGUID → provider list, else "Passkey"), backup flags and `last_used_at`.
 - The browser keeps devices in sync with signal APIs
   (`signalUnknownCredential`, `signalAllAcceptedCredentials`,
   `signalCurrentUserDetails`) from the data in `[data-passkey-signals]` on

@@ -15,3 +15,32 @@ pub fn passkey_added_email(recipient: &str, passkey_name: &str, security_url: &s
         ])
         .to(recipient)
 }
+
+pub fn passkeys_removed_email(recipient: &str, names: &[&str], passkeys_url: &str) -> Email {
+    let (subject, removed) = match names {
+        [name] => (
+            "A passkey was removed from your account",
+            format!(
+                "Your passkey ({name}) was removed when your password was reset, so it can no longer sign in."
+            ),
+        ),
+        _ => (
+            "Passkeys were removed from your account",
+            format!(
+                "Your passkeys ({}) were removed when your password was reset, so they can no longer sign in.",
+                names.join(", ")
+            ),
+        ),
+    };
+    EmailTemplate::new(subject)
+        .text(&removed)
+        .paragraph(vec![
+            Part::Text("To sign in with a passkey again, "),
+            Part::Link {
+                text: "add a new one",
+                url: passkeys_url,
+            },
+            Part::Text("."),
+        ])
+        .to(recipient)
+}

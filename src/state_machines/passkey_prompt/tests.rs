@@ -143,7 +143,8 @@ impl Person {
                 .unwrap();
             }
             E::RemovePasskey => self.remove_passkey().await,
-            E::ResetPassword => self.reset_password().await,
+            E::ResetPassword => self.reset_password("").await,
+            E::ResetRemovingPasskeys => self.reset_password("&remove_passkeys=on").await,
         }
     }
 
@@ -163,7 +164,8 @@ impl Person {
         if prompted != (state == S::Due) {
             broken.push(PROMPT_ONLY_WHEN_DUE);
         }
-        if event == E::ResetPassword && self.reset_landing.as_deref() == Some(PROMPT_PAGE) {
+        let reset = matches!(event, E::ResetPassword | E::ResetRemovingPasskeys);
+        if reset && self.reset_landing.as_deref() == Some(PROMPT_PAGE) {
             broken.push(RESETS_NEVER_PROMPT);
         }
         let answered = matches!(event, E::PickNotNow | E::PickNeverAsk);
@@ -204,7 +206,7 @@ impl Person {
         }
     }
 
-    async fn reset_password(&mut self) {
+    async fn reset_password(&mut self, extra: &str) {
         let raw = random_base62(32);
         sqlx::query!(
             "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
@@ -220,7 +222,7 @@ impl Person {
         } else {
             TEST_PASSWORD
         };
-        let form = format!("password={next}&confirm_password={next}");
+        let form = format!("password={next}&confirm_password={next}{extra}");
         let path = TokenPurpose::PasswordReset.path(&raw);
         let response = self.browser.post(&path, &form).await;
         assert_eq!(response.status(), StatusCode::SEE_OTHER);

@@ -23,6 +23,7 @@ pub enum PromptEvent {
     AddPasskey,
     RemovePasskey,
     ResetPassword,
+    ResetRemovingPasskeys,
 }
 
 use PromptEvent as E;
@@ -58,6 +59,11 @@ pub const PASSKEY_PROMPT: Machine<PromptState, PromptEvent> = Machine {
             "src/passkeys/actions/manage.rs:remove_passkey",
             "query_delete_passkey",
             &[E::RemovePasskey],
+        ),
+        writer(
+            "src/passkeys/lifecycle.rs:remove_every_passkey",
+            "query_delete_all_passkeys",
+            &[E::ResetRemovingPasskeys],
         ),
     ],
 };
@@ -99,6 +105,9 @@ pub fn expect(from: PromptState, event: PromptEvent) -> Expect<PromptState> {
         (S::HasPasskeySnoozed, E::RemovePasskey) => Moves(S::Snoozed),
         (S::HasPasskeyDeclined, E::RemovePasskey) => Moves(S::Declined),
         (_, E::RemovePasskey) => Unreachable(NO_PASSKEY),
+        (S::HasPasskey, E::ResetRemovingPasskeys) => Moves(S::Due),
+        (S::HasPasskeySnoozed, E::ResetRemovingPasskeys) => Moves(S::Snoozed),
+        (S::HasPasskeyDeclined, E::ResetRemovingPasskeys) => Moves(S::Declined),
         _ => Refused,
     }
 }
@@ -126,6 +135,7 @@ impl Labeled for PromptEvent {
             E::AddPasskey => "Adds a passkey",
             E::RemovePasskey => "Removes every passkey",
             E::ResetPassword => "Signs in through a reset link",
+            E::ResetRemovingPasskeys => "Resets the password, removing every passkey",
         }
     }
 }

@@ -15,6 +15,7 @@ use crate::auth::token_purpose::TokenPurpose;
 use crate::devices::lifecycle::end_every_device;
 use crate::env::Env;
 use crate::ids::UserId;
+use crate::passkeys::lifecycle::remove_every_passkey;
 use crate::secret::hash_secret;
 use crate::two_factor::actions::{second_factor_matches, wrong_code};
 use crate::user::events::{AccountEventKind, EventSource, record_event};
@@ -27,6 +28,8 @@ mod lookup;
 
 pub use lookup::{LinkState, link_is_valid, link_payload, link_state};
 use lookup::{asks_for_code, link_holder};
+
+pub const REMOVE_PASSKEYS_FIELD: &str = "remove_passkeys";
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -45,6 +48,9 @@ pub struct NewPassword {
         length(max = 32)
     )]
     pub code: String,
+    #[serde(default, deserialize_with = "crate::utils::checkbox")]
+    #[schemars(description = "On a password reset, also remove every passkey on the account.")]
+    pub remove_passkeys: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +76,12 @@ impl ActionProblem for LinkPasswordProblem {
     }
 }
 
+struct Chosen<'a> {
+    password_hash: &'a str,
+    code: Option<&'a str>,
+    remove_passkeys: bool,
+}
+
 pub async fn set_password_from_link(
     env: &Env<'_>,
     purpose: TokenPurpose,
@@ -91,8 +103,12 @@ pub async fn set_password_from_link(
     }
 
     let password_hash = hash_password(&input.password).await?;
-    let code = needs_code.then_some(input.code.as_str());
-    let outcome = use_link(env, purpose, token, &holder, &password_hash, code).await?;
+    let chosen = Chosen {
+        password_hash: &password_hash,
+        code: needs_code.then_some(input.code.as_str()),
+        remove_passkeys: input.remove_passkeys,
+    };
+    let outcome = use_link(env, purpose, token, &holder, &chosen).await?;
     if needs_code && outcome.is_ok() {
         env.limits()
             .clear_failed_second_factors(&holder.email)
@@ -118,21 +134,20 @@ async fn use_link(
     purpose: TokenPurpose,
     token: &str,
     holder: &User,
-    password_hash: &str,
-    code: Option<&str>,
+    chosen: &Chosen<'_>,
 ) -> Outcome<User, LinkPasswordProblem> {
     let mut tx = env.db().begin().await?;
     query_lock_user(holder.id, &mut *tx).await?;
     let Some(user_id) = consume_link(purpose, token, env.now(), &mut tx).await? else {
         return fail(LinkPasswordProblem::ExpiredLink);
     };
-    if let Some(code) = code
+    if let Some(code) = chosen.code
         && !second_factor_matches(env, holder, code, &mut tx).await?
     {
         tx.commit().await?;
         return fail(LinkPasswordProblem::WrongCode);
     }
-    let applied = apply_password(env, purpose, user_id, password_hash, &mut tx).await?;
+    let applied = apply_password(env, purpose, user_id, chosen, &mut tx).await?;
     tx.commit().await?;
     match applied {
         Some(user) => Ok(Ok(user)),
@@ -158,10 +173,11 @@ async fn apply_password(
     env: &Env<'_>,
     purpose: TokenPurpose,
     user_id: UserId,
-    password_hash: &str,
+    chosen: &Chosen<'_>,
     tx: &mut PgConnection,
 ) -> topcoat::Result<Option<User>> {
     let source = EventSource::email_link(user_id);
+    let password_hash = chosen.password_hash;
     match purpose {
         TokenPurpose::EmailVerification => {
             let Some(user) =
@@ -180,7 +196,7 @@ async fn apply_password(
             .await?;
             Ok(Some(user))
         }
-        TokenPurpose::PasswordReset => reset_password(env, user_id, password_hash, tx).await,
+        TokenPurpose::PasswordReset => reset_password(env, user_id, chosen, tx).await,
         TokenPurpose::EmailChange => Ok(None),
     }
 }
@@ -188,16 +204,19 @@ async fn apply_password(
 async fn reset_password(
     env: &Env<'_>,
     user_id: UserId,
-    password_hash: &str,
+    chosen: &Chosen<'_>,
     tx: &mut PgConnection,
 ) -> topcoat::Result<Option<User>> {
-    let Some(user) = query_update_password(user_id, password_hash, &mut *tx).await? else {
+    let Some(user) = query_update_password(user_id, chosen.password_hash, &mut *tx).await? else {
         return Ok(None);
     };
     end_every_device(user_id, &mut *tx).await?;
     let source = EventSource::email_link(user_id);
     let kind = AccountEventKind::PasswordReset;
     after_password_change(env, &source, kind, &user, tx).await?;
+    if chosen.remove_passkeys {
+        remove_every_passkey(env, &source, &user, tx).await?;
+    }
     Ok(Some(user))
 }
 

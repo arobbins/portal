@@ -6,13 +6,13 @@ use topcoat::{
 };
 
 use crate::action::ActionProblem;
-use crate::auth::actions::LinkPasswordProblem;
+use crate::auth::actions::{LinkPasswordProblem, REMOVE_PASSKEYS_FIELD};
 use crate::auth::password::{
     CONFIRMATION_FIELD, MIN_PASSWORD_LENGTH, PASSWORD_FIELD, PasswordProblem,
 };
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{
-    Autocomplete, FormVariant, InputType, form, form_actions, form_error, form_field,
+    Autocomplete, FormVariant, InputType, checkbox, form, form_actions, form_error, form_field,
 };
 use crate::two_factor::actions::CODE_FIELD;
 
@@ -60,6 +60,7 @@ pub async fn new_password_form(
     submit_label: &str,
     #[default] problem: Option<LinkPasswordProblem>,
     #[default] asks_code: bool,
+    #[default] remove_passkeys: Option<bool>,
 ) -> Result<impl View> {
     let is_submitting = signal(cx, || false);
     let password_problem = match problem {
@@ -82,6 +83,14 @@ pub async fn new_password_form(
                     hint: Some(CODE_HINT),
                     required: true,
                     attrs: attributes! { autocapitalize="off" spellcheck="false" }
+                )
+            }
+            if let Some(ticked) = remove_passkeys {
+                checkbox(
+                    label: "Also remove my passkeys",
+                    id: "remove-passkeys",
+                    name: REMOVE_PASSKEYS_FIELD,
+                    checked: ticked
                 )
             }
             if let Some(problem) = problem {

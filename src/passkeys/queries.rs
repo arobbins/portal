@@ -17,6 +17,12 @@ pub struct Passkey {
     pub last_used_at: Option<time::OffsetDateTime>,
 }
 
+#[derive(Debug)]
+pub struct RemovedPasskey {
+    pub public_id: String,
+    pub name: String,
+}
+
 pub struct NewPasskey<'a> {
     pub user_id: UserId,
     pub public_id: &'a str,
@@ -33,6 +39,18 @@ pub async fn query_list_passkeys(
     sqlx::query_as!(
         Passkey,
         "SELECT id, public_id, credential_id, passkey AS \"passkey: Json<WebauthnPasskey>\", name, backup_eligible, backed_up, created_at, last_used_at FROM user_passkeys WHERE user_id = $1 ORDER BY created_at",
+        user_id.get(),
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn query_list_passkey_names(
+    user_id: UserId,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT name FROM user_passkeys WHERE user_id = $1 ORDER BY created_at, id",
         user_id.get(),
     )
     .fetch_all(db)
@@ -135,6 +153,20 @@ pub async fn query_delete_passkey(
         user_id.get(),
     )
     .fetch_optional(db)
+    .await
+}
+
+pub async fn query_delete_all_passkeys(
+    user_id: UserId,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<RemovedPasskey>, sqlx::Error> {
+    sqlx::query_as!(
+        RemovedPasskey,
+        r#"WITH removed AS (DELETE FROM user_passkeys WHERE user_id = $1 RETURNING id, public_id, name, created_at)
+        SELECT public_id AS "public_id!", name AS "name!" FROM removed ORDER BY created_at, id"#,
+        user_id.get(),
+    )
+    .fetch_all(db)
     .await
 }
 

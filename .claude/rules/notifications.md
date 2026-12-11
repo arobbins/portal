@@ -12,8 +12,9 @@ paths:
 # Notifications and sign-in alerts
 
 - **Notifications** (`preferences/notifications.rs`): security emails
-  (password changed or reset, email changed, passkey added, API token
-  created, two-factor on or off) are always sent. Optional emails have a
+  (password changed or reset, email changed, passkey added, passkeys
+  removed by a reset, API token created, two-factor on or off) are always
+  sent. Optional emails have a
   `NotificationTopic` (today only `SignInAlerts`), are on until the user
   opts out (`notification_opt_outs`), check
   `preferences::sends(user_id, topic, db)` (opted in and the address

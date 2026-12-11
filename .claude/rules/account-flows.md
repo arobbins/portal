@@ -19,7 +19,12 @@ The invariants:
   is one job insert whatever the email (same answer and timing); the POST
   checks the link before argon2, bumps `session_version`, deletes every
   device row and API token and records one `password_reset` event. With two-factor on, the
-  same POST needs the code (`two-factor.md`).
+  same POST needs the code (`two-factor.md`). When the account has passkeys
+  the form lists them with "Also remove my passkeys", ticked by default
+  (passkey sign-in skips two-factor, so a stolen password could leave one
+  behind); ticked, the same transaction removes them all
+  (`passkeys::lifecycle::remove_every_passkey`: a `passkey_removed` event
+  each, one email naming them).
 - *Change email* (`change_email.rs`, `confirm_email.rs`): re-auth with
   `check_reauth`; the request only enqueues `EmailChangeJob`, so the answer
   never reveals whether the new address has an account. The new address

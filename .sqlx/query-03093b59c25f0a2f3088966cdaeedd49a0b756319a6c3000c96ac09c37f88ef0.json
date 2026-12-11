@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH removed AS (DELETE FROM user_passkeys WHERE user_id = $1 RETURNING id, public_id, name, created_at)\n        SELECT public_id AS \"public_id!\", name AS \"name!\" FROM removed ORDER BY created_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "public_id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_passkeys",
+            "name": "public_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_passkeys",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "03093b59c25f0a2f3088966cdaeedd49a0b756319a6c3000c96ac09c37f88ef0"
+}

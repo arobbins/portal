@@ -269,3 +269,53 @@ async fn a_passkey_sign_in_is_stamped_with_the_app_clock(db: PgPool) {
         .unwrap();
     assert_eq!(passkeys[0].last_used_at, Some(at));
 }
+
+#[sqlx::test]
+async fn a_passkey_removed_by_a_password_reset_no_longer_signs_in(db: PgPool) {
+    use crate::auth::actions::{NewPassword, set_password_from_link};
+    use crate::auth::token_purpose::TokenPurpose;
+
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let user = active_user("reset-holder@example.test", &db).await;
+    let caller = crate::action::Caller::browser(user.clone());
+    let session = session();
+    let authenticator = Authenticator::new();
+    let with_password = StartRegistration {
+        current_password: Some(TEST_PASSWORD.to_string()),
+    };
+    let adding = start_passkey_registration(&env, &session, &caller, &with_password).await;
+    let created = authenticator.create(&adding.unwrap().unwrap());
+    finish_passkey_registration(&env, &session, &caller, &created)
+        .await
+        .unwrap()
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, $4)",
+    )
+    .bind(user.id.get())
+    .bind(TokenPurpose::PasswordReset.as_str())
+    .bind(crate::secret::hash_secret("a-reset-link"))
+    .bind(env.now() + time::Duration::hours(1))
+    .execute(&db)
+    .await
+    .unwrap();
+    let input = NewPassword {
+        password: "a-brand-new-password".to_string(),
+        confirm_password: "a-brand-new-password".to_string(),
+        code: String::new(),
+        remove_passkeys: true,
+    };
+
+    set_password_from_link(&env, TokenPurpose::PasswordReset, "a-reset-link", &input)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let started = start_passkey_sign_in(&env, &session, &pressing_the_button()).await;
+    let assertion = authenticator.assert(&started.unwrap().unwrap(), user.webauthn_id);
+    let outcome = finish_passkey_sign_in(&env, &session, &assertion)
+        .await
+        .unwrap();
+    assert_eq!(outcome.unwrap_err(), PasskeySignInProblem::UnknownPasskey);
+}
