@@ -42,7 +42,7 @@ class Workers(unittest.TestCase):
         result = self.workers()
         self.assertEqual(result.returncode, 0, result.stderr)
         main = self.main.resolve()
-        expected = [f"run --focus=false --cwd {main} --label worker {n} -- claude --permission-mode auto /next"
+        expected = [f"run --interactive --focus=false --cwd {main} --label worker {n} -- claude --permission-mode auto /next"
                     for n in (1, 2)]
         self.assertEqual(self.rex_args.read_text().splitlines(), expected)
         self.assertIn("Started 2 workers", result.stdout)

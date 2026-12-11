@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { e2ePort, localWorkers, testDatabaseUrl } from "./support/environment";
+import { e2ePort, localWorkers, requirePinnedNode, testDatabaseUrl } from "./support/environment";
 import { MAIL_DIR } from "./support/mail";
 import {
   POSTMARK_WEBHOOK_PASSWORD,
@@ -15,6 +15,8 @@ import {
   stripeStubPort,
   stripeStubUrl,
 } from "./support/stripe";
+
+requirePinnedNode();
 
 const port = e2ePort();
 const baseURL = `http://localhost:${port}`;

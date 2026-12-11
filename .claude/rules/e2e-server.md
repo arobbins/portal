@@ -23,7 +23,9 @@ agents never collide or overload the machine; override with `E2E_PORT` /
 `TEST_DATABASE_URL` / `E2E_WORKERS`. A scratch database is always `<dev
 db>_<slug>_test` or `_build` (slug: lowercase letters, digits, `_`); two
 e2e servers never share one test database (emailed links name whichever
-server sent them).
+server sent them). Every config first runs `requirePinnedNode()` (same
+file), which stops on a Node major other than `.node-version`'s
+(`toolchain.md`).
 
 Scratch databases are dropped automatically, in the background (log:
 `target/scratch-databases.log`): `worktree-removed.sh` (PostToolUse on

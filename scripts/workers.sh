@@ -19,7 +19,7 @@ if ((running >= count)); then
 fi
 
 for n in $(seq $((running + 1)) "$count"); do
-  rex run --focus=false --cwd "$main" --label "worker $n" -- "${worker[@]}"
+  rex run --interactive --focus=false --cwd "$main" --label "worker $n" -- "${worker[@]}"
 done
 
 started=$((count - running))

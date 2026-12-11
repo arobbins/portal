@@ -6,6 +6,7 @@ import { basename } from "node:path";
 const MAIN_PORT = 3100;
 const WORKTREE_PORTS = 800;
 const ENV_FILE = new URL("../../.env", import.meta.url);
+const NODE_VERSION_FILE = new URL("../../.node-version", import.meta.url);
 
 function git(args: string): string {
   return execSync(`git ${args}`, { cwd: new URL(".", import.meta.url), encoding: "utf8" }).trim();
@@ -47,4 +48,15 @@ export function testDatabaseUrl(): string {
   const slug = worktreeSlug();
   const name = slug ? `${base}_${slug}_test` : `${base}_test`;
   return query ? `${name}?${query}` : name;
+}
+
+export function requirePinnedNode(): void {
+  const wanted = readFileSync(NODE_VERSION_FILE, "utf8").trim().split(".")[0];
+  const found = process.versions.node.split(".")[0];
+  if (found === wanted) return;
+  throw new Error(
+    `Playwright is running on Node ${process.version}, but .node-version pins Node ${wanted}. ` +
+      `Switch first: \`nvm use ${wanted}\`, or in a shell without nvm, ` +
+      `\`export PATH="$(scripts/pinned-node.sh):$PATH"\` from the project root.`,
+  );
 }

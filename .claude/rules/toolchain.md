@@ -19,8 +19,9 @@ paths:
   major. To upgrade, change both together. `check.sh` and
   `check-summary.sh` put the newest nvm install of that major first on
   `PATH` (`scripts/pinned-node.sh`), because tool shells here find an older
-  Node in `/usr/local/bin` first; a direct `npx playwright` doesn't, and
-  under Node 22 fails with `ERR_UNKNOWN_FILE_EXTENSION` for `stripe-stub.ts`.
+  Node in `/usr/local/bin` first. Every Playwright config stops at once on
+  another major (`requirePinnedNode`, `e2e/support/environment.ts`), naming
+  the fix, rather than failing later on `stripe-stub.ts`.
 - The Topcoat CLI is `cargo install topcoat-cli --version 0.12.1` (it uses
   the crate's own lockfile); after upgrading it, restart `topcoat dev`.
 - `sqlx-cli` is 0.9.0 locally and in CI, or CI's `.sqlx` check fails on

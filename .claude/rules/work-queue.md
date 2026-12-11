@@ -39,9 +39,11 @@ components`) or `Waiting`.
   then scores, asks and queues the new items; `scripts/workers.sh [1-3]`
   (default 2) tops the Rex tabs up to that many, each an interactive
   `claude --permission-mode auto /next` in the main checkout (counted from
-  `ps` by that exact command line, so shell wrappers don't count). The `next` skill claims, builds through the `task` skill, lands
-  under 70 on evidence, parks the rest (70+ and spec builds ask "Land it?"),
-  and loops. It renames its tab (`rex window rename`) at each claim, using
+  `ps` by that exact command line, so shell wrappers don't count), started
+  by `rex run --interactive` so it reads `~/.zshrc` like the user's terminal
+  (nvm's pinned Node before `/usr/local/bin`). The `next` skill claims,
+  builds through the `task` skill, lands under 70 on evidence, parks the
+  rest (70+ and spec builds ask "Land it?"), and loops. It renames its tab (`rex window rename`) at each claim, using
   the worktree's words, and before each wait.
 - Session start in the main checkout shows the open counts;
   `scripts/status.py` lists open items under Delivery.
