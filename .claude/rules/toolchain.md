@@ -43,8 +43,10 @@ paths:
 - Its `[env]` sets `RUST_MIN_STACK` to 8 MiB for whatever cargo runs
   (tests, coverage): unoptimized request handling is deep, and debug builds
   of the state-machine tests need about 3 MiB. Boxing their futures doesn't
-  help (the depth is in the poll chain); binaries started directly, like
-  the e2e server, keep the 2 MiB default.
+  help (the depth is in the poll chain). Binaries started directly keep
+  the 2 MiB default, so the e2e server's entry in `e2e/playwright.config.ts`
+  sets `RUST_MIN_STACK` too (the explore server reuses that entry);
+  without it the debug server overflows its stack under load.
 - Its `runner` (`scripts/test_runner.py`) runs a worktree's Rust tests on
   the worktree's own Postgres server: `worktrees.md`.
 - CI jobs, its Postgres and pinned actions: `ci.md`.

@@ -81,6 +81,7 @@ export default defineConfig({
         MAIL_DIR,
         RATE_LIMITS: "relaxed",
         RUST_LOG: "warn",
+        RUST_MIN_STACK: "8388608",
         CARGO_TARGET_DIR: "target/e2e",
         STRIPE_SECRET_KEY,
         STRIPE_WEBHOOK_SECRET,
