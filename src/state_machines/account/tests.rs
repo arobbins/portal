@@ -9,7 +9,8 @@ use crate::auth::actions::{
     ChangePassword, DeleteAccount, NewPassword, Register, change_password, delete_account,
     finish_registrations, register, set_password_from_link,
 };
-use crate::auth::links::{TokenPurpose, delete_stale_sign_ups};
+use crate::auth::links::delete_stale_sign_ups;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::env::{App, Env};
 use crate::ids::UserId;
 use crate::secret::{hash_secret, random_base62};

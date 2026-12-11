@@ -1,7 +1,7 @@
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 
-use super::log::AdminLogAction;
+use super::log_action::AdminLogAction;
 use crate::ids::UserId;
 use crate::user::model::Role;
 

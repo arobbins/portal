@@ -1,5 +1,5 @@
-use super::newsletters::newsletters_of;
-use super::notifications::{NotificationTopic, wants};
+use super::notifications::NotificationTopic;
+use super::{newsletters_of, wants};
 use crate::data_export::{Dataset, yes_no};
 use crate::env::Env;
 use crate::user::model::User;

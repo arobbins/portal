@@ -8,8 +8,8 @@ use topcoat::{Result, router::content::Json};
 use crate::action::{ActionError, ActionProblem, Caller};
 use crate::api::action::{ApiAction, Effect, PublicApiAction};
 use crate::api::catalog::Endpoint;
+use crate::api::describe::{endpoint, to_value};
 use crate::api::problem::action_failed;
-use crate::api::registry::{endpoint, to_value};
 use crate::env::Env;
 use crate::permission::Permission;
 

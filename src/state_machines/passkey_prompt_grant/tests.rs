@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 use sqlx::PgPool;
 
 use super::*;
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::env::App;
 use crate::ids::UserId;
 use crate::passkeys::prompt_grant::{PASSKEY_PROMPT_GRANT as GRANT_KEY, PASSKEY_PROMPT_WINDOW};

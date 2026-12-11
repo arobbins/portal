@@ -1,25 +1,6 @@
 {
   "cycles": [
     [
-      "admin::log",
-      "admin::queries"
-    ],
-    [
-      "admin::pages::user_actions",
-      "admin::pages::user_page",
-      "admin::pages::user_routes",
-      "admin::pages::users_page"
-    ],
-    [
-      "api::registry",
-      "api::tool"
-    ],
-    [
-      "auth::emails",
-      "auth::links",
-      "auth::queries"
-    ],
-    [
       "auth::pages::login",
       "auth::pages::reauth_field",
       "auth::pages::register",
@@ -30,36 +11,12 @@
       "two_factor::pages::challenge_page"
     ],
     [
-      "billing::pages::pricing_page",
-      "billing::pages::pricing_periods"
-    ],
-    [
       "config",
       "env",
       "jobs",
       "jobs::worker",
       "mail",
       "mail::job"
-    ],
-    [
-      "feedback::actions",
-      "feedback::actions::list",
-      "feedback::actions::send",
-      "feedback::queries"
-    ],
-    [
-      "oauth::client",
-      "oauth::metadata_document"
-    ],
-    [
-      "oauth::pages::approval_form",
-      "oauth::pages::authorize_page",
-      "oauth::pages::upgrade_needed"
-    ],
-    [
-      "preferences::newsletters",
-      "preferences::notifications",
-      "preferences::queries"
     ]
   ],
   "upward_imports": [

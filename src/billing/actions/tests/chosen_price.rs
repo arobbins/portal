@@ -2,7 +2,7 @@ use sqlx::PgPool;
 
 use super::*;
 use crate::auth::actions::{Register, finish_registrations, register};
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::routes::LOGIN_PATH;
 use crate::state_machines::testing::{Browser, assets};
 

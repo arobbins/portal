@@ -3,6 +3,7 @@ pub mod auth;
 pub mod body;
 pub mod browser_task;
 pub mod catalog;
+mod describe;
 pub mod handler;
 pub mod openapi;
 pub mod problem;

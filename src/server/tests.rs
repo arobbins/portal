@@ -192,7 +192,7 @@ async fn every_documented_endpoint_exists_and_needs_a_token_unless_public(db: Pg
 #[sqlx::test]
 async fn every_emailed_link_points_at_a_real_page(db: PgPool) {
     let app = test_app_with(db);
-    for purpose in crate::auth::links::TokenPurpose::ALL {
+    for purpose in crate::auth::token_purpose::TokenPurpose::ALL {
         let request = Request::get(purpose.path("not-a-real-token"))
             .header("host", "localhost")
             .body(Body::empty())

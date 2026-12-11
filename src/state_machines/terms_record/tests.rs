@@ -4,7 +4,7 @@ use topcoat::asset::AssetBundle;
 
 use super::*;
 use crate::auth::actions::finish_registrations;
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::env::App;
 use crate::ids::UserId;
 use crate::routes::LOGIN_PATH;

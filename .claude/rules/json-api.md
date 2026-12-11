@@ -16,9 +16,10 @@ paths:
 
 ## JSON API (`src/api/`)
 
-- **Registry** (`api/action.rs` trait, `api/registry.rs` docs, `api/tool.rs`
-  MCP tools, `api/serve.rs` routes): every API endpoint is an `ApiAction`
-  impl next to its action (id, group, method, path, summary, description,
+- **Registry** (`api/action.rs` trait, `api/registry.rs` the tool list,
+  `api/describe.rs` docs, `api/tool.rs` MCP tools, `api/serve.rs`
+  routes): every API endpoint is an `ApiAction` impl next to its action
+  (id, group, method, path, summary, description,
   permission, `EFFECT` (`Reads`/`Sets`/`Creates`: MCP tool annotations),
   `Input`/`Output`/`Problem` types, examples, problem docs) listed in
   `server::tools::tools()`. `Endpoint.scope` is `None` for `AnyToken` actions

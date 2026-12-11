@@ -35,7 +35,7 @@ paths:
   again, or `follow_email_change` in `confirm_email_change`).
 - The mark (`email_deliverability`) is read as `EmailDelivery` (`Ok` /
   `Bouncing` / `ReportedAsSpam`). Optional emails check
-  `preferences::notifications::sends`; everything else ignores the mark.
+  `preferences::sends`; everything else ignores the mark.
 - The notice (`pages/delivery_notice.rs`) tops every account page (not
   admin). Try again is a plain POST (`/account/email-delivery/reactivate`,
   hidden `from` matched against `AccountPage::ALL`), 3 per hour per

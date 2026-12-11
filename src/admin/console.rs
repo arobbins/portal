@@ -7,7 +7,8 @@
 
 use sqlx::PgPool;
 
-use super::log::{AdminLogAction, log_admin_action};
+use super::log::log_admin_action;
+use super::log_action::AdminLogAction;
 use crate::email::parse_email;
 use crate::terms::actions::clear_terms;
 use crate::user::model::Role;

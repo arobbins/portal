@@ -6,12 +6,12 @@ use sqlx::PgConnection;
 use crate::action::{ActionProblem, ActionResult, Caller, ProblemSpec, authorize, fail};
 use crate::api_tokens::lifecycle::revoke_all_for_user;
 use crate::auth::emails::password_changed_email;
-use crate::auth::links::TokenPurpose;
 use crate::auth::password::{
     CurrentPasswordProblem, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PasswordProblem,
     check_current_password, check_new_password, hash_password,
 };
 use crate::auth::queries::query_delete_user_tokens;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::devices::known::forget_devices_of;
 use crate::env::Env;
 use crate::jobs::enqueue;

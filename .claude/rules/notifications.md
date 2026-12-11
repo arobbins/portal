@@ -1,5 +1,6 @@
 ---
 paths:
+  - "src/preferences.rs"
   - "src/preferences/**"
   - "src/devices/known.rs"
   - "src/devices/known/**"
@@ -14,8 +15,9 @@ paths:
   (password changed or reset, email changed, passkey added, API token
   created, two-factor on or off) are always sent. Optional emails have a
   `NotificationTopic` (today only `SignInAlerts`), are on until the user
-  opts out (`notification_opt_outs`), check `sends(user_id, topic, db)`
-  (opted in and the address isn't marked undeliverable;
+  opts out (`notification_opt_outs`), check
+  `preferences::sends(user_id, topic, db)` (opted in and the address
+  isn't marked undeliverable;
   `email-deliverability.md`) before queueing, and end with a link to the
   Notifications card plus a signed one-click unsubscribe link. **New
   sign-in alerts**: `sign_in` sets an HttpOnly `known_device` cookie (only

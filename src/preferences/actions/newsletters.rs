@@ -9,10 +9,11 @@ use crate::action::{ActionResult, Caller, authorize};
 use crate::env::Env;
 use crate::ids::UserId;
 use crate::permission::Permission;
-use crate::preferences::newsletters::{Newsletter, subscribed};
+use crate::preferences::newsletters::Newsletter;
 use crate::preferences::queries::{
     query_delete_newsletter_opt_out, query_insert_newsletter_opt_out,
 };
+use crate::preferences::subscribed;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 
 const GENERAL_DESCRIPTION: &str = "The General newsletter: news about the app.";

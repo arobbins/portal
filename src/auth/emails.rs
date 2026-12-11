@@ -1,4 +1,4 @@
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::mail::{Email, EmailTemplate, Part};
 
 pub fn register_verification_email(recipient: &str, verify_url: &str) -> Email {

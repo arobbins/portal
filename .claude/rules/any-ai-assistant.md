@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/oauth/client.rs"
+  - "src/oauth/client_metadata.rs"
   - "src/oauth/redirect.rs"
   - "src/oauth/authorize.rs"
   - "src/oauth/grant.rs"
@@ -20,8 +21,9 @@ paths:
 - No code path depends on which client connects. Known clients exist only
   as profiles (`docs/mcp-clients/*.json`, replayed by
   `server/mcp_client_tests.rs`) and in the table in `docs/mcp-clients.md`.
-- Registration (`oauth/client.rs`, DCR and metadata documents alike): a
-  client is public when `"none"` is its `token_endpoint_auth_method`, is in
+- Registration (`oauth/client_metadata.rs`, DCR and metadata documents
+  alike): a client is public when `"none"` is its
+  `token_endpoint_auth_method`, is in
   `token_endpoint_auth_methods_supported`, or neither is given; only
   secrets or signed JWTs are refused. Its grant and response types are
   ignored: it only ever gets the code flow and refresh tokens.

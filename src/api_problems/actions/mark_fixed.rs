@@ -4,7 +4,8 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use crate::action::{ActionResult, Caller, authorize};
-use crate::admin::log::{AdminLogAction, log_admin_action_about};
+use crate::admin::log::log_admin_action_about;
+use crate::admin::log_action::AdminLogAction;
 use crate::api_problems::queries::query_delete_api_problem;
 use crate::env::Env;
 use crate::permission::Permission;

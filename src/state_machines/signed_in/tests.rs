@@ -9,7 +9,7 @@ use super::*;
 use crate::action::Caller;
 use crate::admin::actions::{TargetUser, disable_user, sign_out_user};
 use crate::auth::actions::{NewPassword, confirm_email_change, set_password_from_link};
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::devices::lifecycle::delete_stale_devices;
 use crate::env::{App, Clock};
 use crate::ids::UserId;

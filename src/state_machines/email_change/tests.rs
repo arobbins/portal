@@ -12,7 +12,7 @@ use crate::auth::actions::{
     ChangeEmail, ChangePassword, EmailChangeJob, NewPassword, change_password,
     pending_email_change, request_email_change, set_password_from_link,
 };
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::devices::actions::sign_out_other_devices;
 use crate::devices::lifecycle::{SignInMethod, start_device};
 use crate::env::{App, Env};

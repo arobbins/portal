@@ -17,9 +17,9 @@ use crate::action::{ActionProblem, page_status};
 use crate::auth::actions::{
     EMAIL_FIELD, RequestPasswordReset, ResetRequestProblem, request_password_reset,
 };
-use crate::auth::links::TokenPurpose;
 use crate::auth::pages::login::login_page;
 use crate::auth::session::redirect_signed_in_users;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{
     Autocomplete, FormVariant, InputType, form, form_actions, form_error, form_field,

@@ -11,7 +11,8 @@ use crate::admin::actions::{TargetUser, disable_user};
 use crate::auth::actions::{
     PasswordResetJob, RequestPasswordReset, confirm_email_change, request_password_reset,
 };
-use crate::auth::links::{TokenPurpose, delete_stale_sign_ups};
+use crate::auth::links::delete_stale_sign_ups;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::env::{App, Env};
 use crate::jobs::{Handler, Worker};
 use crate::secret::{hash_secret, random_base62};

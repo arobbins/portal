@@ -4,10 +4,11 @@ use topcoat::router::StatusCode;
 
 use crate::action::{ActionProblem, Outcome, ProblemSpec, fail};
 use crate::auth::emails::email_changed_email;
-use crate::auth::links::{TokenPurpose, expired_link};
+use crate::auth::links::expired_link;
 use crate::auth::queries::{
     StoredLink, query_consume_user_token, query_delete_user_tokens, query_get_valid_user_token,
 };
+use crate::auth::token_purpose::TokenPurpose;
 use crate::devices::lifecycle::{end_every_device, end_other_devices};
 use crate::env::Env;
 use crate::ids::UserId;

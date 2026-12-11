@@ -1,5 +1,5 @@
-use crate::auth::links::TokenPurpose;
 use crate::auth::queries::query_get_valid_user_token;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::env::Env;
 use crate::secret::hash_secret;
 use crate::two_factor::actions::needs_second_factor;

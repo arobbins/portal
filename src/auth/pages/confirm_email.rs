@@ -13,9 +13,9 @@ use topcoat::{
 use crate::account::tabs::AccountPage;
 use crate::action::{ActionProblem, page_status};
 use crate::auth::actions::{ConfirmEmailProblem, confirm_email_change, pending_email_change};
-use crate::auth::links::TokenPurpose;
 use crate::auth::pages::expired_link::expired_link;
 use crate::auth::session::{current_device, current_user, stay_signed_in};
+use crate::auth::token_purpose::TokenPurpose;
 use crate::components::button::{ButtonType, button};
 use crate::components::form::{FormVariant, form, form_actions, form_error};
 use crate::components::notice::notice;

@@ -3,51 +3,10 @@ use std::net::IpAddr;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
+use super::log_action::AdminLogAction;
 use super::queries::{LogTarget, NewLogEntry, query_insert_admin_log};
-use crate::user::events::{
-    AccountEventKind, EventSource, NewAccountEvent, query_insert_account_event,
-};
+use crate::user::events::{EventSource, NewAccountEvent, query_insert_account_event};
 use crate::user::model::User;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub enum AdminLogAction {
-    AccountDeleted,
-    AccountDisabled,
-    AccountEnabled,
-    AdminGranted,
-    AdminRevoked,
-    ApiProblemFixed,
-    SignedOutEverywhere,
-    VerificationResent,
-}
-
-impl AdminLogAction {
-    pub fn event_kind(self) -> Option<AccountEventKind> {
-        match self {
-            Self::AccountDeleted | Self::ApiProblemFixed => None,
-            Self::AccountDisabled => Some(AccountEventKind::AccountDisabled),
-            Self::AccountEnabled => Some(AccountEventKind::AccountEnabled),
-            Self::AdminGranted => Some(AccountEventKind::AdminGranted),
-            Self::AdminRevoked => Some(AccountEventKind::AdminRevoked),
-            Self::SignedOutEverywhere => Some(AccountEventKind::SignedOutEverywhere),
-            Self::VerificationResent => Some(AccountEventKind::VerificationResent),
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::AccountDeleted => "Deleted the account",
-            Self::AccountDisabled => "Disabled the account",
-            Self::AccountEnabled => "Enabled the account",
-            Self::AdminGranted => "Made them an admin",
-            Self::AdminRevoked => "Removed their admin role",
-            Self::ApiProblemFixed => "Marked API problem fixed",
-            Self::SignedOutEverywhere => "Signed them out everywhere",
-            Self::VerificationResent => "Resent the confirmation email",
-        }
-    }
-}
 
 pub async fn log_admin_action(
     admin: Option<&User>,

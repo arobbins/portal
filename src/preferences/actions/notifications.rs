@@ -8,8 +8,9 @@ use sqlx::PgConnection;
 use crate::action::{ActionResult, Caller, authorize};
 use crate::env::Env;
 use crate::permission::Permission;
-use crate::preferences::notifications::{NotificationTopic, wants};
+use crate::preferences::notifications::NotificationTopic;
 use crate::preferences::queries::{query_delete_opt_out, query_insert_opt_out};
+use crate::preferences::wants;
 use crate::user::events::{AccountEventKind, EventSource, record_event};
 
 pub const SIGN_IN_ALERTS_FIELD: &str = "sign_in_alerts";

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use url::Url;
 
-use crate::oauth::client::{CheckedClient, ClientMetadata, check_metadata};
+use crate::oauth::client_metadata::{CheckedClient, ClientMetadata, check_metadata};
 
 pub const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 pub const MAX_DOCUMENT_BYTES: usize = 5 * 1024;

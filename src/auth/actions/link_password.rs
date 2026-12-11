@@ -6,11 +6,12 @@ use topcoat::router::StatusCode;
 
 use super::change_password::after_password_change;
 use crate::action::{ActionProblem, Outcome, ProblemSpec, TooManyAttempts, fail};
-use crate::auth::links::{TokenPurpose, expired_link};
+use crate::auth::links::expired_link;
 use crate::auth::password::{
     MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, PasswordProblem, check_new_password, hash_password,
 };
 use crate::auth::queries::{query_consume_user_token, query_delete_user_tokens};
+use crate::auth::token_purpose::TokenPurpose;
 use crate::devices::lifecycle::end_every_device;
 use crate::env::Env;
 use crate::ids::UserId;

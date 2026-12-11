@@ -234,7 +234,7 @@ pub async fn admin_caller(email: &str, db: &sqlx::PgPool) -> crate::action::Call
 
 pub async fn reset_link(app: &App, email: &str) -> Option<String> {
     use crate::auth::actions::{PasswordResetJob, RequestPasswordReset, request_password_reset};
-    use crate::auth::links::TokenPurpose;
+    use crate::auth::token_purpose::TokenPurpose;
     use crate::jobs::{Handler, Worker};
 
     let input = RequestPasswordReset {
@@ -261,7 +261,7 @@ pub async fn subjects_to(email: &str, db: &sqlx::PgPool) -> Vec<String> {
 }
 
 pub async fn latest_link(
-    purpose: crate::auth::links::TokenPurpose,
+    purpose: crate::auth::token_purpose::TokenPurpose,
     to: &str,
     db: &sqlx::PgPool,
 ) -> Option<String> {

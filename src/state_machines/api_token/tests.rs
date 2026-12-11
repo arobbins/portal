@@ -14,7 +14,7 @@ use crate::api_tokens::lifecycle::{delete_long_expired, find_grant};
 use crate::api_tokens::lifetime::TokenLifetime;
 use crate::api_tokens::token::generate_api_token;
 use crate::auth::actions::{ChangePassword, NewPassword, change_password, set_password_from_link};
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::env::{App, Clock, Env};
 use crate::secret::{hash_secret, random_base62};
 use crate::state_machines::testing::{Browser, assets};

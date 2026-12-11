@@ -2,6 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{ActionProblem, ListedProblem, ProblemSpec, TooManyAttempts};
+use crate::feedback::category::FeedbackCategory;
 
 mod list;
 mod send;
@@ -15,54 +16,6 @@ const MESSAGE_FIELD: &str = "message";
 const ENDPOINT_FIELD: &str = "endpoint";
 const PROBLEM_CODE_FIELD: &str = "problem_code";
 const REQUEST_ID_FIELD: &str = "request_id";
-
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-    JsonSchema,
-    sqlx::Type,
-    strum::IntoStaticStr,
-)]
-#[strum(serialize_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-#[serde(rename_all = "snake_case")]
-pub enum FeedbackCategory {
-    ConfusingDocs,
-    UnexpectedError,
-    MissingCapability,
-    WrongSchema,
-    Other,
-}
-
-impl FeedbackCategory {
-    #[cfg(test)]
-    pub const ALL: [Self; 5] = [
-        Self::ConfusingDocs,
-        Self::UnexpectedError,
-        Self::MissingCapability,
-        Self::WrongSchema,
-        Self::Other,
-    ];
-
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::ConfusingDocs => "Confusing docs",
-            Self::UnexpectedError => "Unexpected error",
-            Self::MissingCapability => "Missing capability",
-            Self::WrongSchema => "Wrong schema",
-            Self::Other => "Other",
-        }
-    }
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

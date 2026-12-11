@@ -1,18 +1,18 @@
 use topcoat::{
     Result,
     context::Cx,
-    router::{href, request},
+    router::request,
     runtime::{Event, Signal},
     view::{View, attributes, component, view},
 };
 
 use super::plan_actions::choose_button;
 use super::plan_offers::{OfferPrices, PlanOffer};
-use super::pricing_page::pricing_page;
 use crate::billing::actions::{Billing, BillingStatus};
 use crate::billing::catalog::PaidPrice;
 use crate::billing::period::{BILLING_PARAM, BillingPeriod};
 use crate::components::toggle::toggle;
+use crate::routes::PRICING_PATH;
 
 const BILLED_YEARLY: &str = "Billed yearly";
 const PRICE_CLASS: &str = "p-pricing__price";
@@ -28,11 +28,10 @@ pub fn picked_period(cx: &Cx) -> BillingPeriod {
     BillingPeriod::from_param(value.as_deref())
 }
 
-fn period_href(cx: &Cx, period: BillingPeriod) -> String {
-    let base = href!(pricing_page).resolve(cx);
+fn period_href(period: BillingPeriod) -> String {
     match period.query() {
-        Some(query) => format!("{base}?{query}"),
-        None => base.to_string(),
+        Some(query) => format!("{PRICING_PATH}?{query}"),
+        None => PRICING_PATH.to_string(),
     }
 }
 
@@ -136,8 +135,8 @@ async fn billed_yearly_switch(
     is_yearly: &Signal<bool>,
     flipped: &Signal<bool>,
 ) -> Result<impl View> {
-    let yearly_href = period_href(cx, BillingPeriod::Yearly);
-    let monthly_href = period_href(cx, BillingPeriod::Monthly);
+    let yearly_href = period_href(BillingPeriod::Yearly);
+    let monthly_href = period_href(BillingPeriod::Monthly);
     let (other_href, other_label) = if picked == BillingPeriod::Yearly {
         (monthly_href.clone(), "Show monthly prices")
     } else {

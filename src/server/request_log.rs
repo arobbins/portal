@@ -7,7 +7,7 @@ use axum::middleware::map_request;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::trace::TraceLayer;
 
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::routes::UNSUBSCRIBE_PATH;
 use crate::web::{REQUEST_ID_HEADER, parse_request_id};
 

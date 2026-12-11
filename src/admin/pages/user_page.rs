@@ -2,16 +2,13 @@ use topcoat::{
     Result,
     context::Cx,
     metadata::Metadata,
-    router::{error::not_found, href, page, path_param},
+    router::{error::not_found, page, path_param},
     view::{View, component, view},
 };
 
 use super::admin_access::require_admin;
 use super::admin_shell::admin_shell;
-use super::user_actions::user_actions_card;
-use super::user_routes::admin_action_problem;
 use super::user_view::{listed_status, role_label, status_label, terms_line};
-use super::users_page::admin_users_page;
 use crate::action::ActionProblem;
 use crate::activity::pages::activity_card::activity_list;
 use crate::admin::actions::{TargetUser, UserOverview, get_user};
@@ -25,6 +22,12 @@ use crate::flash::{Flash, flash_toast, flash_toasts, take_flash};
 use crate::site::page_title;
 use crate::utils::count;
 use crate::web::env;
+
+mod user_actions;
+mod user_routes;
+
+use user_actions::user_actions_card;
+use user_routes::admin_action_problem;
 
 path_param!(pub id);
 
@@ -47,7 +50,7 @@ pub async fn admin_user_page(cx: &Cx) -> Result<impl View> {
     let problem = admin_action_problem(cx);
     let toast = flash_toast(cx, take_flash(cx, FLASHES).await?);
     let is_self = overview.user.id == caller.user.id;
-    let back = href!(admin_users_page).resolve(cx);
+    let back = AdminSection::Users.path();
 
     Ok(view! {
         admin_shell(

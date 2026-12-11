@@ -1,6 +1,7 @@
 use super::{AdminUserProblem, TargetUser, locked_target};
 use crate::action::{ActionResult, Caller, authorize, fail};
-use crate::admin::log::{AdminLogAction, log_admin_action};
+use crate::admin::log::log_admin_action;
+use crate::admin::log_action::AdminLogAction;
 use crate::auth::emails::account_removed_email;
 use crate::auth::links::{cancel_email_change, delete_every_link, queue_verification_link};
 use crate::devices::lifecycle::end_every_device;

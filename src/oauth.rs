@@ -2,6 +2,7 @@ pub mod access;
 pub mod actions;
 pub mod authorize;
 mod client;
+mod client_metadata;
 mod emails;
 pub mod export;
 pub mod grant;

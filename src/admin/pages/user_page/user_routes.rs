@@ -8,14 +8,14 @@ use topcoat::{
     },
 };
 
-use super::admin_access::require_admin;
-use super::user_page::{admin_user_page, id};
-use super::users_page::admin_users_page;
+use super::{admin_user_page, id};
 use crate::action::ActionError;
 use crate::admin::actions::{
     AdminUserProblem, TargetUser, delete_user, disable_user, enable_user, resend_verification,
     sign_out_user,
 };
+use crate::admin::pages::admin_access::require_admin;
+use crate::admin::sections::AdminSection;
 use crate::flash::{Flash, set_flash};
 use crate::web::{env, failure, redisplay, session};
 
@@ -56,7 +56,7 @@ pub async fn delete_user_submit(cx: &Cx, Form(input): Form<TargetUser>) -> Resul
     match delete_user(&env(cx), &caller, &input).await? {
         Ok(()) => {
             set_flash(&session(cx)?, Flash::UserDeleted).await?;
-            Ok(see_other(href!(admin_users_page).resolve(cx)))
+            Ok(see_other(AdminSection::Users.path()))
         }
         Err(error) => fail(cx, &input, error),
     }
@@ -81,7 +81,7 @@ async fn finish(
 
 fn fail(cx: &Cx, input: &TargetUser, error: ActionError<AdminUserProblem>) -> Result<SeeOther> {
     match error.for_browser()? {
-        AdminUserProblem::NotFound => Ok(see_other(href!(admin_users_page).resolve(cx))),
+        AdminUserProblem::NotFound => Ok(see_other(AdminSection::Users.path())),
         problem => {
             let path = href!(admin_user_page, id: input.id.as_str()).resolve(cx);
             Err(redisplay(path, problem))

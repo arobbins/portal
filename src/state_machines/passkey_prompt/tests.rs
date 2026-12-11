@@ -3,7 +3,7 @@ use sqlx::PgPool;
 use topcoat::asset::AssetBundle;
 
 use super::*;
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::env::App;
 use crate::ids::UserId;
 use crate::secret::{hash_secret, random_base62};

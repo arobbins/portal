@@ -16,10 +16,10 @@ use crate::action::{ActionProblem, page_status};
 use crate::auth::actions::{
     LinkPasswordProblem, LinkState, NewPassword, link_state, set_password_from_link,
 };
-use crate::auth::links::TokenPurpose;
 use crate::auth::pages::expired_link::expired_link;
 use crate::auth::pages::new_password_form::new_password_form;
 use crate::auth::session::sign_in;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::components::panel::{panel, panel_header, panel_text};
 use crate::devices::lifecycle::SignInMethod;
 use crate::flash::{Flash, set_flash};

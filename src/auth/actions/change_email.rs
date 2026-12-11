@@ -7,8 +7,9 @@ use crate::action::{
     ActionProblem, ActionResult, Caller, Outcome, ProblemSpec, TooManyAttempts, authorize, fail,
 };
 use crate::auth::emails::{email_change_email, email_in_use_email};
-use crate::auth::links::{NewLink, TokenPurpose, email_user_link};
+use crate::auth::links::{NewLink, email_user_link};
 use crate::auth::reauth::{PasskeyProof, ReauthProblem, check_reauth};
+use crate::auth::token_purpose::TokenPurpose;
 use crate::email::parse_email;
 use crate::env::{App, Env};
 use crate::ids::UserId;

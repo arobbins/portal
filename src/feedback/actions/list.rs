@@ -2,9 +2,9 @@ use std::convert::Infallible;
 
 use time::OffsetDateTime;
 
-use super::FeedbackCategory;
 use crate::action::{ActionResult, Caller, authorize};
 use crate::env::Env;
+use crate::feedback::category::FeedbackCategory;
 use crate::feedback::queries::{FeedbackRow, query_list_recent_api_feedback};
 use crate::permission::Permission;
 

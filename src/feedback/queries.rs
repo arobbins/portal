@@ -1,7 +1,7 @@
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 
-use super::actions::FeedbackCategory;
+use super::category::FeedbackCategory;
 
 use crate::ids::{ApiTokenId, ConnectionId, UserId};
 

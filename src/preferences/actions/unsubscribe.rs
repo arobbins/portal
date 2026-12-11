@@ -10,8 +10,9 @@ use crate::env::Env;
 use crate::jobs::enqueue;
 use crate::mail::SendEmail;
 use crate::preferences::emails::alerts_turned_off_email;
-use crate::preferences::notifications::{NotificationTopic, wants};
+use crate::preferences::notifications::NotificationTopic;
 use crate::preferences::unsubscribe::{LinkTarget, verify_link};
+use crate::preferences::wants;
 use crate::user::events::EventSource;
 use crate::user::queries::{query_get_user_by_id, query_lock_user};
 

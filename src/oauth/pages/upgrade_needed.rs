@@ -5,7 +5,7 @@ use topcoat::{
     view::{View, attributes, component, view},
 };
 
-use super::authorize_page::{DECISION_FIELD, DENY, authorize_submit};
+use super::authorize_route::{DECISION_FIELD, DENY, authorize_submit};
 use super::signed_in_as::signed_in_as;
 use crate::action::ID_FIELD;
 use crate::components::button::{ButtonType, ButtonVariant, button};

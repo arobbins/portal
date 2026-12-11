@@ -14,7 +14,7 @@ ROUTE_PREFIXES = (
 ROUTE_LITERAL = re.compile(r'"/(?:' + "|".join(map(re.escape, ROUTE_PREFIXES)) + r')(?:[/#?"{])')
 LIMIT_LITERAL = re.compile(r'"[^"\n]*\b\d+ ?(?:characters|KB|MB|hours?|minutes?|days?|seconds?)\b[^"\n]*"')
 LIMIT_TEST = re.compile(r"fn \w*(?:match(?:es)?_the_limits?|matches_the_lifetime)\w*\(")
-PATH_ALLOWED = {"src/auth/links.rs", "src/api/catalog.rs", "src/routes.rs"}
+PATH_ALLOWED = {"src/auth/token_purpose.rs", "src/api/catalog.rs", "src/routes.rs"}
 LIMIT_ALLOWED_PREFIXES = ("src/pages/styleguide",)
 SQL = re.compile(r'"\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\b')
 

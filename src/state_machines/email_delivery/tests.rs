@@ -13,7 +13,7 @@ use topcoat::asset::AssetBundle;
 use super::*;
 use crate::action::Caller;
 use crate::auth::actions::{ChangeEmail, EmailChangeJob, request_email_change};
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::deliverability::actions::email_delivery_of;
 use crate::deliverability::model::EmailDelivery;
 use crate::env::App;

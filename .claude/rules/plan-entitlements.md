@@ -6,6 +6,7 @@ paths:
   - "src/billing/pages/plan_includes.rs"
   - "src/oauth/pages/upgrade_needed.rs"
   - "src/oauth/pages/authorize_page.rs"
+  - "src/oauth/pages/authorize_route.rs"
   - "src/oauth/pages/connected_apps_card.rs"
 ---
 

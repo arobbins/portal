@@ -1,6 +1,6 @@
 use sqlx::PgExecutor;
 
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::ids::UserId;
 
 pub struct NewUserToken<'a> {

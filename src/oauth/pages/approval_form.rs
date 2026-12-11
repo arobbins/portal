@@ -6,7 +6,7 @@ use topcoat::{
     view::{View, attributes, component, view},
 };
 
-use super::authorize_page::{DECISION_FIELD, DENY, SCOPE_FIELD, authorize_submit};
+use super::authorize_route::{DECISION_FIELD, DENY, SCOPE_FIELD, authorize_submit};
 use super::signed_in_as::signed_in_as;
 use crate::action::{ActionProblem, ID_FIELD};
 use crate::api::scope::ApiScope;

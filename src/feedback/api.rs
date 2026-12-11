@@ -4,8 +4,9 @@ use crate::api::catalog::HttpMethod;
 use crate::api::registry::FEEDBACK_TOOL_ID;
 use crate::env::Env;
 use crate::feedback::actions::{
-    FeedbackCategory, FeedbackProblem, FeedbackReceipt, SendApiFeedback, send_api_feedback,
+    FeedbackProblem, FeedbackReceipt, SendApiFeedback, send_api_feedback,
 };
+use crate::feedback::category::FeedbackCategory;
 use crate::permission::Permission;
 
 pub struct SendFeedbackAction;

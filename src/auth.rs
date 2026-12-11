@@ -7,3 +7,4 @@ pub mod password;
 mod queries;
 pub mod reauth;
 pub mod session;
+pub mod token_purpose;

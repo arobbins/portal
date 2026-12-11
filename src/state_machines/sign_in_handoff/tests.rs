@@ -6,7 +6,7 @@ use topcoat::asset::AssetBundle;
 use super::*;
 use crate::account::tabs::AccountPage;
 use crate::api::scope::ApiScope;
-use crate::auth::links::TokenPurpose;
+use crate::auth::token_purpose::TokenPurpose;
 use crate::billing::testing::{FakeStripe, WEBHOOK_SECRET};
 use crate::env::App;
 use crate::ids::UserId;
