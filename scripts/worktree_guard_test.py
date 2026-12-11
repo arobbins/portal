@@ -110,6 +110,33 @@ class CommandsInTheMainCheckout(GuardTest):
             with self.subTest(command=command):
                 self.assertBlocked(bash(command, self.main), "EnterWorktree")
 
+    def test_formatting_another_repository_by_its_manifest_is_allowed(self):
+        other = Repos()
+        self.addCleanup(other.close)
+        for command in [f"cargo fmt --manifest-path {other.main}/Cargo.toml --all",
+                        f"cargo fmt --all --manifest-path={other.main}/Cargo.toml"]:
+            with self.subTest(command=command):
+                self.assertAllowed(bash(command, self.main))
+
+    def test_a_foreign_manifest_cannot_carry_a_format_of_this_checkout(self):
+        other = Repos()
+        self.addCleanup(other.close)
+        elsewhere = f"--manifest-path {other.main}/Cargo.toml"
+        for command in [f"cargo fmt --manifest-path {self.main}/Cargo.toml",
+                        "cargo fmt --manifest-path Cargo.toml",
+                        "cargo fmt --manifest-path $ELSEWHERE/Cargo.toml",
+                        f"cargo fmt {elsewhere} && cargo fmt",
+                        f"cargo fmt {elsewhere} & cargo fmt",
+                        f"cargo fmt {elsewhere} $(cargo fmt)",
+                        f"cargo fmt {elsewhere} `cargo fmt`",
+                        f"cargo fmt {elsewhere} -- src/main.rs",
+                        f"topcoat fmt {elsewhere} src/main.rs",
+                        f"cargo fmt {elsewhere} --manifest-path {self.main}/Cargo.toml",
+                        f'cargo fmt --manifest-path "{other.main}/a b/../../project/Cargo.toml"',
+                        f"cargo fmt --manifest-path {other.main}/../../{self.main.parent.name}/project/Cargo.toml"]:
+            with self.subTest(command=command):
+                self.assertBlocked(bash(command, self.main), "EnterWorktree")
+
     def test_checking_formatting_is_allowed(self):
         for command in ["cargo fmt --check", "topcoat fmt --check src/main.rs"]:
             with self.subTest(command=command):

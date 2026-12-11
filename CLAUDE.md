@@ -80,7 +80,9 @@ it lands without asking. Several changes at once, or "queue this": the
 
 ## Commands
 
-- Run: `topcoat dev` (:3000, main checkout only). E2E: `cd e2e && npm test` (:3100, own DB).
+- Run: `topcoat dev` (:3000, main checkout only; `tui topcoat-tail` runs
+  it with a live view of builds, requests, routes and logs). E2E:
+  `cd e2e && npm test` (:3100, own DB).
 - rtk leaves `cargo test`, Playwright and `git diff` unfiltered (its
   `exclude_commands`), so run them plainly; never add `rtk proxy`.
 - Dev database (read-only, secret columns hidden): `scripts/sql.sh "SELECT …"`.

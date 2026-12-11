@@ -18,8 +18,9 @@ paths:
 - Every change happens in a git worktree under `.claude/worktrees/`. The main
   checkout only receives landed work and runs `topcoat dev` on :3000.
   `worktree-guard.sh` (PreToolUse) blocks Claude's Write/Edit there (ignored
-  files excepted), any git write aimed at it (`-C` included), formatters and
-  `sqlx-prepare`. In a worktree it blocks `topcoat dev` and sqlx against
+  files excepted), any git write aimed at it (`-C` included), formatters
+  (except one plain `cargo fmt` naming an absolute `--manifest-path` in
+  another repository), and `sqlx-prepare`. In a worktree it blocks `topcoat dev` and sqlx against
   `.env`'s dev database; anywhere, pushing to `main` by hand. It is a guard
   against accidents, not a sandbox: other shell writes (`sed -i`, `>`, `cp`)
   pass, so never use them on the main checkout, and it lets everything

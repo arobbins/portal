@@ -77,9 +77,19 @@ guard_git() {
   done < <(grep -Eo "${GIT}${GIT_WRITES}" <<<"$command")
 }
 
+formats_another_repository() {
+  local shell_syntax='[;&|$`()<>"'"'"'\\]' manifest
+  [[ "$command" =~ $shell_syntax || "$command" == *$'\n'* ]] && return 1
+  runs 'topcoat[[:space:]]+fmt' && return 1
+  grep -Eq '(^|[[:space:]])--([[:space:]]|$)' <<<"$command" && return 1
+  manifest=$(grep -Eo -- '--manifest-path[=[:space:]]+[^[:space:]]+' <<<"$command" | sed -E 's/^--manifest-path[=[:space:]]+//')
+  [[ -n "$manifest" && "$manifest" != *$'\n'* && "$manifest" == /* && "$manifest" != *..* ]] || return 1
+  [[ $(checkout_kind "$(dirname "$manifest")") != main ]]
+}
+
 guard_main_command() {
   runs '(topcoat[[:space:]]+fmt|cargo[[:space:]]+fmt)' && ! grep -q -- '--check' <<<"$command" &&
-    block "$MAIN"
+    ! formats_another_repository && block "$MAIN"
   { grep -q 'sqlx-prepare\.sh' <<<"$command" || runs '(cargo[[:space:]]+sqlx[[:space:]]+prepare|sqlx[[:space:]]+migrate[[:space:]]+add)'; } &&
     block "$MAIN"
 }
