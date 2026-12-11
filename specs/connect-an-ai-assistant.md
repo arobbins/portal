@@ -62,7 +62,10 @@ on. They can see and disconnect connected assistants at any time.
   expired (10 minutes after they last acted on it, or the client's own timeout).
 - R9 Approval issues an access token valid for 1 hour and a refresh token. Each refresh
   replaces both; a refresh token lapses after 30 days unused. Reusing an already-replaced
-  refresh token disconnects the app (both tokens stop working). A code exchange or
+  refresh token 10 seconds or more after it was replaced disconnects the app (both tokens
+  stop working); within 10 seconds (a client retrying after a timeout, or two of its
+  workers refreshing at once) it only gets `invalid_grant` and the app stays connected
+  (server-tested at 5, 10 and 11 seconds and for a lost race). A code exchange or
   refresh either issues both new tokens or changes nothing (server-tested). While the
   account is disabled, refreshing gets `invalid_grant` and the connection stays, so it
   works again once the account is enabled (server-tested). Tokens are stored hashed,
@@ -137,8 +140,9 @@ unless a scenario says otherwise.
 - S4 Given the approval screen, when the person clicks Deny, then the client receives
   `access_denied` and Connected apps is empty. (covers R5)
 - S5 Given a connected client, when it refreshes, then it gets new tokens that work;
-  when the old refresh token is used again, then the app is disconnected and the new
-  tokens stop working. (covers R9)
+  when the old refresh token is used again at once, then it gets `invalid_grant` and the
+  new tokens still work. (covers R9; the disconnect on reuse 10 seconds or more after the
+  refresh is server-tested, not waited for here)
 - S6 Given a connected app, when the person opens Connected apps and disconnects it,
   then its tokens stop working and Recent activity shows "Connected …" then
   "Disconnected …". (covers R10, R11)
@@ -168,6 +172,11 @@ unless a scenario says otherwise.
   then that connection ends. (covers R10)
 
 ## Changes
+- 2026-12-11: from the 2026-12-10 security audit (queue #13, a brief the user decided):
+  a replaced refresh token used again within 10 seconds gets `invalid_grant` without
+  disconnecting the app (R9). S5 now checks the immediate reuse only; the disconnect from
+  10 seconds on is left to the Rust and state-machine tests so S5 stays fast (the user's
+  call).
 - 2026-12-11: R8: registering again for an account still awaiting a password sends a
   fresh link without the sign-in request, so a stranger can't attach their own to
   someone's pending sign-up (security audit).

@@ -254,42 +254,106 @@ async fn access_tokens_last_an_hour_and_refresh_tokens_thirty_idle_days(db: PgPo
     );
 }
 
+async fn refresh_at(
+    app: &App,
+    moment: OffsetDateTime,
+    client: &str,
+    token: &str,
+) -> Outcome<TokenResponse, TokenProblem> {
+    let moved = at(app, moment);
+    let env = moved.env(None);
+    issue_tokens(&env, &refresh_request(&env, client, token)).await
+}
+
+async fn gets_in(token: &TokenResponse, moment: OffsetDateTime, db: &PgPool) -> bool {
+    app_caller(&token.access_token, moment, db)
+        .await
+        .unwrap()
+        .is_some()
+}
+
 #[sqlx::test]
 async fn reusing_a_replaced_refresh_token_disconnects_the_app(db: PgPool) {
     let app = App::for_tests(db.clone());
-    let env = app.env(None);
     let user = active_user("rotate@example.test", &db).await;
     let (client, first) = connect_test_app(&app, &user, &[ApiScope::ProfileRead]).await;
+    let now = OffsetDateTime::now_utc();
 
-    let second = issue_tokens(&env, &refresh_request(&env, &client, &first.refresh_token))
+    let second = refresh_at(&app, now, &client, &first.refresh_token)
         .await
         .unwrap()
         .unwrap();
-    let now = OffsetDateTime::now_utc();
-    assert!(
-        app_caller(&first.access_token, now, &db)
-            .await
-            .unwrap()
-            .is_none()
-    );
-    assert!(
-        app_caller(&second.access_token, now, &db)
-            .await
-            .unwrap()
-            .is_some()
-    );
+    assert!(!gets_in(&first, now, &db).await);
+    assert!(gets_in(&second, now, &db).await);
 
-    let reused = issue_tokens(&env, &refresh_request(&env, &client, &first.refresh_token)).await;
+    let later = now + Duration::seconds(11);
+    let reused = refresh_at(&app, later, &client, &first.refresh_token).await;
     assert_eq!(reused.unwrap().err(), Some(TokenProblem::InvalidGrant));
-    assert!(
-        app_caller(&second.access_token, now, &db)
-            .await
-            .unwrap()
-            .is_none()
-    );
-    let again = issue_tokens(&env, &refresh_request(&env, &client, &second.refresh_token)).await;
+    assert!(!gets_in(&second, later, &db).await);
+    let again = refresh_at(&app, later, &client, &second.refresh_token).await;
     assert_eq!(again.unwrap().err(), Some(TokenProblem::InvalidGrant));
     assert_eq!(connections(&db).await, 0);
+}
+
+#[sqlx::test]
+async fn a_replaced_refresh_token_retried_within_ten_seconds_keeps_the_app(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let user = active_user("retry@example.test", &db).await;
+    let (client, first) = connect_test_app(&app, &user, &[ApiScope::ProfileRead]).await;
+    let now = OffsetDateTime::now_utc();
+    let second = refresh_at(&app, now, &client, &first.refresh_token)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let retry = now + Duration::seconds(5);
+    let retried = refresh_at(&app, retry, &client, &first.refresh_token).await;
+    assert_eq!(retried.unwrap().err(), Some(TokenProblem::InvalidGrant));
+    assert!(gets_in(&second, retry, &db).await);
+    assert_eq!(connections(&db).await, 1);
+    let third = refresh_at(&app, retry, &client, &second.refresh_token).await;
+    assert!(third.unwrap().is_ok());
+}
+
+#[sqlx::test]
+async fn the_retry_window_closes_at_exactly_ten_seconds(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let user = active_user("retry-edge@example.test", &db).await;
+    let (client, first) = connect_test_app(&app, &user, &[ApiScope::ProfileRead]).await;
+    let now = OffsetDateTime::now_utc();
+    refresh_at(&app, now, &client, &first.refresh_token)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let edge = now + REFRESH_REUSE_GRACE;
+    let reused = refresh_at(&app, edge, &client, &first.refresh_token).await;
+    assert_eq!(reused.unwrap().err(), Some(TokenProblem::InvalidGrant));
+    assert_eq!(connections(&db).await, 0);
+}
+
+async fn lose_every_replace_race(db: &PgPool) {
+    sqlx::raw_sql(
+        "CREATE FUNCTION test_lose_race() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$; CREATE TRIGGER test_lose_race BEFORE UPDATE ON oauth_tokens FOR EACH ROW EXECUTE FUNCTION test_lose_race();",
+    )
+    .execute(db)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test]
+async fn a_refresh_that_loses_the_race_to_replace_its_token_keeps_the_app(db: PgPool) {
+    let app = App::for_tests(db.clone());
+    let user = active_user("race@example.test", &db).await;
+    let (client, tokens) = connect_test_app(&app, &user, &[ApiScope::ProfileRead]).await;
+
+    lose_every_replace_race(&db).await;
+    assert_eq!(
+        refresh_with(&app, &client, &tokens.refresh_token).await,
+        Some(TokenProblem::InvalidGrant)
+    );
+    assert_eq!(connections(&db).await, 1);
+    assert!(app_still_works(&app, &tokens).await);
 }
 
 #[sqlx::test]

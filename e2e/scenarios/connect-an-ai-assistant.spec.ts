@@ -365,7 +365,7 @@ test("S4 denying sends access_denied and connects nothing", async ({ page, reque
   await expectNoApps(page, client);
 });
 
-test("S5 refreshing rotates tokens and reusing an old refresh token disconnects the app", async ({
+test("S5 refreshing rotates tokens and reusing the old refresh token at once keeps the app connected", async ({
   page,
   request,
 }, testInfo) => {
@@ -387,7 +387,7 @@ test("S5 refreshing rotates tokens and reusing an old refresh token disconnects 
 
   await expectRefreshRefused(request, client, first.refresh_token, testInfo);
 
-  await expectDisconnected(request, client, refreshed, testInfo);
+  await expectToolWorks(await callTool(request, refreshed.access_token, "get_profile"));
 });
 
 test("S6 disconnecting an app ends its tokens and shows in recent activity", async ({

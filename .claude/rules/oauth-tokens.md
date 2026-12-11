@@ -24,8 +24,11 @@ paths:
   is one transaction. Approving again deletes the connection's tokens and
   unused codes. A refresh replaces both (refused, unchanged, while the account is disabled;
   a code exchange for a disabled account spends the code, `invalid_grant`);
-  a replaced refresh token used again ends the connection
-  (`end_connection`, `app_disconnected` with channel `app`). `/oauth/revoke`
+  a replaced refresh token used again `REFRESH_REUSE_GRACE` (10 s) or more
+  after it was replaced ends the connection (`end_connection`,
+  `app_disconnected` with channel `app`); sooner, or when the replace loses
+  a race, it only gets `invalid_grant`, so a client's retry or two of its
+  workers refreshing at once don't disconnect it. `/oauth/revoke`
   (either token, own client only) ends it too. The token endpoint allows 60
   requests per minute per client and IP; errors are `{error, error_description}`.
 - A password reset, Sign out other devices and an admin's sign out

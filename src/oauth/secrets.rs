@@ -7,6 +7,7 @@ const SECRET_LENGTH: usize = 43;
 pub const ACCESS_TOKEN_LIFETIME: Duration = Duration::hours(1);
 pub const REFRESH_TOKEN_IDLE_LIMIT: Duration = Duration::days(30);
 pub const CODE_LIFETIME: Duration = Duration::minutes(10);
+pub const REFRESH_REUSE_GRACE: Duration = Duration::seconds(10);
 pub const REQUEST_IDLE_LIMIT: Duration = Duration::minutes(10);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -150,12 +150,8 @@ impl Linked {
         match event {
             E::Connect => self.connect().await,
             E::Refresh => self.refresh().await,
-            E::ReuseRefreshToken => {
-                self.refresh().await;
-                let old = self.replaced.clone().unwrap_or_default();
-                let form = refresh_form(&self.app, &self.client_id, &old.refresh);
-                self.browser.post(TOKEN_PATH, &form).await.status() == StatusCode::BAD_REQUEST
-            }
+            E::RetryRefreshToken => self.refresh_then_reuse(false).await,
+            E::ReuseRefreshToken => self.refresh_then_reuse(true).await,
             E::AppRevokes => {
                 let access = self.tokens.clone().unwrap_or_default().access;
                 let form = revoke_form(&access, &self.client_id);
@@ -203,6 +199,16 @@ impl Linked {
             self.replaced = Some(tokens);
         }
         issued
+    }
+
+    async fn refresh_then_reuse(&mut self, later: bool) -> bool {
+        self.refresh().await;
+        if later {
+            self.browser.minutes += 1;
+        }
+        let old = self.replaced.clone().unwrap_or_default();
+        let form = refresh_form(&self.app, &self.client_id, &old.refresh);
+        self.browser.post(TOKEN_PATH, &form).await.status() == StatusCode::BAD_REQUEST
     }
 
     async fn take_tokens(&mut self, form: &str) -> bool {

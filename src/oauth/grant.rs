@@ -2,6 +2,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, Postgres, Transaction};
+use time::OffsetDateTime;
 
 use crate::action::{Outcome, fail};
 use crate::api::scope::scope_names;
@@ -14,7 +15,9 @@ use crate::oauth::queries::{
     query_get_refresh_token, query_insert_token, query_replace_refresh_token,
 };
 use crate::oauth::revoke::end_connection;
-use crate::oauth::secrets::{ACCESS_TOKEN_LIFETIME, CODE_LIFETIME, SecretKind};
+use crate::oauth::secrets::{
+    ACCESS_TOKEN_LIFETIME, CODE_LIFETIME, REFRESH_REUSE_GRACE, SecretKind,
+};
 pub use problem::TokenProblem;
 
 mod problem;
@@ -158,16 +161,24 @@ async fn refresh(
     if token.client_id != client_id || token.expires_at <= env.now() {
         return refused(TokenProblem::InvalidGrant);
     }
-    if token.replaced_at.is_some() {
-        return Ok(Err(Refusal::Reused(token.connection_id)));
+    if let Some(replaced_at) = token.replaced_at {
+        return Ok(Err(reuse(env, replaced_at, token.connection_id)));
     }
     if active_owner(token.user_id, &mut *tx).await?.is_none() {
         return refused(TokenProblem::InvalidGrant);
     }
     if !query_replace_refresh_token(token.id, env.now(), &mut *tx).await? {
-        return Ok(Err(Refusal::Reused(token.connection_id)));
+        return refused(TokenProblem::InvalidGrant);
     }
     Ok(Ok(token.connection_id))
+}
+
+fn reuse(env: &Env<'_>, replaced_at: OffsetDateTime, connection_id: ConnectionId) -> Refusal {
+    if env.now() - replaced_at < REFRESH_REUSE_GRACE {
+        Refusal::Problem(TokenProblem::InvalidGrant)
+    } else {
+        Refusal::Reused(connection_id)
+    }
 }
 
 async fn store_tokens(

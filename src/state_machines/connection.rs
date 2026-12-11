@@ -19,6 +19,7 @@ pub enum ConnectionState {
 pub enum ConnectionEvent {
     Connect,
     Refresh,
+    RetryRefreshToken,
     ReuseRefreshToken,
     AppRevokes,
     OwnerDisconnects,
@@ -140,16 +141,20 @@ pub fn expect(from: ConnectionState, event: ConnectionEvent) -> Expect<Connectio
         }
         (S::None, E::AdminDisables) => Moves(S::NoneSuspended),
         (S::Disconnected, E::AdminDisables) => Moves(S::DisconnectedSuspended),
-        (S::None, E::Refresh | E::ReuseRefreshToken | E::AppRevokes) => Unreachable(NO_TOKENS),
+        (S::None, E::Refresh | E::RetryRefreshToken | E::ReuseRefreshToken | E::AppRevokes) => {
+            Unreachable(NO_TOKENS)
+        }
         (S::Suspended, E::Connect | E::OwnerDisconnects | E::SignOutOtherDevices) => {
             Unreachable(NO_SESSION)
         }
         (_, E::Connect) => Moves(S::Connected),
-        (S::Connected, E::Refresh) => Moves(S::Connected),
+        (S::Connected, E::Refresh | E::RetryRefreshToken) => Moves(S::Connected),
         (S::Connected, E::AdminDisables) => Moves(S::Suspended),
         (S::Suspended, E::AdminEnables) => Moves(S::Connected),
         (S::Connected, E::AdminEnables) => Refused,
-        (S::Suspended, E::Refresh | E::AdminDisables | E::PasswordReset) => Refused,
+        (S::Suspended, E::Refresh | E::RetryRefreshToken | E::AdminDisables | E::PasswordReset) => {
+            Refused
+        }
         (S::Connected, _) => Moves(S::Disconnected),
         (S::Suspended, _) => Moves(S::DisconnectedSuspended),
         (S::None | S::Disconnected, _) => Refused,
@@ -164,9 +169,10 @@ fn expect_unconnected_disabled(
         (_, E::Connect | E::OwnerDisconnects | E::SignOutOtherDevices) => {
             Expect::Unreachable(NO_SESSION)
         }
-        (S::NoneSuspended, E::Refresh | E::ReuseRefreshToken | E::AppRevokes) => {
-            Expect::Unreachable(NO_TOKENS)
-        }
+        (
+            S::NoneSuspended,
+            E::Refresh | E::RetryRefreshToken | E::ReuseRefreshToken | E::AppRevokes,
+        ) => Expect::Unreachable(NO_TOKENS),
         (S::NoneSuspended, E::AdminEnables) => Expect::Moves(S::None),
         (_, E::AdminEnables) => Expect::Moves(S::Disconnected),
         _ => Expect::Refused,
@@ -192,7 +198,12 @@ impl Labeled for ConnectionEvent {
         match self {
             E::Connect => "Owner approves the app, which takes its code",
             E::Refresh => "The app refreshes its tokens",
-            E::ReuseRefreshToken => "A replaced refresh token is used again",
+            E::RetryRefreshToken => {
+                "A replaced refresh token is used again within 10 seconds (a retry)"
+            }
+            E::ReuseRefreshToken => {
+                "A replaced refresh token is used again 10 seconds or more later"
+            }
             E::AppRevokes => "The app calls /oauth/revoke",
             E::OwnerDisconnects => "Owner disconnects it",
             E::PasswordReset => "Password reset by email link",
@@ -207,3 +218,16 @@ impl Labeled for ConnectionEvent {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod limits {
+    use super::*;
+    use crate::oauth::secrets::REFRESH_REUSE_GRACE;
+
+    #[test]
+    fn the_retry_window_in_the_labels_matches_the_limit() {
+        let window = format!("{} seconds", REFRESH_REUSE_GRACE.whole_seconds());
+        assert!(E::RetryRefreshToken.label().contains(&window));
+        assert!(E::ReuseRefreshToken.label().contains(&window));
+    }
+}
