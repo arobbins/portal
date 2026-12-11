@@ -34,6 +34,10 @@ The server refuses to start and lists every problem when a setting is wrong.
 Never set `TOPCOAT_DEV_URL`; it belongs to `topcoat dev`, and an https site
 won't start with it.
 The proxy must forward the original `Host` header and terminate TLS.
+Each container closes an HTTP/1 connection idle for 65 seconds and holds
+at most 4096 at once, so keep the proxy's idle timeout for connections to
+the app under 65 seconds (nginx's and AWS load balancers' 60 s defaults
+fit), or it may reuse one the app just closed and answer `502`.
 
 ## Release
 

@@ -4837,6 +4837,8 @@ dependencies = [
  "dotenvy",
  "hex",
  "hmac 0.12.1",
+ "hyper",
+ "hyper-util",
  "jiff 1.1.0",
  "lightningcss",
  "listenfd",

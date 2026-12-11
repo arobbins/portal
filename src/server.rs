@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod api_problem_tests;
 mod cleanup;
+mod connections;
 #[cfg(test)]
 mod mcp_client_tests;
 #[cfg(test)]
@@ -76,9 +77,12 @@ pub async fn serve() {
     let listener = listener(&bind_address).await;
     topcoat::dev::notify_ready(listener.local_addr().ok()).await;
     let service = ServiceExt::<Request>::into_make_service_with_connect_info::<SocketAddr>(http);
-    let served = axum::serve(listener, service)
-        .with_graceful_shutdown(shutdown::requested(stopping.clone()));
-    let finished = shutdown::stop_workers_after(served.into_future(), &stop, workers);
+    let stopped = shutdown::requested(stopping.clone());
+    let served = async {
+        connections::serve(listener, service, connections::LIMITS, stopped).await;
+        Ok(())
+    };
+    let finished = shutdown::stop_workers_after(served, &stop, workers);
     shutdown::drain(stopping, shutdown::GRACE, finished).await;
 }
 

@@ -54,6 +54,13 @@ paths:
   request could leave a pooled DB connection inside an open transaction
   (sqlx isn't cancellation-safe during `BEGIN`), breaking the next request
   that used it.
+- **Connections** (`server/connections.rs`, `LIMITS`, not `axum::serve`):
+  at most 4096 open; at the cap the server stops accepting. A connection
+  gets 65 s to send its first request, then it's closed; on HTTP/1 each
+  later request head gets 65 s too (also its keep-alive idle limit; above
+  the usual 60 s proxy idle timeouts, so proxies close first).
+  HTTP/2 has no later limit. Upgraded sockets (the runtime WebSocket)
+  leave the count and are never timed out.
 - **Logging** defaults to `info`; set `RUST_LOG` to change it. The request
   span logs emailed-link paths as `/reset-password/[link]`
   (`server/request_log.rs`, from `TokenPurpose::ALL`), so a token never
