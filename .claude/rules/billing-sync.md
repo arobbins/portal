@@ -23,8 +23,11 @@ paths:
   just before the GET, stored as `subscriptions.synced_at`); under the
   lock a re-read fetched before the stored `synced_at` is refused
   (`OutOfOrder`). Data as sent (invoice events, a 404 re-read) is refused
-  when older than `last_event_at`. A known subscription keeps its stored
-  plan when the price can't be found. Stripe `unpaid` (like `canceled`)
+  when older than `last_event_at`. A known subscription on a price that
+  isn't a paid plan (no or `free` plan key, or no such price) is recorded
+  as Free with that price (`free_plan` logs a warning); only a Stripe
+  error keeps the stored plan, and the event is retried. An unknown
+  subscription on such a price is ignored. Stripe `unpaid` (like `canceled`)
   is Ended; only `past_due` is Past due. A fresh re-read that shows an
   Ended row live again (an unpaid invoice paid later) revives it
   (`is_revival`, "Subscribed"), or refunds it as a duplicate when the

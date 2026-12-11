@@ -3,7 +3,7 @@ use topcoat::router::StatusCode;
 
 use super::stripe_call::{StripeCall, split};
 use super::sync::{Applied, Delivery, apply_change};
-use crate::billing::catalog::find_price;
+use crate::billing::catalog::{FREE_PLAN_KEY, FREE_PLAN_NAME, find_price};
 use crate::billing::queries::{query_get_subscription_plan, query_stripe_event_seen};
 use crate::billing::webhook::{
     Change, EventKind, PlanRef, Snapshot, StripeEvent, SubscriptionChange, SubscriptionPayload,
@@ -132,6 +132,19 @@ async fn plan_for(
     };
     Ok(match find_price(stripe, &current.price_id).await? {
         Some(price) => Some(price.into()),
-        None => stored,
+        None => stored.map(|_| free_plan(current)),
     })
+}
+
+fn free_plan(current: &SubscriptionPayload) -> PlanRef {
+    tracing::warn!(
+        subscription = %current.id,
+        price = %current.price_id,
+        "subscription moved to a price that isn't a paid plan; recorded as Free"
+    );
+    PlanRef {
+        plan_key: FREE_PLAN_KEY.to_string(),
+        plan_name: FREE_PLAN_NAME.to_string(),
+        price_id: current.price_id.clone(),
+    }
 }

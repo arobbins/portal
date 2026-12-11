@@ -51,6 +51,8 @@ struct Fake {
     invoices: Mutex<Option<Value>>,
     refund_rejection: Mutex<Option<String>>,
     prices: Mutex<Option<Value>>,
+    other_prices: Mutex<Vec<Value>>,
+    failing_price_lookups: AtomicUsize,
 }
 
 pub struct FakeStripe {
@@ -123,6 +125,16 @@ impl FakeStripe {
         *self.fake.prices.lock().unwrap() = Some(data);
     }
 
+    pub fn add_price(&self, price: Value) {
+        self.fake.other_prices.lock().unwrap().push(price);
+    }
+
+    pub fn fail_next_price_lookups(&self, count: usize) {
+        self.fake
+            .failing_price_lookups
+            .store(count, Ordering::SeqCst);
+    }
+
     pub fn reject_refunds_with(&self, code: &str) {
         *self.fake.refund_rejection.lock().unwrap() = Some(code.to_string());
     }
@@ -179,15 +191,10 @@ async fn respond(
             .collect(),
     });
     match (method.as_str(), path.as_str()) {
-        ("GET", "/v1/prices") => {
-            let data = fake.prices.lock().unwrap().clone().unwrap_or_else(|| {
-                json!([
-                    price("price_business", 4900, "Business", "business"),
-                    price("price_pro", 1200, "Pro", "pro"),
-                ])
-            });
-            (StatusCode::OK, Json(page_of(&data, uri.query())))
-        }
+        ("GET", "/v1/prices") => (
+            StatusCode::OK,
+            Json(page_of(&offered_prices(&fake), uri.query())),
+        ),
         ("POST", "/v1/customers") => {
             let n = fake.customers.fetch_add(1, Ordering::SeqCst) + 1;
             (
@@ -221,6 +228,9 @@ async fn respond(
             ),
             None => (StatusCode::OK, Json(json!({ "id": "re_fake" }))),
         },
+        ("GET", _) if path.starts_with("/v1/prices/") => {
+            one_price(&fake, path.trim_start_matches("/v1/prices/"))
+        }
         ("GET", _) if path.starts_with("/v1/subscriptions/") => {
             let id = path.trim_start_matches("/v1/subscriptions/");
             match fake.subscriptions.lock().unwrap().get(id) {
@@ -262,6 +272,44 @@ async fn respond(
         _ => (
             StatusCode::NOT_FOUND,
             Json(json!({ "error": { "message": "No such resource" } })),
+        ),
+    }
+}
+
+fn offered_prices(fake: &Fake) -> Value {
+    fake.prices.lock().unwrap().clone().unwrap_or_else(|| {
+        json!([
+            price("price_business", 4900, "Business", "business"),
+            price("price_pro", 1200, "Pro", "pro"),
+        ])
+    })
+}
+
+fn one_price(fake: &Fake, id: &str) -> (StatusCode, Json<Value>) {
+    let failing = fake.failing_price_lookups.load(Ordering::SeqCst);
+    if failing > 0 {
+        fake.failing_price_lookups
+            .store(failing - 1, Ordering::SeqCst);
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": {} })),
+        );
+    }
+    let offered = offered_prices(fake);
+    let others = fake.other_prices.lock().unwrap().clone();
+    let known = offered
+        .as_array()
+        .into_iter()
+        .flatten()
+        .chain(others.iter());
+    match known
+        .into_iter()
+        .find(|price| price["id"].as_str() == Some(id))
+    {
+        Some(price) => (StatusCode::OK, Json(price.clone())),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": { "code": "resource_missing", "message": "No such price" } })),
         ),
     }
 }

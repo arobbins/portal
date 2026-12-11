@@ -6,6 +6,7 @@ mod duplicates;
 mod follow_ups;
 mod limits;
 mod not_configured;
+mod plan_prices;
 mod plans_and_portal;
 mod refunds;
 mod renewals;

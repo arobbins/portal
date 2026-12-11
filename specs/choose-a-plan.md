@@ -330,6 +330,9 @@ until the user adds a card in the portal (R9); no special handling.
 - 2026-12-11: R5: registering again for an account still awaiting a password sends a
   fresh link without the chosen price, so a stranger can't attach their own to
   someone's pending sign-up (security audit).
+- 2026-12-11: R1/R2: a subscription moved to a price that isn't a paid plan (a product
+  without a plan key, the `free` key, or a price Stripe doesn't have) now counts as Free
+  instead of keeping its paid plan (security audit).
 - 2026-12-09: the Pricing page no longer shares the API's 60-a-minute plans-list limit,
   so busy networks still see every plan.
 - 2026-12-09: R14: `list_plans` names Start a checkout by its operation id and MCP tool

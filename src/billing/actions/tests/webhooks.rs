@@ -144,6 +144,9 @@ async fn an_end_still_applies_when_the_price_is_no_longer_offered(db: PgPool) {
     let stripe = FakeStripe::start().await;
     let app = stripe.app(&db);
     let user = customer("retired@example.test", CUSTOMER, &db).await;
+    let mut retired = crate::billing::testing::price("price_retired", 1200, "Pro", "pro");
+    retired["active"] = false.into();
+    stripe.add_price(retired);
     deliver(&app, &sub("created", 1, "active", false)).await;
     let mut ended = sub("deleted", 2, "canceled", false);
     ended["data"]["object"]["items"]["data"][0]["price"]["id"] = "price_retired".into();
