@@ -69,7 +69,7 @@ runs only what your change touches and prints only what failed.
 | `cargo run -- migrate` | Applies the migrations (what a deploy runs) |
 | `cargo run -- work` | Background job workers without the web server |
 | `cargo run -- admin grant\|revoke <email>` | Gives or takes away the admin role |
-| `scripts/sql.sh "SELECT …"` | A read-only query against the dev database |
+| `scripts/sql.sh "SELECT …"` | A read-only query against the dev database; secret columns are refused (`.claude/rules/sql-console.md`) |
 | `python3 scripts/status.py` | Project status facts as JSON (the `status` skill turns them into a report) |
 | `python3 scripts/progress.py` | One line of progress for a running `./check.sh` and GitHub Actions run, for the status line (tests: `python3 scripts/progress_test.py`) |
 | `scripts/recall.py search <words>` | Search this project's past Claude Code sessions and subagent runs (prompts, replies, commands, results), copied into the gitignored `.recall/sessions.sqlite` so they outlive transcript cleanup; `why <file>:<line>` shows the prompts behind a line's commit; `usage` shows how often agents looked things up and which searches found nothing; `read`, `sessions`, `sql`, `stats` (tests: `python3 scripts/recall_test.py`) |
