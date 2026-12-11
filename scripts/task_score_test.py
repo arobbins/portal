@@ -85,7 +85,7 @@ class Verdict(unittest.TestCase):
         self.assertIn("spec-builder", task_score.verdict(50, [], lambda _: []))
 
     def test_workflow_files_ask_but_check_only_what_they_can_affect(self):
-        text = task_score.verdict(15, ["scripts/tail_worktrees.py", ".claude/rules/worktree-board.md",
+        text = task_score.verdict(15, ["scripts/recall.py", ".claude/rules/worktrees.md",
                                        "src/pages/home.rs"], lambda _: [])
         self.assertIn("Score 70", text)
         self.assertIn("--changed", text)

@@ -88,9 +88,9 @@ it lands without asking. Several changes at once, or "queue this": the
 - Dev database (read-only, secret columns hidden): `scripts/sql.sh "SELECT …"`.
   Writes go through the app or a migration, never this. Follow it live:
   `scripts/tail-events.sh` (account events), `scripts/tail-jobs.sh` (jobs
-  queued, attempted, done, failed), `scripts/tail_worktrees.py` (a live
-  board: each worktree's status, work to land and task, recent events);
-  optional argument: seconds between polls.
+  queued, attempted, done, failed), `tui worktrees` (a live board: each
+  worktree's status, work to land and task, recent events); optional
+  argument: seconds between polls.
 - Past sessions: the `recall` skill (`scripts/recall.py`; local, synced after
   every response). The current prompt always decides; what was said before
   only adds context, a question or a suggestion.

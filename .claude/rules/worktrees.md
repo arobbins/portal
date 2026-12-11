@@ -39,7 +39,8 @@ paths:
 - After landing, the `commit` skill removes the worktree (`ExitWorktree` with
   `remove`) unless the user keeps it for a next task (land rebases again).
   Its scratch databases are dropped automatically (`e2e-server.md`).
-- `scripts/tail_worktrees.py` shows every worktree live (`worktree-board.md`).
+- `tui worktrees` shows every worktree live (its source is in
+  `~/_www/webserver/tuis/worktrees`, its own repository).
 - Claude Code refuses git commands aimed outside the session's worktree,
   subagents included. Review uncommitted main-checkout changes from a
   session that hasn't entered a worktree.
