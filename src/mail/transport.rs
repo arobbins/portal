@@ -60,7 +60,12 @@ async fn write_to_file(dir: &PathBuf, email: &Email) -> Result<(), MailError> {
     tokio::fs::create_dir_all(dir)
         .await
         .map_err(MailError::new)?;
-    tokio::fs::write(dir.join(format!("{nanos}-{sequence:08}.json")), json)
+    let name = format!("{nanos}-{sequence:08}.json");
+    let partial = dir.join(format!(".{name}.tmp"));
+    tokio::fs::write(&partial, json)
+        .await
+        .map_err(MailError::new)?;
+    tokio::fs::rename(&partial, dir.join(name))
         .await
         .map_err(MailError::new)
 }
@@ -108,3 +113,6 @@ impl Postmark {
         )))
     }
 }
+
+#[cfg(test)]
+mod tests;
