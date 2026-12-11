@@ -31,6 +31,9 @@ Set these in the host's environment (the image carries no settings file):
 | `LOG_FORMAT` | Already `json` in the image: one JSON object per line for a log collector |
 
 The server refuses to start and lists every problem when a setting is wrong.
+Unless `APP_BASE_URL` is `localhost`, that includes an `http://` address,
+`MAIL_TRANSPORT=log` or `file` and `RATE_LIMITS=relaxed`, which are only
+for development and tests.
 Never set `TOPCOAT_DEV_URL`; it belongs to `topcoat dev`, and an https site
 won't start with it.
 The proxy must forward the original `Host` header and terminate TLS.

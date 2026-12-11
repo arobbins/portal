@@ -37,8 +37,8 @@ paths:
   checks failed logins, so anonymous guesses can't lock the owner out of
   step-up. Per-IP blocks show a friendly message with status 429; the
   per-email limit silently skips the email (same response, so it reveals
-  nothing). `RATE_LIMITS=relaxed` (used by the e2e server) multiplies limits
-  by 1000. Client IPs come from Topcoat's `client_ip(cx)` (the connection
+  nothing). `RATE_LIMITS=relaxed` (used by the e2e server; `localhost`
+  only, `config.md`) multiplies limits by 1000. Client IPs come from Topcoat's `client_ip(cx)` (the connection
   address via `attach_remote_addr`); **behind a proxy/load balancer set
   `TRUSTED_PROXY_HOPS`** to the number of proxies, or every visitor shares
   the proxy's IP.

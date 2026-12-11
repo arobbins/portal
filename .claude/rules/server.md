@@ -7,29 +7,17 @@ paths:
   - "src/web.rs"
   - "src/web/**"
   - "src/health.rs"
-  - "src/config.rs"
-  - "src/config/**"
   - "src/app.rs"
   - "src/mail.rs"
   - "src/mail/**"
   - "src/*/emails.rs"
-  - ".env.example"
   - "e2e/tests/security.spec.ts"
 ---
 
-# Server, configuration and email
+# Server and email
 
-- **Configuration is parsed once** (`src/config.rs`): `Config::from_env()`
-  turns env vars into typed values (`Mailer`, `RateLimitMode`, …) at startup
-  and lists every problem at once; nothing else reads env vars (except
-  `DATABASE_URL`, read by `config::database_url()` so `webserver seed` needs nothing else).
-  Read it with `web::config(cx)` / `app.config`; build absolute URLs with `app.url(path)`.
-  `APP_BASE_URL` must be a bare http(s) origin (no path but `/`, query,
-  fragment or user info) and is stored as `Url::origin()` (lowercase, no
-  default port). Cookies are `Secure` when its parsed scheme is `https`.
-  `APP_SECRET` (required, at least 32 bytes) signs links in emails. Settings are listed in
-  `.env.example`. Optional `SUPPORT_URL` / `STATUS_URL` (full http(s) URLs)
-  add Support / System status links to the account sidebar.
+Configuration (`src/config.rs`, settings refused on a real site): `config.md`.
+
 - **Security headers** (`server/security_headers.rs`): every response gets
   `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and one
   Content-Security-Policy: only the site's own scripts, styles and
@@ -68,6 +56,6 @@ paths:
 - **Email**: `MAIL_TRANSPORT` = `postmark` (default; needs
   `POSTMARK_SERVER_TOKEN`, `POSTMARK_BASE_URL`, `POSTMARK_FROM_EMAIL`),
   `log` (prints emails, including links), or `file` (writes JSON, with
-  extra `headers`, to `MAIL_DIR`). Unknown values stop the server at
-  startup. Bounce settings (`POSTMARK_API_BASE`, `POSTMARK_WEBHOOK_*`):
+  extra `headers`, to `MAIL_DIR`); `log` and `file` only on `localhost`
+  (`config.md`). Unknown values stop the server at startup. Bounce settings (`POSTMARK_API_BASE`, `POSTMARK_WEBHOOK_*`):
   `email-deliverability.md`.

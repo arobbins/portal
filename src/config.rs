@@ -1,5 +1,6 @@
 mod app_secret;
 mod database;
+mod local_only;
 mod log_format;
 mod postmark;
 mod reader;
@@ -20,6 +21,7 @@ pub use app_secret::AppSecret;
 use app_secret::parse_app_secret;
 pub use database::database_url;
 use database::parse_database_connections;
+use local_only::refuse_local_only_settings;
 pub use log_format::LogFormat;
 use postmark::{parse_postmark_api, parse_postmark_webhook};
 use reader::Reader;
@@ -152,6 +154,12 @@ impl Config {
             app_secret: parse_app_secret(&mut reader),
             dev_tools_origin: parse_dev_tools_origin(&mut reader, base.as_ref()),
         };
+        refuse_local_only_settings(
+            &mut reader,
+            base.as_ref(),
+            &config.mailer,
+            config.rate_limit_mode,
+        );
 
         if reader.problems.is_empty() {
             Ok(config)
@@ -263,19 +271,106 @@ mod tests {
         config(pairs).unwrap_err()
     }
 
+    const POSTMARK: [(&str, &str); 4] = [
+        ("MAIL_TRANSPORT", "postmark"),
+        ("POSTMARK_SERVER_TOKEN", "server-token"),
+        ("POSTMARK_BASE_URL", "https://api.postmarkapp.com"),
+        ("POSTMARK_FROM_EMAIL", "hello@example.com"),
+    ];
+
+    fn site(base: &str, more: &[(&'static str, &'static str)]) -> Result<Config, Vec<String>> {
+        let mut pairs = vec![("APP_BASE_URL", base)];
+        pairs.extend(POSTMARK);
+        pairs.extend(more.iter().copied());
+        config(&pairs)
+    }
+
     #[test]
     fn https_sites_get_secure_cookies_and_hsts() {
-        let config = config(&[
-            ("APP_BASE_URL", "https://example.com"),
-            ("MAIL_TRANSPORT", "log"),
-        ])
-        .unwrap();
-
-        assert!(config.is_https());
+        assert!(site("https://example.com", &[]).unwrap().is_https());
     }
 
     fn with_base_url(base: &str) -> Result<Config, Vec<String>> {
-        config(&[("APP_BASE_URL", base), ("MAIL_TRANSPORT", "log")])
+        site(base, &[])
+    }
+
+    #[test]
+    fn a_real_site_refuses_plain_http() {
+        let problems = with_base_url("http://example.com").unwrap_err();
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].starts_with("APP_BASE_URL"), "{problems:?}");
+        assert!(problems[0].contains("https://example.com"), "{problems:?}");
+    }
+
+    #[test]
+    fn a_real_site_refuses_to_write_emails_to_the_log_or_files() {
+        for transport in [
+            &[("MAIL_TRANSPORT", "log")][..],
+            &[("MAIL_TRANSPORT", "file"), ("MAIL_DIR", "/tmp/mail")][..],
+        ] {
+            let mut pairs = vec![("APP_BASE_URL", "https://example.com")];
+            pairs.extend(transport.iter().copied());
+            let problems = config(&pairs).unwrap_err();
+
+            assert_eq!(problems.len(), 1, "{transport:?}: {problems:?}");
+            assert!(problems[0].starts_with("MAIL_TRANSPORT"), "{problems:?}");
+            assert!(problems[0].contains("postmark"), "{problems:?}");
+        }
+    }
+
+    #[test]
+    fn a_real_site_refuses_relaxed_rate_limits() {
+        let problems = site("https://example.com", &[("RATE_LIMITS", "relaxed")]).unwrap_err();
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].starts_with("RATE_LIMITS"), "{problems:?}");
+        assert!(problems[0].contains("strict"), "{problems:?}");
+        assert!(site("https://example.com", &[("RATE_LIMITS", "strict")]).is_ok());
+    }
+
+    #[test]
+    fn every_unsafe_setting_on_a_real_site_is_listed_at_once() {
+        let problems = config(&[
+            ("APP_BASE_URL", "http://example.com"),
+            ("MAIL_TRANSPORT", "log"),
+            ("RATE_LIMITS", "relaxed"),
+        ])
+        .unwrap_err();
+
+        assert_eq!(problems.len(), 3, "{problems:?}");
+    }
+
+    #[test]
+    fn the_example_settings_start() {
+        let pairs: Vec<(&str, &str)> = include_str!("../.env.example")
+            .lines()
+            .filter_map(|line| line.split_once('='))
+            .filter(|(_, value)| !value.is_empty())
+            .collect();
+        let example = config(&pairs);
+
+        assert!(example.is_ok(), "{:?}", example.err());
+    }
+
+    #[test]
+    fn localhost_keeps_every_local_setting() {
+        for base in [
+            "http://localhost:3000",
+            "https://localhost",
+            "http://LOCALHOST",
+        ] {
+            for transport in [
+                &[("MAIL_TRANSPORT", "log")][..],
+                &[("MAIL_TRANSPORT", "file"), ("MAIL_DIR", "/tmp/mail")][..],
+            ] {
+                let mut pairs = vec![("APP_BASE_URL", base), ("RATE_LIMITS", "relaxed")];
+                pairs.extend(transport.iter().copied());
+                let local = config(&pairs);
+
+                assert!(local.is_ok(), "{base} {transport:?}: {:?}", local.err());
+            }
+        }
     }
 
     #[test]
@@ -316,7 +411,7 @@ mod tests {
 
     #[test]
     fn only_an_https_scheme_makes_cookies_secure() {
-        assert!(!with_base_url("http://example.com").unwrap().is_https());
+        assert!(!with_base_url("http://localhost").unwrap().is_https());
         assert!(with_base_url("Https://example.com").unwrap().is_https());
     }
 
@@ -344,11 +439,10 @@ mod tests {
 
     #[test]
     fn a_live_site_refuses_to_start_with_topcoat_dev_switched_on() {
-        let problems = config(&[
-            ("APP_BASE_URL", "https://example.com"),
-            ("MAIL_TRANSPORT", "log"),
-            ("TOPCOAT_DEV_URL", "http://127.0.0.1:4000"),
-        ])
+        let problems = site(
+            "https://example.com",
+            &[("TOPCOAT_DEV_URL", "http://127.0.0.1:4000")],
+        )
         .unwrap_err();
 
         assert!(problems[0].starts_with("TOPCOAT_DEV_URL"), "{problems:?}");

@@ -3,11 +3,11 @@ use url::{Host, Url};
 use super::reader::Reader;
 
 pub(super) fn is_https_or_loopback(url: &str) -> bool {
-    let Ok(url) = Url::parse(url) else {
-        return false;
-    };
+    Url::parse(url).is_ok_and(|url| url.scheme() == "https" || is_loopback(&url))
+}
+
+pub(super) fn is_loopback(url: &Url) -> bool {
     match url.host() {
-        _ if url.scheme() == "https" => true,
         Some(Host::Domain(domain)) => domain == "localhost",
         Some(Host::Ipv4(ip)) => ip.is_loopback(),
         Some(Host::Ipv6(ip)) => ip.is_loopback(),
