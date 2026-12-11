@@ -40,8 +40,8 @@ paths:
   account so it still does a full argon2 check (against an unmatchable hash)
   and logins take the same time whether or not the email exists. A signed-in
   user re-entering their password goes through `check_current_password(env,
-  user, password)`, which applies the password limiter and the per-account
-  lockout and returns `CurrentPasswordProblem`. Actions that also accept a
-  passkey confirmation take `Option<PasskeyProof>` and call `check_reauth`
-  (`auth/reauth.rs`, returns `ReauthProblem`: `Missing` or the password
-  problem); see `passkeys.md`.
+  user, password)`, which applies the password limiter and the account+IP
+  lockout (never the account-wide cap) and returns `CurrentPasswordProblem`.
+  Actions that also accept a passkey confirmation take
+  `Option<PasskeyProof>` and call `check_reauth` (`auth/reauth.rs`, returns
+  `ReauthProblem`: `Missing` or the password problem); see `passkeys.md`.

@@ -78,11 +78,8 @@ pub async fn finish_passkey_verification(
     credential: &PublicKeyCredential,
 ) -> ActionResult<(), VerifyPasskeyProblem> {
     authorize!(caller.require(Permission::ConfirmIdentity));
-    let limits = env.limits();
     let user = &caller.user;
-    if !limits.allow_password_submission(env.ip).await?
-        || limits.login_blocked(&user.email, env.ip).await?
-    {
+    if !env.limits().allow_password_submission(env.ip).await? {
         return fail(VerifyPasskeyProblem::TooManyAttempts);
     }
     let Some(state) = take_ceremony(session, VERIFICATION_STATE, env.now()).await? else {

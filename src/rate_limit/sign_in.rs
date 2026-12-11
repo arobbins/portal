@@ -8,22 +8,6 @@ use super::queries::{query_delete_newest_rate_limit_hit, query_delete_rate_limit
 use super::{Browser, RateLimits};
 
 impl RateLimits {
-    pub async fn login_blocked(
-        &self,
-        email: &str,
-        ip: Option<IpAddr>,
-    ) -> Result<bool, sqlx::Error> {
-        Ok(self
-            .blocked(
-                Limit::FailedLoginsByAccountAndIp,
-                &failed_login_key(email, ip),
-            )
-            .await?
-            || self
-                .blocked(Limit::FailedLoginsByAccount, &account_key(email))
-                .await?)
-    }
-
     pub async fn take_login_attempt(
         &self,
         email: &str,

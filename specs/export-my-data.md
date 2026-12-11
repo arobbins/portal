@@ -144,6 +144,9 @@ before they delete their account, so nobody deletes without the chance to keep a
   scenarios.
 
 ## Changes
+- 2026-12-10: wrong passwords still count, but failures from other IPs (the
+  account-wide cap) no longer block confirming with the password, and never block a
+  passkey (security audit).
 - 2026-12-04: the Plan and payment page is now called Plan (wording).
 - 2026-11-29: approved the scenario amendments.
 - 2026-11-29: `terms.csv` added to the file list (terms-and-privacy).

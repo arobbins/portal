@@ -31,8 +31,11 @@ paths:
   cookie): it skips the account-wide cap (its failures still count), so
   attackers can't lock the owner out of signing in. A password change or
   reset forgets every known browser (`forget_devices_of`). Re-entering the
-  password while signed in keeps the cap. Per-IP blocks show a friendly
-  message with status 429; the
+  password while signed in counts like a known browser
+  (`check_current_password` passes `Browser::Known`: only account+IP blocks
+  it), and confirming with a passkey or adding one from the prompt never
+  checks failed logins, so anonymous guesses can't lock the owner out of
+  step-up. Per-IP blocks show a friendly message with status 429; the
   per-email limit silently skips the email (same response, so it reveals
   nothing). `RATE_LIMITS=relaxed` (used by the e2e server) multiplies limits
   by 1000. Client IPs come from Topcoat's `client_ip(cx)` (the connection
@@ -44,7 +47,7 @@ paths:
   all see the old count. Login and second-factor attempts are reserved
   before the check (`take_login_attempt`, `take_second_factor_attempt`);
   success gives it back (`clear_failed_logins`,
-  `clear_failed_second_factors`). `login_blocked` is read-only.
+  `clear_failed_second_factors`). `login_blocked` (tests only) is read-only.
 - OAuth: `/oauth/authorize` 30 starts per hour per IP, client registration
   20 per hour per IP, the token endpoint 60 per minute per client and IP
   (`client_and_ip_key`, so one noisy user of a shared client can't lock

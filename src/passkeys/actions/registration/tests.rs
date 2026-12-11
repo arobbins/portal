@@ -3,7 +3,9 @@ use sqlx::PgPool;
 use super::*;
 use crate::action::ActionError;
 use crate::env::App;
+use crate::passkeys::prompt_grant::grant_passkey_prompt;
 use crate::passkeys::testing::session;
+use crate::rate_limit::{Browser, lock_out_account_everywhere};
 use crate::user::testing::{TEST_PASSWORD, active_user};
 use webauthn_rs::prelude::PasskeyRegistration;
 
@@ -42,6 +44,41 @@ async fn adding_a_passkey_without_the_password_needs_a_fresh_prompt(db: PgPool) 
             .await
             .unwrap()
             .is_none()
+    );
+}
+
+#[sqlx::test]
+async fn a_prompt_grant_starts_adding_a_passkey_whatever_wrong_passwords_were_tried(db: PgPool) {
+    let user = active_user("adder@example.test", &db).await;
+    let app = App::for_tests(db);
+    let env = app.env("203.0.113.7".parse().ok());
+    let caller = Caller::browser(user.clone());
+    let session = session();
+    let limits = env.limits();
+    lock_out_account_everywhere(limits, &user.email).await;
+    while !limits.login_blocked(&user.email, env.ip).await.unwrap() {
+        limits
+            .take_login_attempt(&user.email, env.ip, Browser::Known)
+            .await
+            .unwrap();
+    }
+    grant_passkey_prompt(&session, &user, env.now())
+        .await
+        .unwrap();
+    let input = StartRegistration {
+        current_password: None,
+    };
+
+    let started = start_passkey_registration(&env, &session, &caller, &input)
+        .await
+        .unwrap();
+
+    assert!(started.is_ok());
+    assert!(
+        take_ceremony::<PasskeyRegistration>(&session, REGISTRATION_STATE, env.now())
+            .await
+            .unwrap()
+            .is_some()
     );
 }
 

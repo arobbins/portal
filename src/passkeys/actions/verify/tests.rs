@@ -10,7 +10,7 @@ use crate::passkeys::actions::registration::{
     StartRegistration, finish_passkey_registration, start_passkey_registration,
 };
 use crate::passkeys::testing::{Authenticator, a_credential, session};
-use crate::rate_limit::Browser;
+use crate::rate_limit::{Browser, lock_out_account_everywhere};
 use crate::user::model::User;
 use crate::user::testing::{TEST_PASSWORD, active_user};
 
@@ -92,34 +92,36 @@ async fn finishing_without_a_started_request_grants_nothing(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn an_account_locked_out_by_wrong_passwords_cannot_confirm_with_a_passkey(db: PgPool) {
+async fn an_account_locked_out_by_wrong_passwords_can_still_confirm_with_its_passkey(db: PgPool) {
     let user = active_user("verifier@example.test", &db).await;
     let app = App::for_tests(db);
-    let env = app.env(None);
+    let env = app.env("203.0.113.7".parse().ok());
     let caller = Caller::browser(user.clone());
     let session = session();
+    let authenticator = add_passkey(&env, &user).await;
     let limits = env.limits();
+    lock_out_account_everywhere(limits, &user.email).await;
     while !limits.login_blocked(&user.email, env.ip).await.unwrap() {
         limits
-            .take_login_attempt(&user.email, env.ip, Browser::Unknown)
+            .take_login_attempt(&user.email, env.ip, Browser::Known)
             .await
             .unwrap();
     }
 
-    let outcome = finish_passkey_verification(&env, &session, &caller, &a_credential())
+    let started = start_passkey_verification(&env, &session, &caller)
+        .await
+        .unwrap()
+        .unwrap();
+    let assertion = authenticator.assert(&started, user.webauthn_id);
+    let outcome = finish_passkey_verification(&env, &session, &caller, &assertion)
         .await
         .unwrap();
 
-    assert_eq!(
-        outcome,
-        Err(ActionError::Problem(VerifyPasskeyProblem::TooManyAttempts))
-    );
-    assert_eq!(
-        take_passkey_proof(&session, &user, env.now())
-            .await
-            .unwrap(),
-        None
-    );
+    assert_eq!(outcome, Ok(()));
+    let proof = take_passkey_proof(&session, &user, env.now())
+        .await
+        .unwrap();
+    assert!(proof.is_some());
 }
 
 #[sqlx::test]

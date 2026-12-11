@@ -97,7 +97,7 @@ pub async fn check_current_password(
     let ip = env.ip;
     if !limits.allow_password_submission(ip).await?
         || !limits
-            .take_login_attempt(&user.email, ip, Browser::Unknown)
+            .take_login_attempt(&user.email, ip, Browser::Known)
             .await?
     {
         return fail(CurrentPasswordProblem::TooManyAttempts);
@@ -255,5 +255,45 @@ mod tests {
             Err(CurrentPasswordProblem::TooManyAttempts)
         );
         assert_eq!(unaffected.unwrap(), Ok(()));
+    }
+
+    #[sqlx::test]
+    async fn failures_from_other_ips_never_lock_the_signed_in_owner_out(db: sqlx::PgPool) {
+        use crate::rate_limit::lock_out_account_everywhere;
+        use crate::user::testing::{TEST_PASSWORD, active_user};
+
+        let app = crate::env::App::for_tests(db.clone());
+        let env = app.env("203.0.113.7".parse().ok());
+        let user = active_user("owner@example.test", &db).await;
+        lock_out_account_everywhere(env.limits(), &user.email).await;
+
+        let confirmed = check_current_password(&env, &user, TEST_PASSWORD).await;
+
+        assert_eq!(confirmed.unwrap(), Ok(()));
+    }
+
+    #[sqlx::test]
+    async fn the_owners_own_wrong_passwords_still_lock_out_their_ip(db: sqlx::PgPool) {
+        use crate::rate_limit::lock_out_account_everywhere;
+        use crate::user::testing::{TEST_PASSWORD, active_user};
+
+        let app = crate::env::App::for_tests(db.clone());
+        let env = app.env("203.0.113.7".parse().ok());
+        let elsewhere = app.env("203.0.113.8".parse().ok());
+        let user = active_user("owner@example.test", &db).await;
+        lock_out_account_everywhere(env.limits(), &user.email).await;
+        for _ in 0..5 {
+            let wrong = check_current_password(&env, &user, "a-wrong-guess").await;
+            assert_eq!(wrong.unwrap(), Err(CurrentPasswordProblem::Wrong));
+        }
+
+        let locked = check_current_password(&env, &user, TEST_PASSWORD).await;
+        let other_ip = check_current_password(&elsewhere, &user, TEST_PASSWORD).await;
+
+        assert_eq!(
+            locked.unwrap(),
+            Err(CurrentPasswordProblem::TooManyAttempts)
+        );
+        assert_eq!(other_ip.unwrap(), Ok(()));
     }
 }

@@ -102,10 +102,7 @@ async fn confirm_identity(
             .await?
             .map_err(StartRegistrationProblem::CurrentPassword));
     }
-    let limits = env.limits();
-    if !limits.allow_password_submission(env.ip).await?
-        || limits.login_blocked(&user.email, env.ip).await?
-    {
+    if !env.limits().allow_password_submission(env.ip).await? {
         return fail(StartRegistrationProblem::CurrentPassword(
             CurrentPasswordProblem::TooManyAttempts,
         ));
