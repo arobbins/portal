@@ -2,6 +2,7 @@ use sqlx::PgPool;
 
 use super::*;
 use crate::env::App;
+use crate::secret::PublicIdKind;
 
 async fn stored_zone(email: &str, db: &PgPool) -> Option<String> {
     sqlx::query_scalar!("SELECT time_zone FROM users WHERE email = $1", email)
@@ -250,4 +251,57 @@ async fn registering_again_for_an_existing_address_changes_no_terms_record(db: P
     .await
     .unwrap();
     assert_eq!(agreed, 0);
+}
+
+async fn verification_payload(email: &str, db: &PgPool) -> Option<String> {
+    sqlx::query_scalar!(
+        "SELECT t.payload FROM user_tokens t JOIN users u ON u.id = t.user_id WHERE u.email = $1 AND t.purpose = 'email_verification'",
+        email
+    )
+    .fetch_one(db)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn registering_again_for_a_pending_account_sends_a_fresh_link_without_the_handoff(
+    db: PgPool,
+) {
+    let app = App::for_tests(db.clone());
+    let env = app.env(None);
+    let request = PublicIdKind::AuthorizationRequest.generate();
+    let pending = "pending@example.test";
+    register(&env, &signing_up(pending, None))
+        .await
+        .unwrap()
+        .unwrap();
+    finish_registrations(&app).await;
+
+    for handoff in [
+        Register {
+            price: Some("price_pro".to_string()),
+            ..signing_up(pending, None)
+        },
+        Register {
+            authorize: Some(request.clone()),
+            ..signing_up(pending, None)
+        },
+    ] {
+        register(&env, &handoff).await.unwrap().unwrap();
+        finish_registrations(&app).await;
+        assert_eq!(verification_payload(pending, &db).await, None);
+    }
+    let new_account = Register {
+        authorize: Some(request.clone()),
+        ..signing_up("new@example.test", None)
+    };
+    register(&env, &new_account).await.unwrap().unwrap();
+    finish_registrations(&app).await;
+
+    let subjects = crate::state_machines::testing::subjects_to(pending, &db).await;
+    assert_eq!(subjects, ["Confirm your email"; 3]);
+    assert_eq!(
+        verification_payload("new@example.test", &db).await,
+        Some(request)
+    );
 }

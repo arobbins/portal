@@ -26,7 +26,9 @@ paths:
   Signed out → `/login?authorize=oar_…`;
   the shared sign-in hand-off (`auth/handoff.rs`, also Checkout's `price`)
   carries it through sign-in, registration (the verification link's
-  `payload`) and back, before the passkey prompt. A request lives 10
+  `payload`; registering again for an account still awaiting a password
+  sends a fresh link without one, so a stranger can't attach theirs) and
+  back, before the passkey prompt. A request lives 10
   minutes after it was last acted on (`keep_request_alive`).
 - Approving (`connect_app`, `Permission::ConnectApps`, browser
   only) grants only requested, ticked, non-admin scopes

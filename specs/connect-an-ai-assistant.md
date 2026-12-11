@@ -168,6 +168,9 @@ unless a scenario says otherwise.
   then that connection ends. (covers R10)
 
 ## Changes
+- 2026-12-11: R8: registering again for an account still awaiting a password sends a
+  fresh link without the sign-in request, so a stranger can't attach their own to
+  someone's pending sign-up (security audit).
 - 2026-12-08: each connection's row links **View activity** (recent-activity R10); its
   events carry the connection's public id. User's decision; made directly.
 - 2026-12-07: approved the registration, loopback and resource changes; S12 uses

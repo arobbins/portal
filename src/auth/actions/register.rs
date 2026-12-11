@@ -120,9 +120,8 @@ impl Job for RegistrationJob {
 
     async fn run(self, app: &App) -> Result<(), JobError> {
         let env = app.env(self.ip);
-        let handoff = self.handoff.as_ref();
         match query_get_user_by_email(&self.email, &app.db).await? {
-            Some(user) => remind_existing_user(&env, &user, handoff).await?,
+            Some(user) => remind_existing_user(&env, &user).await?,
             None => {
                 let account = NewAccount {
                     name: &self.name,
@@ -130,7 +129,7 @@ impl Job for RegistrationJob {
                     time_zone: self.time_zone.as_deref().and_then(Zone::parse),
                     terms: &self.terms,
                 };
-                start_new_account(&env, &account, handoff).await?
+                start_new_account(&env, &account, self.handoff.as_ref()).await?
             }
         }
         Ok(())
@@ -150,18 +149,14 @@ fn known_zone(input: &Register) -> Option<Zone> {
     input.time_zone.as_deref().and_then(Zone::parse)
 }
 
-async fn remind_existing_user(
-    env: &Env<'_>,
-    user: &User,
-    handoff: Option<&Handoff>,
-) -> Result<(), sqlx::Error> {
+async fn remind_existing_user(env: &Env<'_>, user: &User) -> Result<(), sqlx::Error> {
     match user.status() {
         AccountStatus::Active { .. } => {
             let email = account_exists_email(&user.email, &env.app.url(LOGIN_PATH));
             enqueue(&SendEmail(email), env.db()).await
         }
         AccountStatus::AwaitingPassword => {
-            send_verification_link_for(env.app, user.id, &user.email, handoff).await
+            send_verification_link_for(env.app, user.id, &user.email, None).await
         }
         AccountStatus::Disabled { .. } => Ok(()),
     }
