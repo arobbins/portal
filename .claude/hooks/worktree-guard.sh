@@ -111,6 +111,7 @@ case "$tool" in
   Write | Edit | NotebookEdit) guard_file ;;
   Bash)
     command=$(jq -r '.tool_input.command // empty' <<<"$input")
+    if text=$(awk -f "$(dirname "${BASH_SOURCE[0]}")/heredoc-text.awk" <<<"$command"); then command=$text; fi
     guard_git
     case $(checkout_kind "$cwd") in
       main) guard_main_command ;;

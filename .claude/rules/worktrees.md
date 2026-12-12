@@ -5,6 +5,7 @@ paths:
   - "scripts/worktree_fixture.py"
   - "scripts/worktree_guard_test.py"
   - ".claude/hooks/worktree-guard.sh"
+  - ".claude/hooks/heredoc-text.awk"
   - ".claude/hooks/worktree-ready.sh"
   - ".claude/hooks/session-context.sh"
   - "scripts/test_runner.py"
@@ -22,7 +23,11 @@ paths:
   files excepted), any git write aimed at it (`-C` included), formatters
   (except one plain `cargo fmt` naming an absolute `--manifest-path` in
   another repository), and `sqlx-prepare`. In a worktree it blocks `topcoat dev` and sqlx against
-  `.env`'s dev database; anywhere, pushing to `main` by hand. It is a guard
+  `.env`'s dev database; anywhere, pushing to `main` by hand. It skips a
+  quoted heredoc's text only when it goes straight to `git [-C path]
+  commit` (also `-m "$(cat <<'EOF'…)"`), `gh pr|issue|api|release` or
+  `python3 scripts/<name>.py`, with no pipe or file output
+  (`heredoc-text.awk`; unsure means checked). It is a guard
   against accidents, not a sandbox: other shell writes (`sed -i`, `>`, `cp`)
   pass, so never use them on the main checkout, and it lets everything
   through when `git` or `jq` fails. `CLAUDE_ALLOW_MAIN_EDITS=1 claude` turns it off for a

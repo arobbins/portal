@@ -178,6 +178,73 @@ class CommandsInAWorktree(GuardTest):
         self.assertAllowed(bash("scripts/sqlx-prepare.sh", self.tree))
 
 
+class HeredocText(GuardTest):
+    def test_quoted_text_fed_straight_to_a_known_program_is_not_a_command(self):
+        for command in ["python3 scripts/work_queue.py add <<'EOF'\n{\"brief\": \"run scripts/sqlx-prepare.sh, then cargo fmt\"}\nEOF",
+                        "python3 scripts/work_queue.py add \\\n  <<'EOF'\ncargo fmt\nEOF",
+                        "python3 scripts/work_queue.py add <<'EOF' >/dev/null 2>&1\ncargo fmt\nEOF",
+                        "gh pr create --body-file - <<'EOF'\nRun scripts/sqlx-prepare.sh first\nEOF"]:
+            with self.subTest(command=command):
+                self.assertAllowed(bash(command, self.main))
+        for command in ["git status --short && python3 scripts/work_queue.py park 25 <<'EOF'\n{\"why\": \"sqlx migrate run\"}\nEOF",
+                        'git commit -F - <<-"END"\n\tNever git push origin main by hand\n\tEND',
+                        "git -C . commit -F - <<\\EOF 2>&1 && git log -1\ntopcoat dev\nEOF",
+                        "git commit -m \"$(cat <<'EOF'\nApply it with sqlx migrate run\nEOF\n)\""]:
+            with self.subTest(command=command):
+                self.assertAllowed(bash(command, self.tree))
+
+    def test_text_fed_to_any_other_program_is_still_checked(self):
+        for command in ["cat <<'EOF'\ncargo fmt\nEOF", "bash <<'EOF'\nscripts/sqlx-prepare.sh\nEOF",
+                        "bash<<'EOF'\ncargo fmt\nEOF", "bash \\\n  <<'EOF'\ncargo fmt\nEOF",
+                        "python3 - <<'EOF'\nimport os; os.system('cargo fmt')\nEOF",
+                        "python3 scripts/../x.py <<'EOF'\ncargo fmt\nEOF", "cat > r.sh <<'EOF'\ncargo fmt\nEOF",
+                        "sudo -s <<'EOF'\ncargo fmt\nEOF", "cat <<'EOF' | $SHELL\ncargo fmt\nEOF",
+                        "git -c alias.x='!sh' x <<'EOF'\ncargo fmt\nEOF",
+                        "gh alias set --shell x - <<'EOF'\ncargo fmt\nEOF",
+                        "eval \"$(cat <<'EOF'\ncargo fmt\nEOF\n)\""]:
+            with self.subTest(command=command):
+                self.assertBlocked(bash(command, self.main), "EnterWorktree")
+
+    def test_text_that_can_run_is_still_checked(self):
+        for command in ["python3 scripts/work_queue.py add <<EOF\n$(cargo fmt)\nEOF",
+                        "python3 scripts/work_queue.py add <<EOF\n`cargo fmt`\nEOF",
+                        "python3 scripts/work_queue.py add <<'EOF' | bash\ncargo fmt\nEOF",
+                        "python3 scripts/work_queue.py add <<'EOF' \\\n| bash\ncargo fmt\nEOF",
+                        "python3 scripts/work_queue.py add <<'EOF' |\ncargo fmt\nEOF\nbash",
+                        "python3 scripts/work_queue.py add <<'A'; bash <<'B'\nx\nA\ncargo fmt\nB",
+                        "python3 scripts/work_queue.py add <<'EOF' > >(bash)\ncargo fmt\nEOF",
+                        "python3 scripts/work_queue.py add $(case 1 in 1) sh <<'EOF'\ncargo fmt\nEOF\n;; esac)",
+                        "python3 scripts/work_queue.py add <<'EOF' > run.sh\ncargo fmt\nEOF\nbash run.sh"]:
+            with self.subTest(command=command):
+                self.assertBlocked(bash(command, self.main), "EnterWorktree")
+
+    def test_what_only_looks_like_a_heredoc_is_still_checked(self):
+        for command in ['echo "<<EOF"\ngit add README.md\nEOF', "echo '<<EOF'\ngit add README.md\nEOF",
+                        "echo $((1<<N))\ngit add README.md\nN", "echo $(( 1 << N ))\ngit add README.md\nN",
+                        "echo x # <<EOF\ngit add README.md\nEOF",
+                        "echo $(true)#'\npython3 scripts/work_queue.py add <<'EOF' #'\ncargo fmt\nEOF",
+                        "python3 scripts/work_queue.py add <<'EOF' \"$(\ncargo fmt\nEOF\n)\"",
+                        "python3 scripts/work_queue.py add $[ 1 << \"N\" ]\ncargo fmt\nN",
+                        "python3 scripts/work_queue.py add ${x:-<<'EOF' }\ncargo fmt\nEOF",
+                        "python3 scripts/work_queue.py add <<'EOF'\ncargo fmt",
+                        "python3 scripts/work_queue.py add <<'EOF'\nEOF is not alone here\nEOF\ngit add README.md",
+                        "python3 scripts/work_queue.py add <<'EOF'\nnothing\nEOF\ncargo fmt",
+                        "python3 scripts/work_queue.py add <<< 'text'\ncargo fmt",
+                        "scripts/sqlx-prepare.sh <<'EOF'\nnothing\nEOF"]:
+            with self.subTest(command=command):
+                self.assertBlocked(bash(command, self.main), "EnterWorktree")
+
+    def test_text_given_to_git_any_other_way_is_still_checked(self):
+        for command in ["cd x; (git commit -F - <<'EOF'\ntopcoat dev\nEOF\n)",
+                        "git commit -m \"$(cat <<'EOF' > r.sh\ntopcoat dev\nEOF\n)\"",
+                        "git commit -m \"$(cat <<'EOF' | sh\ntopcoat dev\nEOF\n)\"",
+                        "git commit -m \"$(cat <<'EOF'\ntopcoat dev\nEOF\n)\" | bash",
+                        "git commit -m $'a\\' <<'X'\n'; topcoat dev\nX",
+                        "echo \"x\ngit commit -F - <<'EOF'\n\"; topcoat dev\nEOF"]:
+            with self.subTest(command=command):
+                self.assertBlocked(bash(command, self.tree), "dev server")
+
+
 class HookFiles(unittest.TestCase):
     def test_every_hook_in_the_settings_is_executable(self):
         settings = (HOOK.parent.parent / "settings.json").read_text()
