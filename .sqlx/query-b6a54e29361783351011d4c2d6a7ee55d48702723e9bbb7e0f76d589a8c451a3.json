@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.conrelid::regclass::text AS \"table!\", a.attname::text AS \"column!\"\n               FROM pg_constraint c\n               JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]\n               WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace\n                 AND NOT EXISTS (\n                     SELECT 1 FROM pg_index i\n                     WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1]\n                 )\n               ORDER BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "table!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "column!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "b6a54e29361783351011d4c2d6a7ee55d48702723e9bbb7e0f76d589a8c451a3"
+}
