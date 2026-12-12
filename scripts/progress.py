@@ -34,6 +34,13 @@ PART_STEPS = {
     "e2e": ("Building the e2e server", "Behavior tests", "State machine report"),
     "mutants": ("Mutation testing",),
 }
+SIDE_BY_SIDE = "side-by-side"
+LANE_STEPS = {
+    "rust": ("sqlx offline query data", "Rust tests", "Coverage"),
+    "e2e": ("Building the e2e server", "Behavior tests"),
+}
+IN_LANES = ("rust", "coverage", "e2e", SIDE_BY_SIDE)
+AFTER_LANES = ("State machine report",)
 CHECK_PROCESS = re.compile(r"^(?:\S*/)?(?:(?:ba|z)?sh\s+)?(?:\S*/)?check(?:-summary)?\.sh(?:\s|$)")
 TEST_LINE = re.compile(r"^\s+\S+\s+(\d+) \[(?:chromium|firefox|webkit)\] ", re.M)
 ACTIVE = ("queued", "in_progress", "waiting", "pending", "requested")
@@ -43,6 +50,12 @@ class LogState(NamedTuple):
     step: Optional[str]
     tests_done: Optional[int]
     tests_total: Optional[int]
+
+
+class Mark(NamedTuple):
+    name: Optional[str]
+    at: int
+    lane: Optional[str] = None
 
 
 class Run(NamedTuple):
@@ -55,18 +68,37 @@ def parse_run(text):
     started, parts, steps = None, "", []
     for line in text.splitlines():
         fields = line.split("\t")
-        if len(fields) != 3 or not fields[1].isdigit():
+        if len(fields) not in (3, 4) or not fields[1].isdigit():
             continue
         kind, at, value = fields[0], int(fields[1]), fields[2]
         if kind == "plan":
             started, parts, steps = at, value, []
         elif kind == "step":
-            steps.append((value, at))
+            steps.append(Mark(value, at, fields[3] if len(fields) == 4 else None))
+        elif kind == "done":
+            steps.append(Mark(None, at, value))
     return None if started is None else Run(started, parts, tuple(steps))
 
 
 def planned_steps(parts):
     return [step for part in parts.split() for step in PART_STEPS.get(part, ())]
+
+
+def layout(parts):
+    if SIDE_BY_SIDE not in parts.split():
+        return planned_steps(parts), {}, []
+    before = planned_steps(" ".join(part for part in parts.split() if part not in IN_LANES))
+    return before, {lane: list(steps) for lane, steps in LANE_STEPS.items()}, list(AFTER_LANES)
+
+
+def durations(marks, end):
+    timed = []
+    for index, mark in enumerate(marks):
+        later = [other.at for other in marks[index + 1:] if mark.lane is None or other.lane == mark.lane]
+        finished = later[0] if later else (end if mark.lane is None else None)
+        if mark.name and finished is not None:
+            timed.append([mark.name, round(finished - mark.at)])
+    return timed
 
 
 def playwright_tests(log_text):
@@ -78,11 +110,8 @@ def timings(run_text, log_text, passed, started, end):
     run = parse_run(run_text)
     if run is None or run.started < started - 5:
         return {}
-    marks = list(run.steps) + [("", end)]
-    steps = [[name, round(after - at)] for (name, at), (_, after) in zip(marks, marks[1:])]
-    if not passed:
-        steps = steps[:-1]
-    if run.steps and run.steps[-1][0] == "Rerun":
+    steps = durations(run.steps, end if passed else None)
+    if any(mark.name == "Rerun" for mark in run.steps):
         steps = [step for step in steps if step[0] != "Behavior tests"]
     return {"parts": run.parts, "steps": steps, "tests": playwright_tests(log_text)}
 
@@ -156,20 +185,52 @@ def step_left(name, in_step, state, history, parts):
     return None if expected is None else max(expected - in_step, 0)
 
 
-def time_left(run, state, history, now):
-    later = Counter(planned_steps(run.parts)) - Counter(name for name, _ in run.steps)
-    estimates = [step_seconds(history, name, run.parts) for name in later.elements()]
-    if run.steps:
-        name, since = run.steps[-1]
-        estimates.append(step_left(name, now - since, state, history, run.parts))
+def sequence_left(names, marks, state, history, parts, now):
+    later = Counter(names) - Counter(mark.name for mark in marks if mark.name)
+    estimates = [step_seconds(history, name, parts) for name in later.elements()]
+    if marks and marks[-1].name:
+        estimates.append(step_left(marks[-1].name, now - marks[-1].at, state, history, parts))
     return None if None in estimates else sum(estimates)
+
+
+def time_left(run, state, history, now):
+    before, lanes, after = layout(run.parts)
+
+    def left(names, marks):
+        return sequence_left(names, marks, state, history, run.parts, now)
+
+    last_lane = max((index for index, mark in enumerate(run.steps) if mark.lane), default=None)
+    if last_lane is None:
+        estimates = [left(before, run.steps)]
+    elif run.steps[last_lane + 1:]:
+        return left(after, run.steps[last_lane + 1:])
+    else:
+        estimates = []
+    if lanes:
+        each = [left(steps, [mark for mark in run.steps if mark.lane == lane]) for lane, steps in lanes.items()]
+        estimates += [None if None in each else max(each), left(after, [])]
+    return None if None in estimates else sum(estimates)
+
+
+def running_steps(run):
+    if not run.steps:
+        return ["Starting"]
+    if run.steps[-1].lane is None:
+        return [run.steps[-1].name]
+    current = {}
+    for mark in run.steps:
+        if mark.lane:
+            current[mark.lane] = mark.name
+    return [name for name in current.values() if name] or ["Finishing"]
+
+
+def with_count(step, state):
+    return f"{step} {state.tests_done or 0}/{state.tests_total}" if step in PLAYWRIGHT_STEPS and state.tests_total else step
 
 
 def check_label(run, state, left, now):
     elapsed = now - run.started
-    step = run.steps[-1][0] if run.steps else "Starting"
-    if step in PLAYWRIGHT_STEPS and state.tests_total:
-        step += f" {state.tests_done or 0}/{state.tests_total}"
+    step = " + ".join(with_count(name, state) for name in running_steps(run))
     if left is None:
         return f"check {step} · {minutes(elapsed)}m so far"
     fraction = elapsed / (elapsed + left) if elapsed + left > 0 else 1

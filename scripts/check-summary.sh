@@ -22,9 +22,10 @@ record_pass() {
 status=$?
 
 environment='browserType.launch: Timeout|Timed out waiting [0-9]+ms from config.webServer|EADDRINUSE|Process from config.webServer exited early'
-step=$(grep '^==> ' "$log" | tail -1 | sed 's/^==> //')
+failed=$(grep '^Failed step: ' "$log" | sed 's/^Failed step: //')
+[[ -n "$failed" ]] || failed=$(grep '^==> ' "$log" | tail -1 | sed 's/^==> //')
 
-if [[ $status -ne 0 && "$step" == Behavior* ]]; then
+if [[ $status -ne 0 && "$failed" == Behavior* && "$failed" != *$'\n'* ]]; then
   first_failures=$(grep -E '^\s+[0-9]+\) \[' "$log" | sed 's/ ─*$//' | sort -u)
   cause="flaky"
   grep -Eq "$environment" "$log" && cause="environment (load average: $(sysctl -n vm.loadavg 2>/dev/null || cat /proc/loadavg 2>/dev/null))"
@@ -53,12 +54,7 @@ if [[ $status -eq 0 ]]; then
   exit 0
 fi
 
-echo "FAILED at: $step (full log: $log)"
-grep -E '^Step times: ' "$log"
-grep '^State machine report:' "$log" | tail -1
-echo
-
-if [[ "$step" == Behavior* ]]; then
+playwright_errors() {
   grep -E '^\s+[0-9]+\) \[' "$log" | sed 's/ ─*$//' | sort -u | head -20
   echo
   for context in e2e/test-results/*/error-context.md; do
@@ -67,13 +63,30 @@ if [[ "$step" == Behavior* ]]; then
     awk '/^# Error details/{on=1; next} /^# Page snapshot/{on=0} on' "$context" | grep -v '^\s*$' | head -15
     ls "$(dirname "$context")"/*.png 2>/dev/null | head -1 | sed 's/^/screenshot: /'
   done | head -150
-else
-  section=$(awk -v start="==> $step" 'index($0, start) == 1 { on = 1 } on' "$log")
+}
+
+step_errors() {
+  local section errors
+  section=$(awk -v start="==> $1" 'index($0, start) == 1 { on = 1; kept = "" } /^==> / && index($0, start) != 1 { on = 0 } on { kept = kept $0 "\n" } END { printf "%s", kept }' "$log")
   errors=$(grep -E '^(error|warning)|-->|^\s+\||panicked|overflowed its stack|fatal runtime error|signal: [0-9]+|FAILED|failed|Convention|^  src/|left:|right:|^Diff in|would reformat|need formatting' <<<"$section" | head -60)
   if [[ -n "$errors" ]]; then
     printf '%s\n' "$errors"
   else
     tail -30 <<<"$section"
   fi
-fi
+}
+
+echo "FAILED at: ${failed//$'\n'/ and } (full log: $log)"
+grep -E '^Step times: ' "$log"
+grep '^State machine report:' "$log" | tail -1
+
+while IFS= read -r step; do
+  echo
+  [[ "$failed" != *$'\n'* ]] || echo "== $step"
+  if [[ "$step" == Behavior* ]]; then
+    playwright_errors
+  else
+    step_errors "$step"
+  fi
+done <<<"$failed"
 exit "$status"

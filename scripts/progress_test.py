@@ -84,13 +84,31 @@ BEHAVIOR = SIDECAR + ("step\t1326\tCoverage\nstep\t1327\tState machine report\n"
                       "step\t1330\tBuilding the e2e server\nstep\t1400\tBehavior tests\n")
 NO_TESTS = progress.LogState(None, None, None)
 
+SIDE = FULL + " side-by-side"
+SIDE_STEPS = [["Formatting", 1], ["Project conventions", 0], ["Script tests", 12], ["Clippy", 33],
+              ["Dependencies", 1], ["sqlx offline query data", 1], ["Building the e2e server", 13],
+              ["Rust tests", 250], ["Behavior tests", 280], ["Coverage", 1], ["State machine report", 3]]
+SIDE_RUN = {"parts": SIDE, "steps": SIDE_STEPS, "tests": 1200}
+SIDE_BEFORE = ("plan\t1000\t" + SIDE + "\n"
+               "step\t1000\tFormatting\nstep\t1001\tProject conventions\nstep\t1001\tScript tests\n"
+               "step\t1013\tClippy\nstep\t1046\tDependencies\n")
+SIDE_LANES = SIDE_BEFORE + ("step\t1047\tsqlx offline query data\trust\nstep\t1047\tBuilding the e2e server\te2e\n"
+                            "step\t1048\tRust tests\trust\nstep\t1060\tBehavior tests\te2e\n")
+SIDE_RUST_DONE = SIDE_LANES + "step\t1300\tCoverage\trust\ndone\t1301\trust\n"
+SIDE_JOINED = SIDE_RUST_DONE + "done\t1340\te2e\nstep\t1340\tState machine report\n"
+
 
 class ParseRun(unittest.TestCase):
     def test_reads_the_plan_and_when_each_step_started(self):
         run = progress.parse_run(SIDECAR)
         self.assertEqual((run.started, run.parts), (1000, FULL))
-        self.assertEqual(run.steps[-1], ("Rust tests", 1047))
+        self.assertEqual(run.steps[-1], ("Rust tests", 1047, None))
         self.assertEqual(progress.planned_steps(FULL).count("State machine report"), 2)
+
+    def test_reads_which_side_each_step_ran_on_and_when_a_side_finished(self):
+        run = progress.parse_run(SIDE_RUST_DONE)
+        self.assertEqual(run.steps[-3:], (("Behavior tests", 1060, "e2e"), ("Coverage", 1300, "rust"),
+                                          (None, 1301, "rust")))
 
     def test_no_plan_means_no_run(self):
         self.assertIsNone(progress.parse_run("step\t1000\tFormatting\n"))
@@ -158,6 +176,27 @@ class TimeLeft(unittest.TestCase):
         self.assertEqual(progress.time_left(run, NO_TESTS, [FULL_RUN], now=1047 + 400), 1 + 3 + 0 + 602 + 3)
 
 
+class TimeLeftSideBySide(unittest.TestCase):
+    def test_before_the_sides_start_it_adds_the_longer_side(self):
+        run = progress.parse_run(SIDE_BEFORE)
+        self.assertEqual(progress.time_left(run, NO_TESTS, [SIDE_RUN], now=1046), 1 + (13 + 280) + 3)
+
+    def test_while_both_sides_run_the_slower_one_decides(self):
+        run = progress.parse_run(SIDE_LANES)
+        rust, playwright = 250 - 52 + 1, 280 - 40
+        self.assertEqual(progress.time_left(run, NO_TESTS, [SIDE_RUN], now=1100), max(rust, playwright) + 3)
+
+    def test_a_finished_side_counts_for_nothing(self):
+        run = progress.parse_run(SIDE_RUST_DONE)
+        state = progress.LogState("Behavior tests (Playwright)", 600, 1200)
+        self.assertAlmostEqual(progress.time_left(run, state, [SIDE_RUN], now=1310),
+                               1200 * (280 / 1200 * 0.5 + 250 / 600 * 0.5) - 250 + 3)
+
+    def test_after_both_sides_only_the_last_steps_are_left(self):
+        run = progress.parse_run(SIDE_JOINED)
+        self.assertEqual(progress.time_left(run, NO_TESTS, [SIDE_RUN], now=1341), 2)
+
+
 class CheckLabel(unittest.TestCase):
     def test_shows_the_bar_the_step_and_the_minutes_left(self):
         run = progress.parse_run(SIDECAR)
@@ -177,6 +216,15 @@ class CheckLabel(unittest.TestCase):
     def test_without_an_estimate_it_shows_the_step_and_time_so_far(self):
         run = progress.parse_run(SIDECAR)
         self.assertEqual(progress.check_label(run, NO_TESTS, left=None, now=1167), "check Rust tests · 3m so far")
+
+    def test_side_by_side_shows_the_step_each_side_is_on(self):
+        run = progress.parse_run(SIDE_LANES)
+        state = progress.LogState("Behavior tests (Playwright)", 500, 1200)
+        self.assertEqual(progress.check_label(run, state, left=None, now=1180),
+                         "check Rust tests + Behavior tests 500/1200 · 3m so far")
+        done = progress.parse_run(SIDE_RUST_DONE)
+        self.assertEqual(progress.check_label(done, state, left=None, now=1360),
+                         "check Behavior tests 500/1200 · 6m so far")
 
 
 class Timings(unittest.TestCase):
@@ -200,6 +248,20 @@ class Timings(unittest.TestCase):
         failed = progress.timings(sidecar, self.LOG, passed=False, started=999, end=1960)
         self.assertEqual([name for name, _ in passed["steps"]][-2:], ["Building the e2e server", "Rerun"])
         self.assertEqual([name for name, _ in failed["steps"]][-1], "Building the e2e server")
+
+    def test_side_by_side_steps_are_timed_within_their_own_side(self):
+        timings = progress.timings(SIDE_JOINED, self.LOG, passed=True, started=999, end=1343)
+        self.assertEqual(timings["parts"], SIDE)
+        self.assertEqual(timings["steps"][4:], [["Dependencies", 1], ["sqlx offline query data", 1],
+                                                ["Building the e2e server", 13], ["Rust tests", 252],
+                                                ["Behavior tests", 280], ["Coverage", 1],
+                                                ["State machine report", 3]])
+
+    def test_a_side_that_failed_leaves_out_its_failing_step_and_keeps_the_other_side(self):
+        timings = progress.timings(SIDE_RUST_DONE, self.LOG, passed=False, started=999, end=1343)
+        names = [name for name, _ in timings["steps"]]
+        self.assertEqual(names[4:], ["Dependencies", "sqlx offline query data", "Building the e2e server",
+                                     "Rust tests", "Coverage"])
 
     def test_a_check_that_stopped_before_its_first_step_still_records_its_plan(self):
         timings = progress.timings("plan\t1000\tlint\n", "", passed=False, started=999, end=1002)

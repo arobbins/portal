@@ -17,6 +17,12 @@ scripts/check-summary.sh
   `--quick` is `--changed` with the Rust tests run without coverage. `--lint` is only
   format, conventions, clippy and (when scripts changed) script tests. Use the flag
   `scripts/task_score.py` names; CI runs the full set after every push.
+- With no flag, after lint and dependencies, the Rust side (sqlx data, Rust tests with
+  coverage, the coverage minimums) and Playwright (e2e build, all three browsers) run side
+  by side, the Rust side at lower priority (`nice -n 10`) so the browser tests' waits hold
+  under the load, then the state machine report with browser results. Both sides run to
+  the end, so a failure on each is reported with its own errors; Playwright failing alone
+  is still rerun once. The flags and `--part` run their steps one after another.
 - A whole run that passes (no flag, `--changed`, `--quick` or `--lint`; not `--part` or Playwright
   arguments) is recorded for `land.py` against exactly the files it checked. Editing a file
   while it runs voids it, except the `.sqlx/` data it regenerates (`landing.md`).

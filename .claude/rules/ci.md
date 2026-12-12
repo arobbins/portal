@@ -22,7 +22,14 @@ paths:
   test a new one first with `DATABASE_URL`/`TEST_DATABASE_URL` pointing at a
   container. Locally it's the EDB install in `/Library/PostgreSQL/N`, whose
   role and database names come from `.env`, not the README's `webserver`. A
-  new `check.sh` step goes inside the `--part` it belongs to. CI installs
+  new `check.sh` step goes inside the `--part` it belongs to; a Rust or
+  browser test step goes in `rust_tests` or `browser_tests`. The full
+  local run (no flag) runs those two side by side (Rust's heavy commands
+  under `nice -n 10` via `behind_playwright`, so browser waits hold),
+  every other run one after another. Side by side, the Rust log
+  (`target/check-rust.log`) follows Playwright's live output in the check
+  log, and `target/check-progress.tsv` names each step's side and marks a
+  side that passed with `done` (`scripts/progress.py` reads both). CI installs
   the CLIs prebuilt (if a log shows one compiling, pin it with `cargo
   install --locked`) and builds without debug info. In CI a browser test
   that passes only on a retry fails the run (`failOnFlakyTests`); locally

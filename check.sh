@@ -60,28 +60,129 @@ if [[ $changed == 1 ]]; then
   fi
 fi
 
+side_by_side=0
+[[ "$part" != all || $changed == 1 ]] || side_by_side=1
+
 step_name=""
 step_started=$SECONDS
 timings=()
+lane=""
+lanes=()
 
 end_step() {
   [[ -z "$step_name" ]] || timings+=("${step_name%% (*} $((SECONDS - step_started))s")
   step_name=""
 }
 
+descendants() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do
+    echo "$child"
+    descendants "$child"
+  done
+}
+
 finish() {
+  local status=$?
+  [[ $status -eq 0 || -z "$step_name" ]] || printf '\nFailed step: %s\n' "$step_name"
   end_step
   printf '\nStep times: %s (total %ss)\n' "$(IFS=';'; echo "${timings[*]:-}" | sed 's/;/, /g')" "$SECONDS"
   [[ -z "${e2e_build:-}" ]] || kill "$e2e_build" 2>/dev/null || true
+  [[ ${#lanes[@]} -eq 0 ]] || kill $(for pid in "${lanes[@]}"; do echo "$pid"; descendants "$pid"; done) 2>/dev/null || true
 }
 trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 step() {
   end_step
   step_name=$1
   step_started=$SECONDS
-  printf 'step\t%s\t%s\n' "$(date +%s)" "${1%% (*}" >>target/check-progress.tsv
+  printf 'step\t%s\t%s\n' "$(date +%s)" "${1%% (*}${lane:+$'\t'$lane}" >>target/check-progress.tsv
   printf '\n==> %s\n' "$1"
+}
+
+in_lane() {
+  lane=$1
+  timings=()
+  step_name=""
+  trap lane_finish EXIT
+}
+
+lane_finish() {
+  local status=$?
+  if [[ $status -eq 0 ]]; then
+    printf 'done\t%s\t%s\n' "$(date +%s)" "$lane" >>target/check-progress.tsv
+  elif [[ -n "$step_name" ]]; then
+    printf '\nFailed step: %s\n' "$step_name"
+  fi
+  end_step
+  printf '%s\n' ${timings[@]+"${timings[@]}"} >"target/check-lane-$lane.times"
+}
+
+lane_times() {
+  paste -sd ';' "target/check-lane-$1.times" 2>/dev/null | sed 's/;/, /g'
+}
+
+fail_with_report() {
+  [[ -n "$lane" ]] || python3 scripts/state_machine_report.py
+  exit 1
+}
+
+build_e2e() {
+  CARGO_TARGET_DIR=target/e2e topcoat asset bundle >target/e2e-build.log 2>&1
+}
+
+behind_playwright() {
+  if [[ -n "$lane" ]]; then nice -n 10 "$@"; else "$@"; fi
+}
+
+rust_tests() {
+  step "sqlx offline query data (regenerated)"
+  behind_playwright scripts/sqlx-prepare.sh
+
+  if [[ $quick == 1 ]]; then
+    step "Rust tests (no coverage: --quick)"
+  else
+    step "Rust tests (with coverage)"
+  fi
+  behind_playwright topcoat asset bundle
+  rm -f target/state-machines/*.json target/state-machines/walks/*.json
+  if [[ $quick == 1 ]]; then
+    cargo test --tests || fail_with_report
+  else
+    behind_playwright cargo llvm-cov --json --summary-only --output-path target/coverage.json || fail_with_report
+
+    step "Coverage (Rust tests: all code, actions, queries)"
+    python3 scripts/coverage.py
+  fi
+}
+
+browser_tests() {
+  step "Building the e2e server"
+  if [[ -n "${e2e_build:-}" ]]; then wait "$e2e_build"; else build_e2e; fi || {
+    cat target/e2e-build.log
+    exit 1
+  }
+
+  step "Behavior tests (Playwright)${e2e_args[*]:+ ${e2e_args[*]}}"
+  (cd e2e && npx playwright test ${e2e_args[@]+"${e2e_args[@]}"}) || fail_with_report
+}
+
+side_by_side_tests() {
+  local started=$SECONDS rust_status=0 e2e_status=0
+  end_step
+  rm -f target/check-lane-*.times
+  (in_lane rust; rust_tests) >target/check-rust.log 2>&1 &
+  lanes=($!)
+  (in_lane e2e; browser_tests) &
+  lanes+=($!)
+  wait "${lanes[0]}" || rust_status=$?
+  wait "${lanes[1]}" || e2e_status=$?
+  lanes=()
+  cat target/check-rust.log
+  timings+=("side by side $((SECONDS - started))s (Rust: $(lane_times rust) | Playwright: $(lane_times e2e))")
+  [[ $rust_status -eq 0 && $e2e_status -eq 0 ]] || fail_with_report
 }
 
 skipped=()
@@ -97,6 +198,7 @@ for one in lint scripts deps rust e2e; do
 done
 if runs rust && [[ $quick == 0 ]]; then planned+=(coverage); fi
 if [[ "$part" == mutants ]]; then planned+=(mutants); fi
+if [[ $side_by_side == 1 ]]; then planned+=(side-by-side); fi
 mkdir -p target
 printf 'plan\t%s\t%s\n' "$(date +%s)" "${planned[*]:-}" >target/check-progress.tsv
 
@@ -123,48 +225,30 @@ if runs deps; then
   cargo machete
 fi
 
-if runs e2e; then
-  mkdir -p target
-  CARGO_TARGET_DIR=target/e2e topcoat asset bundle >target/e2e-build.log 2>&1 &
-  e2e_build=$!
-fi
-
-if runs rust; then
-  step "sqlx offline query data (regenerated)"
-  scripts/sqlx-prepare.sh
-
-  if [[ $quick == 1 ]]; then
-    step "Rust tests (no coverage: --quick)"
-  else
-    step "Rust tests (with coverage)"
-  fi
-  topcoat asset bundle
-  rm -f target/state-machines/*.json target/state-machines/walks/*.json
-  if [[ $quick == 1 ]]; then
-    cargo test --tests || { python3 scripts/state_machine_report.py; exit 1; }
-  else
-    cargo llvm-cov --json --summary-only --output-path target/coverage.json || { python3 scripts/state_machine_report.py; exit 1; }
-
-    step "Coverage (Rust tests: all code, actions, queries)"
-    python3 scripts/coverage.py
-  fi
-
-  step "State machine report"
-  python3 scripts/state_machine_report.py
-fi
-
-if runs e2e; then
-  step "Building the e2e server"
-  if ! wait "$e2e_build"; then
-    cat target/e2e-build.log
-    exit 1
-  fi
-
-  step "Behavior tests (Playwright) ${e2e_args[*]:-}"
-  (cd e2e && npx playwright test ${e2e_args[@]+"${e2e_args[@]}"}) || { python3 scripts/state_machine_report.py; exit 1; }
+if [[ $side_by_side == 1 ]]; then
+  side_by_side_tests
 
   step "State machine report (with browser results)"
   python3 scripts/state_machine_report.py
+else
+  if runs e2e; then
+    build_e2e &
+    e2e_build=$!
+  fi
+
+  if runs rust; then
+    rust_tests
+
+    step "State machine report"
+    python3 scripts/state_machine_report.py
+  fi
+
+  if runs e2e; then
+    browser_tests
+
+    step "State machine report (with browser results)"
+    python3 scripts/state_machine_report.py
+  fi
 fi
 
 if [[ "$part" == mutants ]]; then

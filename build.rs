@@ -16,6 +16,7 @@ use lightningcss::targets::{Browsers, Targets};
 
 const ENTRY: &str = "assets/css/app.css";
 const FONTS_DIR: &str = "assets/fonts";
+const BUNDLE: &str = "assets/dist/app.css";
 const TOKEN_SAMPLES: [(&str, &str); 4] = [
     ("color-", "background-color"),
     ("space-", "width"),
@@ -66,9 +67,17 @@ fn main() {
         })
         .expect("failed to serialize css");
 
+    write_bundle(with_font_versions(output.code) + &token_samples());
+}
+
+fn write_bundle(css: String) {
+    if std::fs::read_to_string(BUNDLE).is_ok_and(|current| current == css) {
+        return;
+    }
     std::fs::create_dir_all("assets/dist").expect("failed to create assets/dist");
-    let css = with_font_versions(output.code) + &token_samples();
-    std::fs::write("assets/dist/app.css", css).expect("failed to write bundle");
+    let partial = format!("assets/dist/app.css.{}.partial", std::process::id());
+    std::fs::write(&partial, css).expect("failed to write bundle");
+    std::fs::rename(&partial, BUNDLE).expect("failed to replace bundle");
 }
 
 fn combined_css() -> String {
