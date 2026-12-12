@@ -8,8 +8,10 @@ import {
   writeResults,
 } from "../support/state-machines";
 import { createAccount } from "../support/flows";
+import { stripe, stripeStubUrl } from "../support/stripe";
 import { addStyles } from "../support/styles";
 import { letTimePass } from "../support/time";
+import { isShown } from "../support/toasts";
 import { expect, test } from "../support/test";
 
 test.skip(({ browserName }) => browserName !== "chromium", "one browser writes the report");
@@ -526,4 +528,192 @@ test("the notice state machine", async ({ page }) => {
     cells.push({ from, event, actual, accepted: true, broken });
   }
   expect(writeResults(notice, cells)).toEqual([]);
+});
+
+type Stage = "idle" | "confirming" | "confirmed" | "waiting" | "dismissed";
+type StageEvent = "script_runs" | "stripe_confirms" | "thirty_seconds_pass" | "escape";
+
+const CONFIRM_MODAL = "payment-confirmation";
+const CONFIRM_HEADING = "payment-confirmation-heading";
+const CONFIRMING = "Confirming your payment…";
+const WAITING_TEXT = "Payment received";
+const CONFIRMED_PREFIX = "You're on ";
+const MINIMUM_MS = 2_000;
+const MAXIMUM_MS = 30_000;
+const ARRIVAL_SETTLES_MS = 500;
+const PAGE_SCRIPT = /\/_topcoat\/assets\/topcoat-[^/]*\.js$/;
+
+const OPEN_WHILE_CONFIRMING = "While confirming, the modal is open and says so.";
+const TWO_SECOND_MINIMUM = "Confirmed never shows before Confirming has been up for 2 seconds.";
+const LATE_ARRIVAL_TOASTS =
+  'Stripe confirming after Still waiting or a close shows the "You\'re on Pro" toast instead.';
+const ONCE_PER_RETURN = "A paid return opens the modal once: reloading the Plan page shows none.";
+
+const paymentConfirmation: Machine<Stage, StageEvent> = {
+  name: "Payment confirmation modal",
+  summary:
+    "The modal the Plan page opens after a paid return from Checkout, driven by the Stripe stub and Playwright's clock: Confirming until Stripe's confirmation arrives (2 s at least), Still waiting after 30 s, or closed early.",
+  testedBy: "e2e/tests/state-machines.spec.ts (Chromium)",
+  states: {
+    idle: "Not open yet",
+    confirming: "Confirming",
+    confirmed: "Confirmed",
+    waiting: "Still waiting",
+    dismissed: "Closed while confirming",
+  },
+  terminal: ["confirmed", "waiting", "dismissed"],
+  events: {
+    script_runs: "The page's script starts",
+    stripe_confirms: "Stripe confirms, then 2 s pass",
+    thirty_seconds_pass: "30 seconds pass",
+    escape: "Presses Escape",
+  },
+  rules: [OPEN_WHILE_CONFIRMING, TWO_SECOND_MINIMUM, LATE_ARRIVAL_TOASTS, ONCE_PER_RETURN],
+  expect(from, event) {
+    if (event === "script_runs") {
+      return from === "idle" ? { moves: "confirming" } : { unreachable: "The page's script starts once." };
+    }
+    if (from === "idle") {
+      return event === "escape" ? { unreachable: "The modal isn't open yet." } : { refused: true };
+    }
+    if (from === "confirming") {
+      if (event === "stripe_confirms") return { moves: "confirmed" };
+      return { moves: event === "escape" ? "dismissed" : "waiting" };
+    }
+    if (from === "confirmed" && event === "stripe_confirms") {
+      return { unreachable: "Stripe has already confirmed." };
+    }
+    if (from === "dismissed" && event === "escape") return { unreachable: "The modal is closed." };
+    return { refused: true };
+  },
+};
+
+class HeldScript {
+  held: Route[] = [];
+  holding = false;
+
+  async attach(page: Page) {
+    await page.route(PAGE_SCRIPT, async (route) => {
+      if (this.holding) {
+        this.held.push(route);
+        return;
+      }
+      await route.continue();
+    });
+  }
+
+  async release() {
+    this.holding = false;
+    for (const route of this.held.splice(0)) await route.continue();
+  }
+}
+
+async function shownStage(page: Page): Promise<Stage> {
+  return page.evaluate(
+    ([modalId, headingId, confirming, waiting, confirmed]) => {
+      const dialog = document.getElementById(modalId);
+      if (!dialog) throw new Error("The Plan page has no confirmation modal");
+      const heading = document.getElementById(headingId)?.textContent?.trim() ?? "";
+      if (heading === confirming) return "confirming";
+      if (heading === waiting) return "waiting";
+      if (heading.startsWith(confirmed)) return "confirmed";
+      const opener = dialog.previousElementSibling as HTMLElement | null;
+      if (!opener?.classList.contains("p-billing__signal")) {
+        throw new Error("The modal's opener span isn't just before it");
+      }
+      return opener.hidden ? "dismissed" : "idle";
+    },
+    [CONFIRM_MODAL, CONFIRM_HEADING, CONFIRMING, WAITING_TEXT, CONFIRMED_PREFIX] as const,
+  );
+}
+
+function proToast(page: Page) {
+  return page.getByRole("status").filter({ hasText: /You're on Pro(?!!)/ });
+}
+
+async function arrivalShown(page: Page) {
+  await expect(page.locator("#your-plan").getByText(/^Status:\s*Active$/)).toBeVisible({ timeout: 15_000 });
+}
+
+async function returnPaid(page: Page, script: HeldScript, from: Stage) {
+  await page.goto("/pricing?billing=monthly");
+  await page.locator("main").getByRole("button", { name: "Choose Pro" }).first().click();
+  await expect(page).toHaveURL((url) => url.href.startsWith(stripeStubUrl()));
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1_000);
+  script.holding = from === "idle";
+  await page.getByRole("button", { name: "Pay", exact: true }).click();
+  await expect(page).toHaveURL(/\/account\/billing\/plan$/);
+  await expect(page.locator(`#${CONFIRM_MODAL}`)).toBeAttached();
+}
+
+async function applyStage(page: Page, script: HeldScript, event: StageEvent, from: Stage, email: string) {
+  const broken: string[] = [];
+  switch (event) {
+    case "script_runs":
+      await script.release();
+      break;
+    case "stripe_confirms":
+      await stripe.send(email, "checkout_completed");
+      if (from === "idle") break;
+      await arrivalShown(page);
+      await letTimePass(ARRIVAL_SETTLES_MS);
+      if (from === "confirming" && (await shownStage(page)) === "confirmed") broken.push(TWO_SECOND_MINIMUM);
+      await page.clock.runFor(MINIMUM_MS);
+      if (from === "waiting" || from === "dismissed") {
+        if (!(await holdsWithin(() => isShown(proToast(page))))) broken.push(LATE_ARRIVAL_TOASTS);
+      }
+      break;
+    case "thirty_seconds_pass":
+      await page.clock.runFor(MINIMUM_MS);
+      await page.clock.runFor(MAXIMUM_MS - MINIMUM_MS);
+      break;
+    case "escape":
+      await page.keyboard.press("Escape");
+      break;
+  }
+  return broken;
+}
+
+async function reachStage(page: Page, script: HeldScript, from: Stage, email: string) {
+  if (from === "idle") return;
+  await expect.poll(() => shownStage(page)).toBe("confirming");
+  if (from === "confirmed") await applyStage(page, script, "stripe_confirms", "confirming", email);
+  if (from === "waiting") await applyStage(page, script, "thirty_seconds_pass", "confirming", email);
+  if (from === "dismissed") await applyStage(page, script, "escape", "confirming", email);
+}
+
+async function shownOnce(page: Page, script: HeldScript): Promise<boolean> {
+  await script.release();
+  await page.reload();
+  await expect(page.locator("#your-plan")).toBeVisible();
+  return (await page.locator(`#${CONFIRM_MODAL}`).count()) === 0;
+}
+
+test("the payment confirmation modal state machine", async ({ page }, testInfo) => {
+  test.setTimeout(400_000);
+  const script = new HeldScript();
+  await script.attach(page);
+  await page.clock.install();
+  const cells: Cell<Stage, StageEvent>[] = [];
+  for (const { from, event, expected } of eachCell(paymentConfirmation)) {
+    if ("unreachable" in expected) {
+      cells.push({ from, event, actual: null, accepted: false, broken: [] });
+      continue;
+    }
+    await page.clock.resume();
+    await page.context().clearCookies();
+    const email = await createAccount(page, testInfo, `Modal ${from} ${event}`);
+    await returnPaid(page, script, from);
+    await reachStage(page, script, from, email);
+    await expect.poll(() => shownStage(page)).toBe(from);
+    const broken = await applyStage(page, script, event, from, email);
+    const actual = await settledState(page, () => shownStage(page), expected);
+    if (actual === "confirming" && !(await page.getByRole("dialog", { name: CONFIRMING }).isVisible())) {
+      broken.push(OPEN_WHILE_CONFIRMING);
+    }
+    if (!(await shownOnce(page, script))) broken.push(ONCE_PER_RETURN);
+    cells.push({ from, event, actual, accepted: true, broken });
+  }
+  expect(writeResults(paymentConfirmation, cells)).toEqual([]);
 });
