@@ -166,6 +166,7 @@ browser_tests() {
   }
 
   step "Behavior tests (Playwright)${e2e_args[*]:+ ${e2e_args[*]}}"
+  rm -f target/state-machines/browser/*.json
   (cd e2e && npx playwright test ${e2e_args[@]+"${e2e_args[@]}"}) || fail_with_report
 }
 
@@ -229,7 +230,9 @@ if [[ $side_by_side == 1 ]]; then
   side_by_side_tests
 
   step "State machine report (with browser results)"
-  python3 scripts/state_machine_report.py
+  report_args=(--complete)
+  (( ${#e2e_args[@]} == 0 )) || report_args=()
+  python3 scripts/state_machine_report.py ${report_args[@]+"${report_args[@]}"}
 else
   if runs e2e; then
     build_e2e &

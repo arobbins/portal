@@ -53,8 +53,8 @@ class StateMachineReport(unittest.TestCase):
         (self.root / ".claude" / "state-machines.md").write_text(
             "# State machines\n\n| State | Type | Transitions |\n|---|---|---|\n" + rows)
 
-    def report(self):
-        return subprocess.run([sys.executable, str(self.root / "scripts" / "state_machine_report.py")],
+    def report(self, *args):
+        return subprocess.run([sys.executable, str(self.root / "scripts" / "state_machine_report.py"), *args],
                               cwd=self.root, capture_output=True, text=True)
 
     def page(self):
@@ -77,6 +77,31 @@ class StateMachineReport(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("(2/2 modeled, 1 not run in this check, 0 failing)", result.stdout)
         self.assertIn("Not run in this check", self.page())
+
+    def test_a_complete_run_fails_when_a_browser_model_wrote_no_results(self):
+        self.catalog("Door", "Lamp")
+        result = self.report("--complete")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        missing = [line for line in result.stdout.splitlines() if "Lamp" in line]
+        self.assertEqual(len(missing), 1, result.stdout)
+        self.assertIn("e2e/tests/state-machines.spec.ts", missing[0])
+        self.assertNotIn("Door", "".join(line for line in result.stdout.splitlines() if "Lamp" not in line))
+
+    def test_a_complete_run_fails_when_a_rust_model_wrote_no_results(self):
+        (self.root / "e2e" / "tests" / "state-machines.spec.ts").unlink()
+        (self.root / "target" / "state-machines" / "door.json").unlink()
+        self.catalog("Door")
+        result = self.report("--complete")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        missing = [line for line in result.stdout.splitlines() if "Door" in line]
+        self.assertEqual(len(missing), 1, result.stdout)
+        self.assertIn("src/state_machines/door.rs", missing[0])
+
+    def test_a_complete_run_passes_when_every_model_wrote_results(self):
+        (self.root / "e2e" / "tests" / "state-machines.spec.ts").unlink()
+        self.catalog("Door")
+        result = self.report("--complete")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_a_model_that_was_run_counts_as_tested(self):
         (self.root / "e2e" / "tests" / "state-machines.spec.ts").unlink()

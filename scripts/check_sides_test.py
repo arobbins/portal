@@ -23,12 +23,14 @@ exit 0
 """
 NPX = """#!/bin/sh
 echo "npx $*" >>"$CALLS"
+[ ! -e ../target/state-machines/browser/stale.json ] || echo "npx found stale browser results" >>"$CALLS"
 touch "$PLAYWRIGHT_STARTED"
 [ -z "$E2E_FAILS" ] || { echo '  1) [chromium] › tests/a.spec.ts:3:1 › one'; exit 1; }
 echo 'Running 3 tests using 1 worker'
 """
 LOGGED = '#!/bin/sh\necho "$(basename "$0") $*" >>"$CALLS"\n'
-REPORT = 'import os\nopen(os.environ["CALLS"], "a").write("state machine report\\n")\n'
+REPORT = ('import os, sys\n'
+          'open(os.environ["CALLS"], "a").write(" ".join(["state machine report", *sys.argv[1:]]) + "\\n")\n')
 
 
 def project(test):
@@ -81,8 +83,8 @@ class FullCheck(unittest.TestCase):
         sides = {(row[0], row[2], row[3]) for row in rows if len(row) == 4}
         self.assertTrue({("step", "Rust tests", "rust"), ("step", "Behavior tests", "e2e")} <= sides)
         self.assertEqual({row[2] for row in rows if row[0] == "done"}, {"rust", "e2e"})
-        self.assertEqual(calls(root)[-1], "state machine report")
-        self.assertEqual(calls(root).count("state machine report"), 1)
+        self.assertEqual([line for line in calls(root) if line.startswith("state")],
+                         ["state machine report --complete"])
         self.assertIn("cargo llvm-cov --json --summary-only --output-path target/coverage.json (nice 10)",
                       calls(root))
         self.assertRegex(result.stdout, r"Step times: .*side by side \d+s \(Rust: .*Rust tests \d+s.* \| "
@@ -134,6 +136,21 @@ class FullCheck(unittest.TestCase):
         self.assertEqual(sides(), [])
 
 
+class StateMachineResults(unittest.TestCase):
+    def test_each_side_clears_its_old_results_before_it_runs(self):
+        root = project(self)
+        results = root / "target" / "state-machines"
+        (results / "browser").mkdir(parents=True)
+        (results / "stale.json").write_text("{}")
+        (results / "browser" / "stale.json").write_text("{}")
+
+        result = run(root)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("npx found stale browser results", calls(root))
+        self.assertEqual(list(results.rglob("*.json")), [])
+
+
 class OtherFlags(unittest.TestCase):
     def test_a_part_run_keeps_the_rust_tests_before_playwright(self):
         root = project(self)
@@ -147,6 +164,18 @@ class OtherFlags(unittest.TestCase):
         self.assertIn("cargo llvm-cov --json --summary-only --output-path target/coverage.json (nice 0)",
                       calls(root))
         self.assertTrue(all(len(row) == 3 for row in progress(root)))
+
+    def test_only_a_full_run_with_every_test_asks_for_every_model(self):
+        for args in (("--part", "rust,e2e"), ("--", "tests/a.spec.ts"), ("--", "")):
+            with self.subTest(args=args):
+                root = project(self)
+
+                result = run(root, *args)
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                reports = [line for line in calls(root) if line.startswith("state")]
+                self.assertTrue(reports)
+                self.assertEqual(set(reports), {"state machine report"})
 
 
 if __name__ == "__main__":

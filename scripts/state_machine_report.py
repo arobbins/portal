@@ -29,11 +29,21 @@ def catalog_rows():
 
 
 def declared_models():
-    names = set()
+    sources = {}
     for pattern in MODEL_SOURCES:
         for path in sorted(ROOT.glob(pattern)):
-            names.update(DECLARED.findall(path.read_text()))
-    return names
+            for name in DECLARED.findall(path.read_text()):
+                sources.setdefault(name, path.relative_to(ROOT).as_posix())
+    return sources
+
+
+def missing_results(name, source):
+    if source.endswith(".spec.ts"):
+        side, command = "Playwright test", f"cd e2e && npx playwright test {Path(source).relative_to('e2e')} --project=chromium"
+    else:
+        side, command = "Rust test", "cargo test state_machines"
+    return (f"No results: {name} is declared in {source}, but its {side} wrote none in this full check. "
+            f"Run `{command}` to see why.")
 
 
 def code_text(markdown):
@@ -219,9 +229,11 @@ def matrix_cell(cell, labels):
     return f"<td class='moves'>→ {html.escape(labels[cell['expected']])}</td>"
 
 
-def status_of(machine, declared=True):
+def status_of(machine, declared=True, complete=False):
     if machine is None:
-        return ("Not run in this check", "pending") if declared else ("Not modeled", "failing")
+        if not declared:
+            return ("Not modeled", "failing")
+        return ("Wrote no results", "failing") if complete else ("Not run in this check", "pending")
     numbers = counts(machine)
     if numbers["failed"]:
         return (f"{numbers['failed']} failing", "failing")
@@ -230,8 +242,8 @@ def status_of(machine, declared=True):
     return ("All transitions pass", "passing")
 
 
-def overview_card(row, machine, declared):
-    label, tone = status_of(machine, declared)
+def overview_card(row, machine, declared, complete):
+    label, tone = status_of(machine, declared, complete)
     link = f"href='#{slug(row['name'])}'" if machine else ""
     tag = "a" if machine else "div"
     detail = ""
@@ -361,9 +373,10 @@ a.card:hover { border-color:var(--muted); }
 """
 
 
-def render():
+def render(complete=False):
     machines = load_machines()
-    declared = declared_models() | set(machines)
+    sources = declared_models()
+    declared = set(sources) | set(machines)
     rows = catalog_rows()
     known = {row["name"] for row in rows}
     rows += [{"name": name, "type": "", "transitions": ""} for name in sorted(declared - known)]
@@ -371,7 +384,8 @@ def render():
     not_run = sum(1 for row in rows if row["name"] in declared and row["name"] not in machines)
     modeled = len(rows) - len(unmodeled)
     failing = sum(1 for machine in machines.values() if status_of(machine)[1] == "failing")
-    cards = "".join(overview_card(row, machines.get(row["name"]), row["name"] in declared) for row in rows)
+    missing = sorted(name for name in sources if name not in machines) if complete else []
+    cards = "".join(overview_card(row, machines.get(row["name"]), row["name"] in declared, complete) for row in rows)
     sections = "".join(machine_section(machine) for machine in machines.values())
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -390,12 +404,14 @@ mermaid.initialize({{ startOnLoad: true, theme: "neutral" }});
 </body></html>"""
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(page)
-    skipped = f", {not_run} not run in this check" if not_run else ""
+    skipped = f", {not_run} {'wrote no results' if complete else 'not run in this check'}" if not_run else ""
     print(f"State machine report: {OUTPUT.relative_to(ROOT)} ({modeled}/{len(rows)} modeled{skipped}, {failing} failing)")
     for name in unmodeled:
         print(f"Not modeled: {name} has a row in .claude/state-machines.md but no model. Add {HOW_TO_MODEL}.")
-    return failing + len(unmodeled)
+    for name in missing:
+        print(missing_results(name, sources[name]))
+    return failing + len(unmodeled) + len(missing)
 
 
 if __name__ == "__main__":
-    sys.exit(1 if render() else 0)
+    sys.exit(1 if render(complete="--complete" in sys.argv[1:]) else 0)
