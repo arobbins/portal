@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/test";
 
 test.beforeEach(async ({ page }) => {
@@ -200,3 +201,60 @@ test("page headings are left-aligned unless they ask to be centred", async ({ pa
   await page.goto("/login");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("text-align", "center");
 });
+
+async function openFromKeyboard(page: Page, opener: Locator, name: string) {
+  await opener.press("Enter");
+  const dialog = page.getByRole("dialog", { name });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test("a modal opened from the keyboard takes focus and Tab never leaves it", async ({ page }) => {
+  const opener = page.getByRole("button", { name: "Open modal", exact: true });
+  const dialog = await openFromKeyboard(page, opener, "Update profile");
+  const focusedInside = dialog.locator(":scope:focus, :focus");
+  const focusedBehind = page.locator(":focus:not(dialog[open], dialog[open] *)");
+
+  await expect(focusedInside).toHaveCount(1);
+  for (const key of ["Tab", "Shift+Tab"]) {
+    let unfocused = 0;
+    for (let press = 1; press <= 20; press++) {
+      await page.keyboard.press(key);
+      await expect(focusedBehind, `${key} ${press} focused the page behind`).toHaveCount(0);
+      unfocused = (await focusedInside.count()) === 1 ? 0 : unfocused + 1;
+      expect(unfocused, `${key} ${press} didn't come back into the dialog`).toBeLessThan(2);
+    }
+  }
+});
+
+const closings = [
+  {
+    by: "Escape",
+    opener: "Open modal",
+    name: "Update profile",
+    close: (dialog: Locator) => dialog.page().keyboard.press("Escape"),
+  },
+  {
+    by: "its close button",
+    opener: "Open modal",
+    name: "Update profile",
+    close: (dialog: Locator) => dialog.getByRole("button", { name: "Close" }).press("Enter"),
+  },
+  {
+    by: "Cancel",
+    opener: "Delete account",
+    name: "Delete your account?",
+    close: (dialog: Locator) => dialog.getByRole("button", { name: "Cancel" }).press("Enter"),
+  },
+];
+
+for (const { by, opener: openerName, name, close } of closings) {
+  test(`closing a modal with ${by} returns focus to its opener`, async ({ page }) => {
+    const opener = page.getByRole("button", { name: openerName, exact: true });
+    const dialog = await openFromKeyboard(page, opener, name);
+
+    await close(dialog);
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+}
