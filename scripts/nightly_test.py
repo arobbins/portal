@@ -9,9 +9,13 @@ from pathlib import Path
 from worktree_fixture import Repos, commit, git, write
 
 ROOT = Path(__file__).resolve().parent.parent
-FOLLOW = "import sys\nprint('followed', *sys.argv[1:])\n"
+FOLLOW = ("import os, sys\nprint('followed', *sys.argv[1:])\n"
+          "open(os.environ['TOKEN_SEEN'], 'a').write('followed: ' + os.environ.get('CLAUDE_CODE_OAUTH_TOKEN', 'unset') + '\\n')\n")
 SETUP = '#!/usr/bin/env bash\necho "setup in $(basename "$PWD")"\necho "setup problem" >&2\n'
-CHECK = '#!/usr/bin/env bash\necho "check $*"\nexit "${MUTANTS_EXIT:-0}"\n'
+CHECK = ('#!/usr/bin/env bash\necho "check $*"\necho "checked: ${CLAUDE_CODE_OAUTH_TOKEN-unset}" >> "$TOKEN_SEEN"\n'
+         'exit "${MUTANTS_EXIT:-0}"\n')
+SECRET = "sk-ant-oat01-nightly-secret"
+NO_ITEM = "No claude-nightly keychain item; using the normal sign-in."
 
 
 def executable(path, text):
@@ -35,12 +39,24 @@ class Nightly(unittest.TestCase):
         commit(self.main, "Add the app")
         git(self.main, "push", "-q", "origin", "main")
         self.claude_args = self.repos.root / "claude-args"
-        executable(self.repos.root / "bin" / "claude", f'#!/usr/bin/env bash\necho "$*" >> "{self.claude_args}"\n')
+        self.claude_token = self.repos.root / "claude-token"
+        self.token_seen = self.repos.root / "token-seen"
+        self.keychain = self.repos.root / "keychain-item"
+        executable(self.repos.root / "bin" / "claude",
+                   f'#!/usr/bin/env bash\necho "$*" >> "{self.claude_args}"\n'
+                   f'echo "${{CLAUDE_CODE_OAUTH_TOKEN-unset}}" >> "{self.claude_token}"\n')
+        executable(self.repos.root / "bin" / "security",
+                   f'#!/usr/bin/env bash\n[[ "$*" == "find-generic-password -a $USER -s claude-nightly -w" '
+                   f'&& -f "{self.keychain}" ]] || {{ echo "The specified item could not be found." >&2; exit 44; }}\n'
+                   f'cat "{self.keychain}"\n')
 
     def run_nightly(self, **env):
         path = f"{self.repos.root / 'bin'}:{os.environ['PATH']}"
+        inherited = {key: value for key, value in os.environ.items() if key != "CLAUDE_CODE_OAUTH_TOKEN"}
         return subprocess.run(["bash", str(self.main / "scripts" / "nightly.sh")], cwd=self.main, capture_output=True,
-                              text=True, timeout=120, env={**os.environ, "PATH": path, **env})
+                              text=True, timeout=120,
+                              env={**inherited, "PATH": path, "USER": "nightly-test", "TOKEN_SEEN": str(self.token_seen),
+                                   **env})
 
     def log(self):
         return (self.out / f"{self.day}.log").read_text()
@@ -59,6 +75,27 @@ class Nightly(unittest.TestCase):
                          f"-p --permission-mode auto --worktree nightly-{self.day} Run the nightly skill for {self.day}.\n")
         self.assertFalse((self.main / ".claude" / "worktrees" / f"nightly-mutants-{self.day}").exists())
         self.assertFalse((self.out / "running").exists())
+
+    def test_the_keychain_token_reaches_only_the_cleanup_agent(self):
+        write(self.keychain, SECRET + "\n")
+
+        self.assertEqual(self.run_nightly().returncode, 0)
+
+        self.assertEqual(self.claude_token.read_text(), SECRET + "\n")
+        self.assertEqual(self.token_seen.read_text(), "followed: unset\nchecked: unset\n")
+        self.assertNotIn(SECRET, self.log())
+        self.assertNotIn(SECRET, (self.out / f"{self.day}-mutants.log").read_text())
+        self.assertNotIn(NO_ITEM, self.log())
+
+    def test_without_the_keychain_item_the_agent_uses_the_normal_sign_in(self):
+        self.assertEqual(self.run_nightly().returncode, 0)
+
+        log = self.log()
+        self.assertIn(NO_ITEM, log)
+        self.assertLess(log.index("Cleanup agent"), log.index(NO_ITEM))
+        self.assertEqual(self.claude_token.read_text(), "unset\n")
+        self.assertEqual(self.claude_args.read_text(),
+                         f"-p --permission-mode auto --worktree nightly-{self.day} Run the nightly skill for {self.day}.\n")
 
     def test_mutants_run_again_only_after_src_changes(self):
         self.run_nightly()

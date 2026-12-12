@@ -39,6 +39,17 @@ mutants() {
   git worktree remove --force "$tree" >>"$log" 2>&1
 }
 
+cleanup_agent() {
+  local token
+  token=$(security find-generic-password -a "${USER:-$(id -un)}" -s claude-nightly -w 2>/dev/null)
+  if [[ -n "$token" ]]; then
+    export CLAUDE_CODE_OAUTH_TOKEN=$token
+  else
+    echo "No claude-nightly keychain item; using the normal sign-in." >>"$log"
+  fi
+  claude -p --permission-mode auto --worktree "nightly-$day" "Run the nightly skill for $day." >>"$log" 2>&1
+}
+
 section "CI after landing (scripts/follow_ci.py --all)"
 python3 scripts/follow_ci.py --all >>"$log" 2>&1
 
@@ -46,6 +57,6 @@ section "Mutation testing (./check.sh --part mutants)"
 mutants
 
 section "Cleanup agent (the nightly skill)"
-claude -p --permission-mode auto --worktree "nightly-$day" "Run the nightly skill for $day." >>"$log" 2>&1
+(cleanup_agent)
 
 section "Done"

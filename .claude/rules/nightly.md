@@ -26,5 +26,16 @@ paths:
      `nightly` skill: fixes scoring under 40 land on evidence, at most five;
      the rest is reported (the user's decision, 2026-12-10). `land.py`
      refuses anything scored 40 or more from a `nightly-*` worktree.
+     It signs in with a `claude setup-token` token kept in the login
+     keychain (generic password, account `$USER`, service
+     `claude-nightly`), read inside this step and exported as
+     `CLAUDE_CODE_OAUTH_TOKEN` in a subshell for `claude` alone; without
+     the item the log says so and the normal sign-in is used. The login
+     keychain must be unlocked at 03:00 (the default while signed in; a
+     keychain set to lock on sleep can stall the read on an unlock prompt).
+     Renew the token when it expires: `claude setup-token`, then `security
+     add-generic-password -U -a "$USER" -s claude-nightly -w` (it prompts
+     for the token). Never put it in `.env`, the repo, a shell profile or
+     the plist, and never print it.
 - The main checkout's session start prints the newest report from the last
   two days (its `Summary:` line) so the session can offer to go through it.
