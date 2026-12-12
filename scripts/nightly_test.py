@@ -10,6 +10,7 @@ from worktree_fixture import Repos, commit, git, write
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLLOW = "import sys\nprint('followed', *sys.argv[1:])\n"
+SETUP = '#!/usr/bin/env bash\necho "setup in $(basename "$PWD")"\necho "setup problem" >&2\n'
 CHECK = '#!/usr/bin/env bash\necho "check $*"\nexit "${MUTANTS_EXIT:-0}"\n'
 
 
@@ -29,6 +30,7 @@ class Nightly(unittest.TestCase):
         shutil.copy(ROOT / "scripts" / "nightly.sh", self.main / "scripts" / "nightly.sh")
         write(self.main / "scripts" / "follow_ci.py", FOLLOW)
         executable(self.main / "check.sh", CHECK)
+        executable(self.main / "scripts" / "worktree-setup.sh", SETUP)
         write(self.main / "src" / "main.rs", "fn main() {}\n")
         commit(self.main, "Add the app")
         git(self.main, "push", "-q", "origin", "main")
@@ -50,7 +52,8 @@ class Nightly(unittest.TestCase):
         self.assertIn("followed --all", log)
         self.assertIn("Every mutant was caught.", log)
         self.assertLess(log.index("Mutation testing"), log.index("Cleanup agent"))
-        self.assertEqual((self.out / f"{self.day}-mutants.log").read_text(), "check --part mutants\n")
+        self.assertEqual((self.out / f"{self.day}-mutants.log").read_text(),
+                         f"setup in nightly-mutants-{self.day}\nsetup problem\ncheck --part mutants\n")
         self.assertEqual((self.out / "mutants.sha").read_text().strip(), self.repos.remote_main())
         self.assertEqual(self.claude_args.read_text(),
                          f"-p --permission-mode auto --worktree nightly-{self.day} Run the nightly skill for {self.day}.\n")

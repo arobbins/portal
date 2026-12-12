@@ -20,7 +20,8 @@ paths:
      reverts of red lint-only landings (`landing-log.md`).
   2. Mutation testing (`./check.sh --part mutants`, about three hours) in a
      detached worktree, only when `src/` or `.cargo/mutants.toml` changed
-     since the last clean run (`mutants.sha`); misses go to `<date>-mutants.log`.
+     since the last clean run (`mutants.sha`); setup's output and misses go to
+     `<date>-mutants.log`.
   3. `claude -p --permission-mode auto --worktree nightly-<date>` runs the
      `nightly` skill: fixes scoring under 40 land on evidence, at most five;
      the rest is reported (the user's decision, 2026-12-10). `land.py`

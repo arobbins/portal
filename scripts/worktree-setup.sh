@@ -5,9 +5,18 @@ cd "$(git -C "${1:-.}" rev-parse --show-toplevel)" || exit 1
 git_dir=$(git rev-parse --absolute-git-dir)
 common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
 [[ "$git_dir" != "$common_dir" ]] || exit 0
+main_checkout=$(dirname "$common_dir")
 
 ready=target/.worktree-ready
 problems=()
+while IFS= read -r entry || [[ -n "$entry" ]]; do
+  entry=${entry%/}
+  [[ -n "$entry" && "$entry" != \#* ]] || continue
+  [[ ! -e "$entry" && ! -L "$entry" && -e "$main_checkout/$entry" ]] || continue
+  mkdir -p "$(dirname "$entry")"
+  cp -cpR "$main_checkout/$entry" "$entry" 2>/dev/null || { rm -rf "$entry"; cp -pR "$main_checkout/$entry" "$entry"; } \
+    || problems+=("couldn't copy $entry from the main checkout")
+done < <(cat .worktreeinclude 2>/dev/null)
 if [[ ! -e "$ready" ]]; then
   scripts/worktree-target.sh >/dev/null 2>&1 || problems+=("the build cache didn't clone, so the first build starts cold")
   npm rebuild --prefix e2e >/dev/null 2>&1 || problems+=("npm rebuild --prefix e2e failed")

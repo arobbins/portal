@@ -1,6 +1,7 @@
 ---
 paths:
   - "scripts/worktree-setup.sh"
+  - "scripts/worktree_setup_test.py"
   - "scripts/worktree_fixture.py"
   - "scripts/worktree_guard_test.py"
   - ".claude/hooks/worktree-guard.sh"
@@ -28,10 +29,11 @@ paths:
   session (the user's call, never Claude's).
 - A session starts anywhere (`claude` in a new tab) and calls `EnterWorktree`
   before its first change. `worktree-ready.sh` (PostToolUse) then runs
-  `scripts/worktree-setup.sh`: it clones the main checkout's build cache
-  (APFS, about 40 s), relinks `e2e/node_modules`, creates the compile
-  database and prints the worktree's database and e2e port. `claude -w
-  <name>` sessions get the same from `session-context.sh`.
+  `scripts/worktree-setup.sh`: it copies `.worktreeinclude` paths the
+  worktree lacks from the main checkout (for a plain `git worktree add`),
+  clones the build cache (APFS, about 40 s), relinks `e2e/node_modules`,
+  creates the compile database and prints the worktree's database and e2e
+  port. `claude -w <name>` sessions get the same from `session-context.sh`.
 - Hooks find the session's checkout from their input's `cwd`:
   `CLAUDE_PROJECT_DIR` stays the main checkout after `EnterWorktree`.
 - `scripts/land.py` (the `commit` skill) lands one session at a time, only
